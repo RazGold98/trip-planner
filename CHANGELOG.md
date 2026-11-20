@@ -1,0 +1,41 @@
+# Changelog
+
+A trip planner built around a hotel, with a website and a Telegram bot.
+
+## Stage 1: Accounts and login
+
+### 1.3 Website with login (2026-11-18 to 2026-11-20)
+
+1. Built a React + Vite + TypeScript website in `apps/web`, with a dev proxy that sends `/api` calls to the API.
+2. Added a dark theme with CSS variables in `tokens.css` for colors, spacing and rounded corners.
+3. Built one login/register screen in Hebrew (right-to-left), with loading and error states.
+4. Added an `AuthProvider` that saves the token and a `ProtectedRoute` that sends logged-out users to `/login`.
+5. Built a home page that calls `/me`, shows the user's email, and logs out when the token is no longer valid.
+
+### 1.2 Register, login and /me (2026-11-18)
+
+1. Added a users collection with a unique, lowercase email and a hashed password (bcryptjs).
+2. Built `POST /auth/register` and `POST /auth/login`, which return a JWT that expires after 1 hour.
+3. Added a duplicate-email check that returns 409, and made login return the same 401 error for a wrong password and for an unknown email.
+4. Added timing-attack protection, so login takes the same time whether or not the email exists.
+5. Protected `GET /me` with a JWT guard, and brought the test suite to 16 end-to-end tests that run on an in-memory MongoDB.
+
+### 1.1 API and database (2026-11-18)
+
+1. Set up a NestJS + TypeScript API in `apps/api`.
+2. Connected the API to MongoDB Atlas, using the connection string from the root `.env` file.
+3. Made the server stop at startup with a clear error message when a required environment variable is missing.
+4. Added `GET /health`, which reports whether the database connection is up or down.
+
+## Stage 0: Project setup (2026-11-17)
+
+1. Set up the Git repository and npm workspaces for `apps/api` and `apps/web`.
+2. Added `.env.example` with the keys we will need for MongoDB Atlas, JWT, OpenRouter, Google Maps and the Telegram bot.
+3. Added ESLint and Prettier at the root, with one `npm run check` command for the whole repo.
+4. Added a `.gitignore` that keeps `.env` and other secret files out of Git.
+5. Started `docs/google-terms.md` with questions to answer about the Google Places terms.
+
+## Next
+
+- Stage 2: trip planning.
+- Later: deploy the API to Render and the website to Vercel.
