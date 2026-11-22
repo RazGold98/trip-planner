@@ -4,6 +4,14 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.2 Places provider interface (2026-11-22)
+
+1. Added a `PlacesProvider` interface, so the app can switch to a real places service (Geoapify or Google) later by changing one line.
+2. Built a fake provider with 15 invented places near a point in Rome, all marked as `source: 'fake'` and `verified: false`.
+3. Added a haversine function that measures the distance between two points, with unit tests.
+4. Built `GET /trips/:id/places`, which returns places near the trip's hotel that match the trip's interests, sorted by distance, with optional `radiusMeters` and `limit`.
+5. Wrote 19 end-to-end tests for places and 5 unit tests for the distance math, which brought the suite to 68 tests.
+
 ### 2.1 Trip model and trips API (2026-11-22)
 
 1. Added a Trip model with the destination, hotel, dates, purposes, interests and notes, linked to the user who created it.
