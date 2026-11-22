@@ -1,0 +1,225 @@
+import { JwtService } from '@nestjs/jwt';
+import { getConnectionToken } from '@nestjs/mongoose';
+import { Connection, Types } from 'mongoose';
+import request from 'supertest';
+import { TRIP_INTERESTS, TRIP_PURPOSES } from '../src/trips/trip-options';
+import { UsersService } from '../src/users/users.service';
+import { createTestApp, TestApp } from './utils/test-app';
+
+/**
+ * Requirements for trips.
+ *
+ * Contract:
+ *  - All /trips endpoints require "Authorization: Bearer <token>".
+ *  - GET  /trips/options -> 200 { purposes, interests }
+ *  - POST /trips         -> 201 trip (userId always comes from the token)
+ *  - GET  /trips         -> 200 my trips only, newest first
+ *  - GET  /trips/:id     -> 200 my trip | 404 (not found OR not mine, same body) | 400 bad id
+ */
+describe('Trips (e2e)', () => {
+  let t: TestApp;
+  let connection: Connection;
+
+  type TestUser = { id: string; auth: string };
+  let userA: TestUser;
+  let userB: TestUser;
+
+  const http = () => request(t.app.getHttpServer());
+
+  const validTrip = (overrides: Record<string, unknown> = {}) => ({
+    destinationCity: 'Rome',
+    destinationCountry: 'Italy',
+    hotelName: 'Hotel Artemide',
+    hotelAddress: 'Via Nazionale 22',
+    lat: 41.9009,
+    lng: 12.4946,
+    startDate: '2026-12-01',
+    endDate: '2026-12-05',
+    purposes: ['food', 'culture'],
+    interests: ['museums', 'street_food'],
+    notes: 'First trip',
+    ...overrides,
+  });
+
+  const createUser = async (email: string): Promise<TestUser> => {
+    const user = await t.app.get(UsersService).create(email, 'not-a-real-hash-for-this-test');
+    const token = await t.app
+      .get(JwtService)
+      .signAsync({ sub: user.id as string, email: user.email });
+    return { id: user.id as string, auth: `Bearer ${token}` };
+  };
+
+  const createTrip = (user: TestUser, overrides: Record<string, unknown> = {}) =>
+    http().post('/trips').set('Authorization', user.auth).send(validTrip(overrides));
+
+  /** Small pause so trips created one after another get different createdAt values. */
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 15));
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    connection = t.app.get<Connection>(getConnectionToken());
+  });
+
+  beforeEach(async () => {
+    userA = await createUser('a@example.com');
+    userB = await createUser('b@example.com');
+  });
+
+  afterEach(async () => {
+    await connection.collection('trips').deleteMany({});
+    await connection.collection('users').deleteMany({});
+  });
+
+  afterAll(async () => {
+    await t?.close();
+  });
+
+  describe('authentication', () => {
+    const someValidId = new Types.ObjectId().toHexString();
+
+    it.each([
+      ['GET', '/trips/options'],
+      ['POST', '/trips'],
+      ['GET', '/trips'],
+      ['GET', `/trips/${someValidId}`],
+    ])('%s %s returns 401 without a token', async (method, path) => {
+      const req = method === 'POST' ? http().post(path).send(validTrip()) : http().get(path);
+      await req.expect(401);
+    });
+  });
+
+  describe('GET /trips/options', () => {
+    it('returns the purposes and interests lists', async () => {
+      const res = await http().get('/trips/options').set('Authorization', userA.auth).expect(200);
+      expect(res.body).toEqual({ purposes: [...TRIP_PURPOSES], interests: [...TRIP_INTERESTS] });
+    });
+  });
+
+  describe('POST /trips', () => {
+    it('returns 201 and saves the trip with userId from the token', async () => {
+      const res = await createTrip(userA).expect(201);
+
+      expect(res.body).toMatchObject({
+        destinationCity: 'Rome',
+        destinationCountry: 'Italy',
+        hotelName: 'Hotel Artemide',
+        purposes: ['food', 'culture'],
+        interests: ['museums', 'street_food'],
+        userId: userA.id,
+      });
+      expect(res.body._id).toEqual(expect.any(String));
+      expect(res.body.createdAt).toEqual(expect.any(String));
+
+      const stored = await connection
+        .collection('trips')
+        .findOne({ _id: new Types.ObjectId(res.body._id as string) });
+      expect(stored).not.toBeNull();
+      expect(stored!.userId.toString()).toBe(userA.id);
+      expect(stored!.startDate).toBeInstanceOf(Date);
+      expect(stored!.endDate).toBeInstanceOf(Date);
+    });
+
+    it('rejects a body that tries to set userId with 400, and saves nothing', async () => {
+      await createTrip(userA, { userId: userB.id }).expect(400);
+      expect(await connection.collection('trips').countDocuments()).toBe(0);
+    });
+
+    it('allows empty interests', async () => {
+      await createTrip(userA, { interests: [] }).expect(201);
+    });
+
+    it.each([
+      ['a blank city', { destinationCity: '   ' }],
+      ['a missing hotel name', { hotelName: undefined }],
+      ['a non-ISO start date', { startDate: '01/12/2026' }],
+      ['an invalid end date', { endDate: '2026-13-45' }],
+      ['empty purposes', { purposes: [] }],
+      ['an unknown purpose', { purposes: ['skydiving'] }],
+      ['an unknown interest', { interests: ['golf'] }],
+      ['duplicate interests', { interests: ['clubs', 'clubs'] }],
+      ['duplicate purposes', { purposes: ['food', 'food'] }],
+      ['notes over 500 characters', { notes: 'x'.repeat(501) }],
+      ['a latitude out of range', { lat: 120 }],
+    ])('rejects %s with 400', async (_label, overrides) => {
+      await createTrip(userA, overrides).expect(400);
+    });
+
+    it('accepts notes of exactly 500 characters', async () => {
+      await createTrip(userA, { notes: 'x'.repeat(500) }).expect(201);
+    });
+
+    it('rejects endDate before startDate with 400', async () => {
+      await createTrip(userA, { startDate: '2026-12-05', endDate: '2026-12-01' }).expect(400);
+    });
+
+    it('accepts endDate equal to startDate (one-day trip) with 201', async () => {
+      await createTrip(userA, { startDate: '2026-12-05', endDate: '2026-12-05' }).expect(201);
+    });
+  });
+
+  describe('GET /trips', () => {
+    it('returns only my trips, newest first', async () => {
+      await createTrip(userA, { destinationCity: 'Rome' }).expect(201);
+      await tick();
+      await createTrip(userB, { destinationCity: 'Berlin' }).expect(201);
+      await tick();
+      await createTrip(userA, { destinationCity: 'Paris' }).expect(201);
+      await tick();
+      await createTrip(userA, { destinationCity: 'Lisbon' }).expect(201);
+
+      const resA = await http().get('/trips').set('Authorization', userA.auth).expect(200);
+      expect(resA.body.map((trip: { destinationCity: string }) => trip.destinationCity)).toEqual([
+        'Lisbon',
+        'Paris',
+        'Rome',
+      ]);
+      for (const trip of resA.body as { userId: string }[]) {
+        expect(trip.userId).toBe(userA.id);
+      }
+
+      const resB = await http().get('/trips').set('Authorization', userB.auth).expect(200);
+      expect(resB.body).toHaveLength(1);
+      expect(resB.body[0]).toMatchObject({ destinationCity: 'Berlin', userId: userB.id });
+    });
+
+    it('returns an empty array when I have no trips', async () => {
+      await createTrip(userA).expect(201);
+      const res = await http().get('/trips').set('Authorization', userB.auth).expect(200);
+      expect(res.body).toEqual([]);
+    });
+  });
+
+  describe('GET /trips/:id', () => {
+    it('returns my trip with 200', async () => {
+      const created = await createTrip(userA).expect(201);
+      const res = await http()
+        .get(`/trips/${created.body._id}`)
+        .set('Authorization', userA.auth)
+        .expect(200);
+      expect(res.body).toMatchObject({ _id: created.body._id, userId: userA.id });
+    });
+
+    it("returns 404 for another user's trip, identical to a trip that does not exist", async () => {
+      const tripOfA = await createTrip(userA).expect(201);
+      const nonExistentId = new Types.ObjectId().toHexString();
+
+      const othersTrip = await http()
+        .get(`/trips/${tripOfA.body._id}`)
+        .set('Authorization', userB.auth)
+        .expect(404);
+      const missingTrip = await http()
+        .get(`/trips/${nonExistentId}`)
+        .set('Authorization', userB.auth)
+        .expect(404);
+
+      expect(othersTrip.body).toEqual(missingTrip.body);
+    });
+
+    it.each([
+      ['not-an-id', 'not-an-id'],
+      ['a 12-character string', 'abcdefghijkl'],
+    ])('returns 400 for %s', async (_label, id) => {
+      await http().get(`/trips/${id}`).set('Authorization', userA.auth).expect(400);
+    });
+  });
+});

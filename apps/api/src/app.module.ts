@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { ROOT_ENV_PATH } from './config/env.path';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
+import { TripsModule } from './trips/trips.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -25,6 +26,7 @@ import { UsersModule } from './users/users.module';
     HealthModule,
     UsersModule,
     AuthModule,
+    TripsModule,
   ],
   providers: [
     // Global ValidationPipe, registered here (not in main.ts) so e2e tests get it too.

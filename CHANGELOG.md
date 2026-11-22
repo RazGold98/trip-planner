@@ -2,6 +2,16 @@
 
 A trip planner built around a hotel, with a website and a Telegram bot.
 
+## Stage 2: Trip planning
+
+### 2.1 Trip model and trips API (2026-11-22)
+
+1. Added a Trip model with the destination, hotel, dates, purposes, interests and notes, linked to the user who created it.
+2. Kept the lists of trip purposes and interests in one file, shared by the database, the validation and a new `GET /trips/options` endpoint.
+3. Built `POST /trips`, `GET /trips` and `GET /trips/:id`, all protected with JWT, so each user only sees their own trips.
+4. Added validation that rejects an end date before the start date and an invalid trip id with 400.
+5. Wrote 28 end-to-end tests for trips, including one that checks a user gets a 404 for another user's trip, which brought the suite to 44 tests.
+
 ## Stage 1: Accounts and login
 
 ### 1.3 Website with login (2026-11-18 to 2026-11-20)
@@ -37,5 +47,5 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Next
 
-- Stage 2: trip planning.
+- Stage 2: the rest of trip planning.
 - Later: deploy the API to Render and the website to Vercel.
