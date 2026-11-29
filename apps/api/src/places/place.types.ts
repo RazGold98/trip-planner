@@ -25,4 +25,6 @@ export type SearchNearbyParams = {
   /** Empty array = all categories. */
   interests: TripInterest[];
   limit: number;
+  /** Language for names/addresses (BCP-47, e.g. 'en', 'he'). Default 'en'. */
+  languageCode?: string;
 };

@@ -4,6 +4,14 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.3 Google places provider and geocoding (2026-11-29)
+
+1. Added a Google Places provider that finds real places near the trip's hotel, and a `PLACES_PROVIDER` setting that switches between the fake and the Google provider, while tests always use the fake one.
+2. Built a geocoding service that turns an address into coordinates with the Google Geocoding API, ready to be used when a trip is created.
+3. Added a daily cap on Google requests (200 by default), shared by places and geocoding, that returns 503 when it is reached and resets at midnight UTC.
+4. Kept the mapping from trip interests to Google place types in one file, and tuned it against real results for Prague and Tel Aviv, so hotels and restaurants no longer show up as cafes or bars.
+5. Made sure no Google data is stored in the database, and brought the suite to 187 tests, all with a mocked Google API.
+
 ### 2.2 Places provider interface (2026-11-22)
 
 1. Added a `PlacesProvider` interface, so the app can switch to a real places service (Geoapify or Google) later by changing one line.

@@ -20,6 +20,8 @@ export async function createTestApp(): Promise<TestApp> {
   const mongo = await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri();
   process.env.JWT_SECRET = TEST_JWT_SECRET;
+  // Tests never call Google, whatever the local .env says.
+  process.env.PLACES_PROVIDER = 'fake';
 
   const { AppModule } = await import('../../src/app.module.js');
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
