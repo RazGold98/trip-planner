@@ -70,6 +70,7 @@ describe('Places (e2e)', () => {
   });
 
   beforeEach(async () => {
+    t.geocoding.reset();
     userA = await createUser('a@example.com');
     userB = await createUser('b@example.com');
   });
@@ -98,7 +99,9 @@ describe('Places (e2e)', () => {
       await getPlaces(userA, 'not-an-id').expect(400);
     });
 
-    it('returns 400 when the trip has no coordinates', async () => {
+    it('returns 400 when the trip has no coordinates (geocoding found nothing)', async () => {
+      // No lat/lng in the body and the geocoder finds nothing, so the trip is saved without coordinates.
+      t.geocoding.returnNull();
       const tripId = await createTrip(userA, { lat: undefined, lng: undefined });
       const res = await getPlaces(userA, tripId).expect(400);
       expect(res.body.message).toBe('Trip has no coordinates yet');

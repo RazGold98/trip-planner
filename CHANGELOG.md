@@ -10,7 +10,10 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 2. Built a geocoding service that turns an address into coordinates with the Google Geocoding API, ready to be used when a trip is created.
 3. Added a daily cap on Google requests (200 by default), shared by places and geocoding, that returns 503 when it is reached and resets at midnight UTC.
 4. Kept the mapping from trip interests to Google place types in one file, and tuned it against real results for Prague and Tel Aviv, so hotels and restaurants no longer show up as cafes or bars.
-5. Made sure no Google data is stored in the database, and brought the suite to 187 tests, all with a mocked Google API.
+5. Made sure no Google data is stored in the database, and brought the suite to 192 tests, all with a mocked Google API.
+6. Made trip creation look up the hotel's coordinates when they are missing, and still save the trip without them if the lookup fails.
+7. Wrote 5 tests for this with a fake geocoder that never calls the network.
+8. Added a typecheck step to `npm run check`, so type errors in the API, its tests and the website now fail the check.
 
 ### 2.2 Places provider interface (2026-11-22)
 
