@@ -4,6 +4,16 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.4 Website for trips
+
+#### 2.4a Trips list on the home page (2026-11-30)
+
+1. Added a small `apiRequest` helper that sends the login token with every call and turns API errors into readable messages.
+2. Added typed functions for all the trips endpoints, including places near a trip.
+3. Added Hebrew names for every trip purpose and interest.
+4. Showed "My trips" on the home page as cards with the city, hotel, dates in Hebrew and purpose tags, with loading, error and empty states.
+5. Added placeholder pages for planning a new trip and for a single trip, both for logged-in users only.
+
 ### 2.3 Google places provider and geocoding (2026-11-29)
 
 1. Added a Google Places provider that finds real places near the trip's hotel, and a `PLACES_PROVIDER` setting that switches between the fake and the Google provider, while tests always use the fake one.

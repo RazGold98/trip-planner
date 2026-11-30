@@ -47,3 +47,111 @@
 .home-error {
   color: var(--color-error);
 }
+
+/* Trips section */
+.trips-section {
+  margin-top: var(--space-6);
+}
+
+.trips-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.trips-heading {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.trips-plan-button {
+  display: inline-block;
+  font-weight: 600;
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  text-decoration: none;
+}
+
+.trips-plan-button:hover {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent-hover);
+}
+
+.trips-plan-button:focus-visible,
+.trip-card:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.trips-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.trips-empty p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.trips-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-card {
+  display: block;
+  padding: var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  text-decoration: none;
+}
+
+.trip-card:hover {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+
+.trip-card-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-lg);
+}
+
+.trip-card-hotel,
+.trip-card-dates {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.trip-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-tag {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2);
+}
