@@ -1,23 +1,46 @@
-/* Design tokens: dark theme. Use these variables instead of hard-coded values. */
+/* Design tokens: light travel theme. Use these variables instead of hard-coded values. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Colors */
-  --color-bg: #0f1115;
-  --color-surface: #181b22;
-  --color-surface-raised: #20242d;
-  --color-text: #e8eaf0;
-  --color-text-muted: #9aa1b2;
-  --color-accent: #4f8cff;
-  --color-accent-hover: #6b9fff;
+  /* Colors: surfaces and text */
+  --color-bg: #f2f6fa;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f7f9fc;
+  --color-text: #1a1a1a;
+  --color-text-muted: #5e6c7b;
+  --color-border: #d6dee7;
+
+  /* Colors: brand */
+  --color-brand: #003b95;
+  --color-brand-contrast: #ffffff;
+  --color-accent: #0057d8;
+  --color-accent-hover: #00449e;
   --color-accent-contrast: #ffffff;
-  --color-border: #2a2f3a;
-  --color-error: #ff6b6b;
+  --color-accent-soft: #e6efff;
+  --color-highlight: #febb02;
+  --color-highlight-contrast: #1a1a1a;
+
+  /* Colors: status */
+  --color-success: #008234;
+  --color-error: #c0262d;
+  --color-error-soft: #fdecec;
+
+  /* Google Maps attribution text (one of the colors Google's attribution rules allow) */
+  --color-google-attribution: #5e5e5e;
+  --font-google-attribution: Roboto, Arial, sans-serif;
+
+  /* Focus ring */
+  --focus-ring: 0 0 0 3px rgba(0, 87, 216, 0.35);
 
   /* Radius */
-  --radius-sm: 4px;
+  --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 14px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.06);
+  --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.14), 0 8px 20px rgba(0, 0, 0, 0.1);
 
   /* Spacing (4px scale) */
   --space-1: 4px;
@@ -28,14 +51,18 @@
   --space-6: 32px;
   --space-7: 48px;
 
+  /* Layout */
+  --content-width: 960px;
+
   /* Typography */
-  --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Hebrew',
-    sans-serif;
+  --font-sans: -apple-system, 'Segoe UI', Roboto, 'Noto Sans Hebrew', Arial, sans-serif;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
   --font-size-xl: 1.75rem;
+  --font-weight-heading: 700;
+  --line-height-body: 1.6;
+  --line-height-heading: 1.25;
 }
 
 *,
@@ -51,8 +78,15 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: var(--font-size-md);
-  line-height: 1.5;
+  line-height: var(--line-height-body);
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-heading);
 }
 
 a {
@@ -61,4 +95,77 @@ a {
 
 a:hover {
   color: var(--color-accent-hover);
+}
+
+/* Shared buttons. Pages may add their own class for layout next to these. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-5);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.btn-primary {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+.btn-secondary {
+  color: var(--color-accent);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  color: var(--color-accent-hover);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-hover);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Page body under the header */
+.page {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-7);
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: var(--space-5) var(--space-3) var(--space-6);
+  }
 }

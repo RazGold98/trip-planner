@@ -15,9 +15,9 @@ describe('GoogleQuotaService (unit)', () => {
     jest.restoreAllMocks();
   });
 
-  it('defaults to 200 per day', () => {
+  it('defaults to 300 per day', () => {
     expect(quotaWith(undefined).limit).toBe(DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY);
-    expect(DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY).toBe(200);
+    expect(DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY).toBe(300);
   });
 
   it('allows exactly the cap, then throws 503 "Places quota reached for today"', () => {

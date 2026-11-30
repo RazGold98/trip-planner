@@ -15,6 +15,7 @@ import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import type { Place } from '../places/place.types';
 import { PlacesProvider } from '../places/places.provider';
 import { CreateTripDto } from './dto/create-trip.dto';
+import { LocationService } from './location.service';
 import { SearchPlacesQuery } from './dto/search-places.query';
 import { TRIP_INTERESTS, TRIP_PURPOSES } from './trip-options';
 import type { TripDocument } from './trip.schema';
@@ -26,6 +27,7 @@ export class TripsController {
   constructor(
     private readonly tripsService: TripsService,
     private readonly placesProvider: PlacesProvider,
+    private readonly locationService: LocationService,
   ) {}
 
   /** Lists for the website form. Must stay ABOVE @Get(':id'). */
@@ -62,13 +64,14 @@ export class TripsController {
     // Throws 404 if the trip doesn't exist or belongs to someone else.
     const trip = await this.tripsService.findOneForUser(user.id, id);
 
-    if (trip.lat == null || trip.lng == null) {
+    const location = await this.locationService.getOrResolve(trip);
+    if (!location) {
       throw new BadRequestException('Trip has no coordinates yet');
     }
 
     return this.placesProvider.searchNearby({
-      lat: trip.lat,
-      lng: trip.lng,
+      lat: location.lat,
+      lng: location.lng,
       radiusMeters: query.radiusMeters,
       interests: trip.interests,
       limit: query.limit,

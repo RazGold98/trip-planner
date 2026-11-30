@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { FakePlacesProvider } from '../src/places/fake-places.provider';
 import { GeocodingService } from '../src/places/geocoding.service';
 import { GooglePlacesProvider } from '../src/places/google-places.provider';
+import { HotelAutocompleteService } from '../src/places/hotel-autocomplete.service';
 import { PlacesModule } from '../src/places/places.module';
 import { PlacesProvider } from '../src/places/places.provider';
 import { TEST_GOOGLE_KEY } from './utils/google-test-helpers';
@@ -34,5 +35,10 @@ describe('PlacesModule provider selection (unit)', () => {
   it('exports GeocodingService', async () => {
     const moduleRef = await resolve({});
     expect(moduleRef.get(GeocodingService)).toBeInstanceOf(GeocodingService);
+  });
+
+  it('exports HotelAutocompleteService', async () => {
+    const moduleRef = await resolve({});
+    expect(moduleRef.get(HotelAutocompleteService)).toBeInstanceOf(HotelAutocompleteService);
   });
 });

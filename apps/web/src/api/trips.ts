@@ -8,8 +8,8 @@ export type Trip = {
   destinationCountry: string;
   hotelName: string;
   hotelAddress?: string;
-  lat?: number;
-  lng?: number;
+  /** Google place id of the hotel the user picked. Coordinates are not part of a trip. */
+  googlePlaceId?: string;
   startDate: string;
   endDate: string;
   purposes: string[];
@@ -24,6 +24,8 @@ export type CreateTripBody = {
   destinationCountry: string;
   hotelName: string;
   hotelAddress?: string;
+  /** From the hotel picked in the autocomplete. Send lat and lng together with it. */
+  googlePlaceId?: string;
   lat?: number;
   lng?: number;
   startDate: string;

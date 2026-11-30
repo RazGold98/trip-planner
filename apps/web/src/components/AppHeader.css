@@ -1,0 +1,78 @@
+.app-header {
+  background: var(--color-brand);
+  color: var(--color-brand-contrast);
+}
+
+.app-header-inner {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 64px;
+}
+
+.app-header-title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-heading);
+  color: var(--color-brand-contrast);
+}
+
+.app-header-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  min-width: 0;
+}
+
+.app-header-email-line,
+.app-header-muted,
+.app-header-error {
+  color: var(--color-brand-contrast);
+}
+
+.app-header-email {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.app-header-error {
+  font-weight: 600;
+}
+
+.app-header-logout {
+  font: inherit;
+  font-weight: 700;
+  color: var(--color-brand);
+  background: var(--color-brand-contrast);
+  border: 1px solid var(--color-brand-contrast);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+
+.app-header-logout:hover {
+  background: var(--color-accent-soft);
+}
+
+/* White outline: the default blue ring would not show on the blue bar. */
+.app-header-logout:focus-visible {
+  outline: 2px solid var(--color-brand-contrast);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .app-header-inner {
+    padding: var(--space-3);
+  }
+
+  .app-header-user {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

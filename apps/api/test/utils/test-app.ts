@@ -3,6 +3,12 @@ import { Test } from '@nestjs/testing';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { App } from 'supertest/types';
 import { GeocodingService, type GeocodeResult } from '../../src/places/geocoding.service';
+import {
+  HotelAutocompleteService,
+  type HotelDetails,
+  type HotelSuggestion,
+  type LatLng,
+} from '../../src/places/hotel-autocomplete.service';
 
 export const TEST_JWT_SECRET = 'test-jwt-secret-not-for-production';
 
@@ -45,9 +51,69 @@ export class FakeGeocodingService {
   }
 }
 
+/** Suggestions the fake hotel search returns for any input. */
+export const FAKE_HOTEL_SUGGESTIONS: HotelSuggestion[] = [
+  { placeId: 'fake_hotel_1', name: 'Fake Grand Hotel', address: 'Via Roma 1, Rome, Italy' },
+  { placeId: 'fake_hotel_2', name: 'Fake Hostel', address: 'Via Milano 2, Rome, Italy' },
+];
+
+/** Coordinates the fake hotel service returns for any place id (central Rome). */
+export const FAKE_HOTEL_LOCATION: LatLng = { lat: 41.8986, lng: 12.4769 };
+
+/**
+ * Stand-in for HotelAutocompleteService that never touches the network.
+ * Records calls; returnNull() makes details/location lookups find nothing.
+ */
+export class FakeHotelAutocompleteService {
+  readonly autocompleteCalls: { input: string; sessionToken: string; languageCode?: string }[] = [];
+  readonly detailsCalls: { placeId: string; sessionToken: string; languageCode?: string }[] = [];
+  readonly locationCalls: string[] = [];
+  private found = true;
+
+  autocompleteHotels(
+    input: string,
+    sessionToken: string,
+    languageCode?: string,
+  ): Promise<HotelSuggestion[]> {
+    this.autocompleteCalls.push({ input, sessionToken, languageCode });
+    return Promise.resolve(FAKE_HOTEL_SUGGESTIONS.map((s) => ({ ...s })));
+  }
+
+  getHotelDetails(
+    placeId: string,
+    sessionToken: string,
+    languageCode?: string,
+  ): Promise<HotelDetails | null> {
+    this.detailsCalls.push({ placeId, sessionToken, languageCode });
+    if (!this.found) return Promise.resolve(null);
+    return Promise.resolve({
+      placeId,
+      address: 'Fake Address, Rome, Italy',
+      ...FAKE_HOTEL_LOCATION,
+    });
+  }
+
+  getHotelLocation(placeId: string): Promise<LatLng | null> {
+    this.locationCalls.push(placeId);
+    return Promise.resolve(this.found ? { ...FAKE_HOTEL_LOCATION } : null);
+  }
+
+  returnNull(): void {
+    this.found = false;
+  }
+
+  reset(): void {
+    this.found = true;
+    this.autocompleteCalls.length = 0;
+    this.detailsCalls.length = 0;
+    this.locationCalls.length = 0;
+  }
+}
+
 export interface TestApp {
   app: INestApplication<App>;
   geocoding: FakeGeocodingService;
+  hotels: FakeHotelAutocompleteService;
   close: () => Promise<void>;
 }
 
@@ -65,11 +131,14 @@ export async function createTestApp(): Promise<TestApp> {
   process.env.PLACES_PROVIDER = 'fake';
 
   const geocoding = new FakeGeocodingService();
+  const hotels = new FakeHotelAutocompleteService();
 
   const { AppModule } = await import('../../src/app.module.js');
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(GeocodingService)
     .useValue(geocoding)
+    .overrideProvider(HotelAutocompleteService)
+    .useValue(hotels)
     .compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   await app.init();
@@ -77,6 +146,7 @@ export async function createTestApp(): Promise<TestApp> {
   return {
     app,
     geocoding,
+    hotels,
     close: async () => {
       await app.close();
       await mongo.stop();

@@ -1,0 +1,118 @@
+.hotel-ac {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.hotel-ac-popup {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--space-1));
+  z-index: 10;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card-hover);
+  overflow: hidden;
+}
+
+.hotel-ac-popup[hidden] {
+  display: none;
+}
+
+.hotel-ac-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hotel-ac-list:empty {
+  display: none;
+}
+
+.hotel-ac-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.hotel-ac-option:last-child {
+  border-bottom: none;
+}
+
+/* The highlighted option (keyboard or mouse). Not only color: also a start-side bar. */
+.hotel-ac-option[aria-selected='true'] {
+  background: var(--color-accent-soft);
+  box-shadow: inset -3px 0 0 var(--color-accent);
+}
+
+.hotel-ac-name {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.hotel-ac-address {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.hotel-ac-message {
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.hotel-ac-error {
+  color: var(--color-error);
+}
+
+/*
+ * Google Maps attribution, per Google's rules: the text "Google Maps" unchanged,
+ * not translated or wrapped, Roboto 400, an allowed gray, 12-16px, inside the
+ * same container as the results, with clear space around it.
+ */
+.hotel-ac-attribution {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-family: var(--font-google-attribution);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-google-attribution);
+  white-space: nowrap;
+  text-align: left;
+}
+
+/* Details loading and errors after the list closed. Result counts are for screen readers only. */
+.hotel-ac-status {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.hotel-ac-status:empty {
+  display: none;
+}
+
+.hotel-ac-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .hotel-ac-option {
+    padding: var(--space-3);
+  }
+}

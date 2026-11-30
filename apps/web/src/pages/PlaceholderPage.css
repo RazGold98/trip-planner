@@ -1,16 +1,23 @@
-.placeholder-page {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-4);
+.placeholder-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5);
 }
 
 .placeholder-title {
-  margin: 0 0 var(--space-4);
+  margin: 0;
   font-size: var(--font-size-xl);
+  color: var(--color-brand);
 }
 
-.placeholder-back:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+@media (max-width: 600px) {
+  .placeholder-card {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .placeholder-back {
+    width: 100%;
+  }
 }

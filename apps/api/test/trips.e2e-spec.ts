@@ -62,12 +62,14 @@ describe('Trips (e2e)', () => {
 
   beforeEach(async () => {
     t.geocoding.reset();
+    t.hotels.reset();
     userA = await createUser('a@example.com');
     userB = await createUser('b@example.com');
   });
 
   afterEach(async () => {
     await connection.collection('trips').deleteMany({});
+    await connection.collection('trip_locations').deleteMany({});
     await connection.collection('users').deleteMany({});
   });
 
@@ -158,50 +160,82 @@ describe('Trips (e2e)', () => {
     });
   });
 
-  describe('POST /trips geocoding', () => {
+  describe('POST /trips location', () => {
     const storedTrip = (id: string) =>
       connection.collection('trips').findOne({ _id: new Types.ObjectId(id) });
+    const storedLocation = (tripId: string) =>
+      connection.collection('trip_locations').findOne({ tripId: new Types.ObjectId(tripId) });
 
-    it('geocodes a trip without lat/lng and saves the returned coordinates', async () => {
+    it('geocodes a trip without lat/lng and stores the coordinates in TripLocation', async () => {
       const res = await createTrip(userA, { lat: undefined, lng: undefined }).expect(201);
 
       expect(t.geocoding.calls).toHaveLength(1);
-      expect(res.body).toMatchObject({
+      const location = await storedLocation(res.body._id as string);
+      expect(location).toMatchObject({
         lat: FAKE_GEOCODE_RESULT.lat,
         lng: FAKE_GEOCODE_RESULT.lng,
+        source: 'geocoding',
       });
-      const stored = await storedTrip(res.body._id as string);
-      expect(stored).toMatchObject({ lat: FAKE_GEOCODE_RESULT.lat, lng: FAKE_GEOCODE_RESULT.lng });
     });
 
-    it('does not geocode when lat and lng are both given', async () => {
+    it('does not geocode when lat and lng are both given, and stores them in TripLocation', async () => {
       const res = await createTrip(userA, { lat: 45.4642, lng: 9.19 }).expect(201);
 
       expect(t.geocoding.calls).toHaveLength(0);
-      const stored = await storedTrip(res.body._id as string);
-      expect(stored).toMatchObject({ lat: 45.4642, lng: 9.19 });
+      const location = await storedLocation(res.body._id as string);
+      expect(location).toMatchObject({ lat: 45.4642, lng: 9.19, source: 'place_details' });
     });
 
-    it('saves the trip without coordinates when geocode returns null', async () => {
+    it('never persists lat/lng on the Trip document or returns them', async () => {
+      const given = await createTrip(userA, { lat: 45.4642, lng: 9.19 }).expect(201);
+      const geocoded = await createTrip(userA, { lat: undefined, lng: undefined }).expect(201);
+
+      for (const res of [given, geocoded]) {
+        expect(res.body).not.toHaveProperty('lat');
+        expect(res.body).not.toHaveProperty('lng');
+        const stored = await storedTrip(res.body._id as string);
+        expect(stored).not.toBeNull();
+        expect(stored).not.toHaveProperty('lat');
+        expect(stored).not.toHaveProperty('lng');
+      }
+    });
+
+    it('stores googlePlaceId on the trip and does not geocode when lat and lng are given', async () => {
+      const res = await createTrip(userA, {
+        googlePlaceId: 'ChIJ_fake-place_id',
+        lat: 41.8986,
+        lng: 12.4769,
+      }).expect(201);
+
+      expect(t.geocoding.calls).toHaveLength(0);
+      expect(res.body.googlePlaceId).toBe('ChIJ_fake-place_id');
+      const stored = await storedTrip(res.body._id as string);
+      expect(stored!.googlePlaceId).toBe('ChIJ_fake-place_id');
+      expect(stored).not.toHaveProperty('lat');
+      const location = await storedLocation(res.body._id as string);
+      expect(location).toMatchObject({ lat: 41.8986, lng: 12.4769, source: 'place_details' });
+    });
+
+    it('rejects a googlePlaceId over 300 characters with 400', async () => {
+      await createTrip(userA, { googlePlaceId: 'x'.repeat(301) }).expect(400);
+    });
+
+    it('saves the trip without a location when geocode returns null', async () => {
       t.geocoding.returnNull();
       const res = await createTrip(userA, { lat: undefined, lng: undefined }).expect(201);
 
       expect(t.geocoding.calls).toHaveLength(1);
-      const stored = await storedTrip(res.body._id as string);
-      expect(stored).not.toBeNull();
-      expect(stored!.lat).toBeUndefined();
-      expect(stored!.lng).toBeUndefined();
+      expect(await storedTrip(res.body._id as string)).not.toBeNull();
+      expect(await storedLocation(res.body._id as string)).toBeNull();
     });
 
-    it('still saves the trip without coordinates when geocode throws', async () => {
+    it('still saves the trip without a location when geocode throws', async () => {
       t.geocoding.throwError();
       const res = await createTrip(userA, { lat: undefined, lng: undefined }).expect(201);
 
       expect(t.geocoding.calls).toHaveLength(1);
-      const stored = await storedTrip(res.body._id as string);
-      expect(stored).not.toBeNull();
-      expect(stored!.lat).toBeUndefined();
-      expect(stored!.lng).toBeUndefined();
+      expect(await storedTrip(res.body._id as string)).not.toBeNull();
+      expect(await storedLocation(res.body._id as string)).toBeNull();
     });
 
     it('searches with hotel name, city and country, skipping an empty hotelAddress', async () => {

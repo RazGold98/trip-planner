@@ -12,7 +12,7 @@ import { createTestApp, TestApp } from './utils/test-app';
  *
  * Contract:
  *  - Owner only: 401 without token, 404 for someone else's trip.
- *  - 400 "Trip has no coordinates yet" when the trip has no lat/lng.
+ *  - 400 "Trip has no coordinates yet" when no TripLocation is stored and none can be resolved.
  *  - Query: radiusMeters (int, 100-20000, default 3000), limit (int, 1-50, default 20).
  *  - Results: filtered by the trip's interests (empty = all), within radius,
  *    sorted by distanceMeters ascending, at most `limit` items.
@@ -35,7 +35,7 @@ describe('Places (e2e)', () => {
     return { id: user.id as string, auth: `Bearer ${token}` };
   };
 
-  /** Creates a trip for `user` (at FAKE_CENTER by default) and returns its id. */
+  /** Creates a trip for `user` (its TripLocation at FAKE_CENTER by default) and returns its id. */
   const createTrip = async (
     user: TestUser,
     overrides: Record<string, unknown> = {},
@@ -71,12 +71,14 @@ describe('Places (e2e)', () => {
 
   beforeEach(async () => {
     t.geocoding.reset();
+    t.hotels.reset();
     userA = await createUser('a@example.com');
     userB = await createUser('b@example.com');
   });
 
   afterEach(async () => {
     await connection.collection('trips').deleteMany({});
+    await connection.collection('trip_locations').deleteMany({});
     await connection.collection('users').deleteMany({});
   });
 
@@ -105,6 +107,15 @@ describe('Places (e2e)', () => {
       const tripId = await createTrip(userA, { lat: undefined, lng: undefined });
       const res = await getPlaces(userA, tripId).expect(400);
       expect(res.body.message).toBe('Trip has no coordinates yet');
+    });
+
+    it('resolves and stores the location when none is stored (e.g. after it expired)', async () => {
+      const tripId = await createTrip(userA);
+      await connection.collection('trip_locations').deleteMany({});
+
+      await getPlaces(userA, tripId).expect(200);
+      expect(t.geocoding.calls).toHaveLength(1);
+      expect(await connection.collection('trip_locations').countDocuments()).toBe(1);
     });
   });
 

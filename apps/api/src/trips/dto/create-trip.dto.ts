@@ -45,6 +45,13 @@ export class CreateTripDto {
   @IsString()
   hotelAddress?: string;
 
+  /** Google place id of the picked hotel. Stored on the trip. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  googlePlaceId?: string;
+
+  /** Hotel coordinates from the picked hotel. Stored in TripLocation, never on the Trip. */
   @IsOptional()
   @IsLatitude()
   lat?: number;

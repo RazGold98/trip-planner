@@ -4,7 +4,29 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.5 Hotel autocomplete (2026-11-30)
+
+1. Added hotel search to the trip form: the user types at least 3 letters, picks a hotel from up to 5 Google suggestions, and the form fills the address, while a typed hotel name without a pick still works.
+2. Built two protected endpoints, `GET /places/hotels/autocomplete` and `GET /places/hotels/:placeId`, that use Google Places API (New) with session tokens and only the cheapest fields, and show a "Google Maps" attribution under the suggestions.
+3. Followed Google's 30-day rule for coordinates: they are no longer stored on the trip, but in a `TripLocation` collection with a TTL index that deletes them after 25 days, and they are looked up again when needed.
+4. Stored only the Google place id on the trip, together with the hotel name and address the user typed or picked, removed the old coordinates from existing trips, and raised the daily Google cap to 300.
+5. Wrote tests for the hotel search, the TTL collection and the location lookup with a mocked Google API, which brought the suite to 238 tests.
+
 ### 2.4 Website for trips
+
+#### Light redesign (2026-11-30)
+
+1. Replaced the dark theme with a light travel-booking look: a light gray-blue page, white cards with soft shadows and blue buttons.
+2. Kept every color, size and shadow in `tokens.css`, so no page has its own hard-coded colors, and checked that all text meets WCAG AA contrast.
+3. Added a shared deep blue header with the app name, the user's email and a logout button on every page except login.
+4. Made the pages work on phone widths, with visible focus outlines everywhere.
+
+#### 2.4b Trip planning form (2026-11-30)
+
+1. Built the trip planning form with the destination, hotel, dates, purposes, interests and notes, in Hebrew and right-to-left.
+2. Showed purposes and interests as toggle chips loaded from the server, with interests grouped under Hebrew headings.
+3. Checked that the end date is not before the start date and that at least one purpose is picked, and showed errors under the form.
+4. Sent the trip to the API and opened the new trip's page after it was saved.
 
 #### 2.4a Trips list on the home page (2026-11-30)
 
@@ -21,7 +43,7 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 3. Added a daily cap on Google requests (200 by default), shared by places and geocoding, that returns 503 when it is reached and resets at midnight UTC.
 4. Kept the mapping from trip interests to Google place types in one file, and tuned it against real results for Prague and Tel Aviv, so hotels and restaurants no longer show up as cafes or bars.
 5. Made sure no Google data is stored in the database, and brought the suite to 192 tests, all with a mocked Google API.
-6. Made trip creation look up the hotel's coordinates when they are missing, and still save the trip without them if the lookup fails.
+6. Made trip creation look up the hotel's coordinates when they are missing, and still save the trip if the lookup fails. Since 2.5 the coordinates are no longer saved on the trip but in a separate collection that expires after 25 days.
 7. Wrote 5 tests for this with a fake geocoder that never calls the network.
 8. Added a typecheck step to `npm run check`, so type errors in the API, its tests and the website now fail the check.
 

@@ -1,13 +1,21 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PlacesModule } from '../places/places.module';
+import { LocationService } from './location.service';
+import { TripLocation, TripLocationSchema } from './trip-location.schema';
 import { Trip, TripSchema } from './trip.schema';
 import { TripsController } from './trips.controller';
 import { TripsService } from './trips.service';
 
 @Module({
-  imports: [MongooseModule.forFeature([{ name: Trip.name, schema: TripSchema }]), PlacesModule],
+  imports: [
+    MongooseModule.forFeature([
+      { name: Trip.name, schema: TripSchema },
+      { name: TripLocation.name, schema: TripLocationSchema },
+    ]),
+    PlacesModule,
+  ],
   controllers: [TripsController],
-  providers: [TripsService],
+  providers: [TripsService, LocationService],
 })
 export class TripsModule {}

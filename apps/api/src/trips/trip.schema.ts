@@ -27,11 +27,13 @@ export class Trip {
   @Prop({ trim: true })
   hotelAddress?: string;
 
-  @Prop({ min: -90, max: 90 })
-  lat?: number;
-
-  @Prop({ min: -180, max: 180 })
-  lng?: number;
+  /**
+   * Google place id of the hotel the user picked, if any. Place ids may be stored
+   * indefinitely. Coordinates are NOT stored here (Google allows caching them for
+   * 30 days only): see TripLocation.
+   */
+  @Prop({ trim: true, maxlength: 300 })
+  googlePlaceId?: string;
 
   @Prop({ required: true })
   startDate: Date;

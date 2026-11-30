@@ -51,3 +51,59 @@ export function purposeLabel(key: string): string {
 export function interestLabel(key: string): string {
   return Object.hasOwn(INTEREST_LABELS, key) ? INTEREST_LABELS[key] : key;
 }
+
+export type InterestGroup = { key: string; label: string; interests: string[] };
+
+/** Same grouping as TRIP_INTERESTS on the server. */
+export const interestGroups: readonly InterestGroup[] = [
+  {
+    key: 'sights',
+    label: 'אתרים ותרבות',
+    interests: ['museums', 'history_sites', 'architecture', 'art_galleries', 'local_markets'],
+  },
+  {
+    key: 'outdoors',
+    label: 'טבע ושטח',
+    interests: ['nature', 'hiking', 'beaches', 'water_sports', 'scenic_views'],
+  },
+  {
+    key: 'food',
+    label: 'אוכל ושתייה',
+    interests: [
+      'street_food',
+      'fine_dining',
+      'coffee_and_cafes',
+      'wine_tasting',
+      'craft_beer_and_pubs',
+    ],
+  },
+  {
+    key: 'nightlife',
+    label: 'חיי לילה ובילויים',
+    interests: ['nightlife', 'clubs', 'bars_and_cocktails', 'live_music', 'casinos'],
+  },
+  {
+    key: 'other',
+    label: 'אחר',
+    interests: ['shopping', 'spa_and_wellness', 'theme_parks', 'sports_events', 'photography'],
+  },
+];
+
+/**
+ * Groups the interests the server sent, in server order inside each group.
+ * Interests that no group knows go under "אחר". Empty groups are left out.
+ */
+export function groupInterests(available: readonly string[]): InterestGroup[] {
+  const known = new Set(interestGroups.flatMap((group) => group.interests));
+  const unknown = available.filter((key) => !known.has(key));
+
+  return interestGroups
+    .map((group) => ({
+      ...group,
+      interests: [
+        ...available.filter((key) => group.interests.includes(key)),
+        ...(group.key === 'other' ? unknown : []),
+      ],
+    }))
+    .filter((group) => group.interests.length > 0);
+}
