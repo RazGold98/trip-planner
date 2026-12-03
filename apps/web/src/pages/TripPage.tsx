@@ -118,7 +118,7 @@ function TripDetails({ trip }: { trip: Trip }) {
   return (
     <>
       <section className="trip-hero animate-in" aria-labelledby="trip-title">
-        <FlagBackdrop country={trip.destinationCountry} />
+        <FlagBackdrop trip={trip} />
         <div className="trip-details-header">
           <div className="trip-hero-destination">
             <DestinationPin />

@@ -166,7 +166,7 @@ export function HomePage() {
                         <h3 className="trip-card-title">
                           {trip.destinationCity}, {trip.destinationCountry}
                         </h3>
-                        <FlagChip country={trip.destinationCountry} />
+                        <FlagChip trip={trip} />
                       </div>
                       <p className="trip-card-hotel">
                         <BedIcon size={16} />

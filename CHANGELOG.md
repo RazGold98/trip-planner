@@ -35,6 +35,13 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.12 Stronger country flag detection (2026-12-03)
+
+1. Fixed the missing flag for Germany and a few other countries: the browser still gives old, retired country codes their current names (DD, East Germany, is called "Germany"; VD is "Vietnam"; BU is "Myanmar"), and those codes have no flag. Retired codes are now skipped, which also fixes Vietnam, Myanmar, Yemen, Serbia, Zimbabwe, Vanuatu and Curaçao.
+2. Matched country names in more languages (Hebrew, English, German, French, Spanish, Italian, Russian and Arabic) and added more alternatives such as "Deutschland", "U.S.", "Britain", "Scotland" and "Türkiye", and ignored invisible direction marks pasted with Hebrew text.
+3. When the country name is not recognized, the flag now comes from the last part of the hotel address, or of the city when it has a comma. In development, an unrecognized country name is reported in the browser console.
+4. Added the first web tests, run with Node's built-in test runner (no new packages): 63 checks for country names and the fallbacks, part of `npm run check`.
+
 ### 2.11 Trip intro modal (2026-12-03)
 
 1. Added a "how it works" guide that opens when the user clicks "תכנן טיול" on the home page: four steps (destination and hotel, dates and preferences, the attractions bank, and the coming schedule and Telegram step marked "בקרוב"), each with its own drawing, a step counter, clickable progress dots, "הבא", "הקודם" and "דלג", and a last "בואו נתחיל" button that opens the new trip form.
