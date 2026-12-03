@@ -35,23 +35,39 @@ export type CreateTripBody = {
   notes?: string;
 };
 
+/**
+ * Body for PATCH /trips/:id: any CreateTripBody fields. For hotelAddress, googlePlaceId
+ * and notes, an empty string removes the stored value.
+ */
+export type UpdateTripBody = Partial<CreateTripBody>;
+
 export type TripOptions = { purposes: string[]; interests: string[] };
 
 export type Place = {
   id: string;
   name: string;
   category: string;
+  /** Cuisine group (e.g. 'sushi') for category 'restaurants'; missing otherwise. */
+  subcategory?: string;
   lat: number;
   lng: number;
   address?: string;
   distanceMeters: number;
+  /** Google rating (1-5); only when the server requests ratings. */
   rating?: number;
+  /** How many Google ratings `rating` is based on. */
+  userRatingCount?: number;
   openingHours?: string[];
   source: string;
   verified: boolean;
 };
 
-export type PlacesQuery = { radiusMeters?: number; limit?: number };
+export type PlacesQuery = {
+  radiusMeters?: number;
+  limit?: number;
+  /** Only the extra restaurant-cuisine searches (asked when the restaurants chip opens). */
+  cuisines?: boolean;
+};
 
 type Extra = { signal?: AbortSignal };
 
@@ -67,6 +83,15 @@ export function createTrip(token: string, body: CreateTripBody): Promise<Trip> {
   return apiRequest<Trip>('/trips', { token, method: 'POST', body });
 }
 
+export function updateTrip(token: string, id: string, body: UpdateTripBody): Promise<Trip> {
+  return apiRequest<Trip>(`/trips/${encodeURIComponent(id)}`, { token, method: 'PATCH', body });
+}
+
+/** Deletes the trip (and its stored location). The API answers 204 with no body. */
+export function deleteTrip(token: string, id: string): Promise<void> {
+  return apiRequest<void>(`/trips/${encodeURIComponent(id)}`, { token, method: 'DELETE' });
+}
+
 export function getTripOptions(token: string, { signal }: Extra = {}): Promise<TripOptions> {
   return apiRequest<TripOptions>('/trips/options', { token, signal });
 }
@@ -74,12 +99,13 @@ export function getTripOptions(token: string, { signal }: Extra = {}): Promise<T
 export function getTripPlaces(
   token: string,
   id: string,
-  { radiusMeters, limit }: PlacesQuery = {},
+  { radiusMeters, limit, cuisines }: PlacesQuery = {},
   { signal }: Extra = {},
 ): Promise<Place[]> {
   const params = new URLSearchParams();
   if (radiusMeters !== undefined) params.set('radiusMeters', String(radiusMeters));
   if (limit !== undefined) params.set('limit', String(limit));
+  if (cuisines) params.set('cuisines', 'true');
   const query = params.size > 0 ? `?${params.toString()}` : '';
   return apiRequest<Place[]>(`/trips/${encodeURIComponent(id)}/places${query}`, { token, signal });
 }

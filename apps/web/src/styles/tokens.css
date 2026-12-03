@@ -1,46 +1,76 @@
-/* Design tokens: light travel theme. Use these variables instead of hard-coded values. */
+/*
+ * Design tokens: light travel-planner theme (2.7).
+ * One accent (indigo) for every primary action, with an indigo -> blue gradient
+ * for the main call-to-action. Use these variables instead of hard-coded values.
+ */
 :root {
   color-scheme: light;
 
-  /* Colors: surfaces and text */
-  --color-bg: #f2f6fa;
+  /* Surfaces and text */
+  --color-bg: #f5f6fb;
+  --color-bg-tint: #eef0fb;
   --color-surface: #ffffff;
-  --color-surface-raised: #f7f9fc;
-  --color-text: #1a1a1a;
-  --color-text-muted: #5e6c7b;
-  --color-border: #d6dee7;
+  --color-surface-raised: #f8f9fd;
+  --color-text: #141a2e;
+  --color-text-muted: #556078;
+  --color-border: #e3e6f0;
+  --color-border-strong: #c9cee0;
 
-  /* Colors: brand */
-  --color-brand: #003b95;
+  /* Brand: headings and dark accents */
+  --color-brand: #2a2575;
   --color-brand-contrast: #ffffff;
-  --color-accent: #0057d8;
-  --color-accent-hover: #00449e;
-  --color-accent-contrast: #ffffff;
-  --color-accent-soft: #e6efff;
-  --color-highlight: #febb02;
-  --color-highlight-contrast: #1a1a1a;
 
-  /* Colors: status */
-  --color-success: #008234;
-  --color-error: #c0262d;
-  --color-error-soft: #fdecec;
+  /* Accent: every primary action */
+  --color-accent: #4f46e5;
+  --color-accent-hover: #4338ca;
+  --color-accent-active: #3730a3;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #eef0ff;
+  --color-accent-soft-strong: #dfe2ff;
+  --gradient-primary: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+  --gradient-primary-hover: linear-gradient(135deg, #4338ca 0%, #1d4ed8 100%);
+  --gradient-hero: linear-gradient(135deg, #eef0ff 0%, #e8f1ff 55%, #f5f6fb 100%);
+
+  /* Highlight (sparingly) */
+  --color-highlight: #f5b301;
+  --color-highlight-contrast: #141a2e;
+
+  /* Status: text color, and a light background for boxes */
+  --color-success: #13795b;
+  --color-success-soft: #e7f6ef;
+  --color-error: #b42318;
+  --color-error-soft: #fdecea;
+  --color-warning: #a15c07;
+  --color-warning-soft: #fdf4e3;
+
+  /* Category dots in the attractions bank (one per interest group) */
+  --color-cat-sights: #7c3aed;
+  --color-cat-outdoors: #16a34a;
+  --color-cat-food: #ea580c;
+  --color-cat-nightlife: #db2777;
+  --color-cat-other: #0891b2;
 
   /* Google Maps attribution text (one of the colors Google's attribution rules allow) */
   --color-google-attribution: #5e5e5e;
   --font-google-attribution: Roboto, Arial, sans-serif;
 
-  /* Focus ring */
-  --focus-ring: 0 0 0 3px rgba(0, 87, 216, 0.35);
+  /* Focus */
+  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.35);
+  --focus-outline: 2px solid var(--color-accent);
 
   /* Radius */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --radius-pill: 999px;
 
-  /* Shadows */
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.06);
-  --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.14), 0 8px 20px rgba(0, 0, 0, 0.1);
+  /* Shadows: soft and layered */
+  --shadow-sm: 0 1px 2px rgba(20, 26, 46, 0.06);
+  --shadow-card: 0 1px 2px rgba(20, 26, 46, 0.05), 0 4px 16px rgba(20, 26, 46, 0.06);
+  --shadow-card-hover: 0 2px 4px rgba(20, 26, 46, 0.06), 0 12px 32px rgba(20, 26, 46, 0.1);
+  --shadow-hero: 0 2px 6px rgba(42, 37, 117, 0.05), 0 20px 48px rgba(42, 37, 117, 0.1);
+  --shadow-button: 0 4px 14px rgba(79, 70, 229, 0.28);
 
   /* Spacing (4px scale) */
   --space-1: 4px;
@@ -50,25 +80,82 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  --space-8: 64px;
 
   /* Layout */
   --content-width: 960px;
+  --wide-width: 1240px;
+  --header-height: 64px;
 
   /* Typography */
-  --font-sans: -apple-system, 'Segoe UI', Roboto, 'Noto Sans Hebrew', Arial, sans-serif;
+  --font-sans: 'Inter', 'Heebo', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
   --font-size-xl: 1.75rem;
+  --font-size-2xl: 2.25rem;
   --font-weight-heading: 700;
   --line-height-body: 1.6;
-  --line-height-heading: 1.25;
+  --line-height-heading: 1.2;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-slow: 300ms;
+
+  /* Dark auth screens (login / register): deep-blue page, light glass card */
+  --auth-bg-deep: #0b1230;
+  --auth-bg-mid: #1b1f6b;
+  --auth-bg-edge: #2b3fd6;
+  --auth-bg:
+    radial-gradient(
+      120% 90% at 50% 45%,
+      var(--auth-bg-deep) 0%,
+      var(--auth-bg-mid) 62%,
+      var(--auth-bg-edge) 115%
+    ),
+    var(--auth-bg-deep);
+  --auth-glow-indigo: rgba(99, 102, 241, 0.55);
+  --auth-glow-sky: rgba(56, 189, 248, 0.38);
+  --auth-glow-violet: rgba(168, 85, 247, 0.32);
+  --auth-dots: rgba(255, 255, 255, 0.09);
+  --auth-card-bg: rgba(255, 255, 255, 0.94);
+  --auth-card-border: rgba(255, 255, 255, 0.7);
+  --auth-card-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 64px rgba(5, 8, 30, 0.55),
+    0 0 90px rgba(99, 102, 241, 0.35);
+  --auth-glass: rgba(255, 255, 255, 0.08);
+  --auth-glass-border: rgba(255, 255, 255, 0.18);
+  --auth-globe-ocean-light: #7cc4ff;
+  --auth-globe-ocean: #2f6bf0;
+  --auth-globe-ocean-deep: #1a2f9e;
+  --auth-globe-land: #e6f4ff;
+  --auth-globe-line: rgba(224, 242, 254, 0.35);
+  --auth-globe-route: #7dd3fc;
+  --auth-globe-halo: rgba(56, 189, 248, 0.45);
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+/*
+ * Auth screens are dark edge to edge: no light body showing around or under them.
+ * index.html marks /login before the app has rendered, so the first paint is dark too.
+ */
+html:has(.login-page),
+html:has(.login-page) body,
+html[data-auth-screen]:not(:has(#root > *)),
+html[data-auth-screen]:not(:has(#root > *)) body {
+  background: var(--auth-bg-deep);
 }
 
 body {
@@ -80,6 +167,8 @@ body {
   font-size: var(--font-size-md);
   line-height: var(--line-height-body);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
 }
 
 h1,
@@ -87,70 +176,120 @@ h2,
 h3 {
   font-weight: var(--font-weight-heading);
   line-height: var(--line-height-heading);
+  letter-spacing: -0.01em;
 }
 
 a {
   color: var(--color-accent);
+  text-underline-offset: 3px;
 }
 
 a:hover {
   color: var(--color-accent-hover);
 }
 
-/* Shared buttons. Pages may add their own class for layout next to these. */
+svg {
+  flex-shrink: 0;
+}
+
+/* ---------- Buttons ---------- */
+
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  min-height: 44px;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   border-radius: var(--radius-md);
+  border: 1px solid transparent;
   padding: var(--space-3) var(--space-5);
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s;
+    background var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
-.btn-primary {
-  color: var(--color-accent-contrast);
-  background: var(--color-accent);
-  border: 1px solid var(--color-accent);
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
 }
 
-.btn-primary:hover:not(:disabled) {
-  color: var(--color-accent-contrast);
-  background: var(--color-accent-hover);
-  border-color: var(--color-accent-hover);
-}
-
-.btn-secondary {
-  color: var(--color-accent);
-  background: var(--color-surface);
-  border: 1px solid var(--color-accent);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  color: var(--color-accent-hover);
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent-hover);
+.btn:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
 }
 
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
-.btn:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+/* Primary: the gradient call-to-action */
+.btn-primary {
+  color: var(--color-accent-contrast);
+  background: var(--gradient-primary);
+  box-shadow: var(--shadow-button);
 }
 
-/* Page body under the header */
+.btn-primary:hover:not(:disabled) {
+  color: var(--color-accent-contrast);
+  background: var(--gradient-primary-hover);
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.34);
+}
+
+/* Secondary: outlined */
+.btn-secondary {
+  color: var(--color-accent);
+  background: var(--color-surface);
+  border-color: var(--color-accent-soft-strong);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  color: var(--color-accent-hover);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+/* Ghost: text-like, for low-emphasis actions */
+.btn-ghost {
+  color: var(--color-text);
+  background: transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+/* Danger: outlined red, filled on hover (both pass AA) */
+.btn-danger {
+  color: var(--color-error);
+  background: var(--color-surface);
+  border-color: var(--color-error);
+}
+
+.btn-danger:hover:not(:disabled) {
+  color: var(--color-surface);
+  background: var(--color-error);
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Layout ---------- */
+
 .page {
   max-width: var(--content-width);
   margin: 0 auto;
@@ -162,6 +301,103 @@ a:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
+}
+
+/* ---------- Form fields (shared look) ---------- */
+
+.field-input {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+/* ---------- Skeletons ---------- */
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-bg-tint);
+  border-radius: var(--radius-sm);
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.7) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-line {
+  height: 12px;
+  border-radius: var(--radius-pill);
+}
+
+.skeleton-title {
+  height: 22px;
+  width: 60%;
+  border-radius: var(--radius-pill);
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* ---------- Motion helpers ---------- */
+
+/* Fade and slide in. Set --i on the element for a small stagger. */
+.animate-in {
+  animation: fade-slide-in var(--duration-slow) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+}
+
+@keyframes fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Accessibility ---------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @media (max-width: 600px) {

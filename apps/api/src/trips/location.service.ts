@@ -49,6 +49,11 @@ export class LocationService {
       .exec();
   }
 
+  /** Forgets the stored location, so the next getOrResolve looks it up again. */
+  async remove(tripId: Types.ObjectId | string): Promise<void> {
+    await this.locationModel.deleteOne({ tripId: new Types.ObjectId(String(tripId)) }).exec();
+  }
+
   /**
    * The stored location if there is a live one; otherwise resolves it (Place Details
    * by googlePlaceId, else geocoding of the hotel text), stores it and returns it.

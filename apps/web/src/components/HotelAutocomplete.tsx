@@ -27,13 +27,23 @@ type Props = {
   onSelect: (hotel: SelectedHotel | null) => void;
   required?: boolean;
   disabled?: boolean;
+  /** True when `value` already is a picked hotel (edit form), so editing it calls onSelect(null). */
+  initiallySelected?: boolean;
 };
 
 /**
  * Hotel name input with Google hotel suggestions (ARIA combobox pattern).
  * Typing without picking a suggestion is fine: the text is used as a free hotel name.
  */
-export function HotelAutocomplete({ id, value, onChange, onSelect, required, disabled }: Props) {
+export function HotelAutocomplete({
+  id,
+  value,
+  onChange,
+  onSelect,
+  required,
+  disabled,
+  initiallySelected = false,
+}: Props) {
   const { token, logout } = useAuth();
   const listboxId = useId();
   const statusId = useId();
@@ -44,7 +54,7 @@ export function HotelAutocomplete({ id, value, onChange, onSelect, required, dis
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const [hasSelection, setHasSelection] = useState(false);
+  const [hasSelection, setHasSelection] = useState(initiallySelected);
 
   // One token per autocomplete session; replaced after the user picks a hotel.
   const [sessionToken, setSessionToken] = useState(() => crypto.randomUUID());

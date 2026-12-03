@@ -4,6 +4,67 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.10 Logo link, Google rating, flag colors (2026-12-03)
+
+1. Made the logo and the "Trip Planner" name in the header a link to the home page from every page, with a visible focus ring.
+2. Changed GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS so that, when it is on, the server asks Google only for the rating and the number of ratings and returns them on each place. It no longer asks for opening hours. The flag stays off by default, because these two fields move every Nearby Search request from the Pro price ($32 per 1000, 5,000 free a month) to the Enterprise price ($35 per 1000, 1,000 free a month).
+3. Added a rating line to the attraction cards when a rating exists (a star, the rating with one decimal and the number of ratings), and a "מיון לפי דירוג" toggle that sorts the list by rating in the browser. Neither shows when there are no ratings.
+4. Made the attraction cards shorter by showing the address as one small line that ends with "…" when it is too long, with the full address on hover.
+5. Showed the trip page flag in its real colors, moved it below the edit and delete buttons, and put frosted glass only behind the title, the buttons and the hotel and dates boxes, so the text stays readable.
+
+### 2.7d Deep-blue login and register (2026-12-01)
+
+1. Gave the login and register screen a full-page deep-blue gradient (navy to indigo) with a slowly drifting aurora glow and a faint dot grid, while the rest of the site stays light.
+2. Turned the globe into a glowing version for the dark background, with a blue sphere, a soft halo, light continents and grid lines, a glowing flight path and pins, and translucent glass chips instead of the white pills. On phones it becomes a small glowing orb above the form.
+3. Made the form card a light frosted-glass card with a soft glow, added an accent glow to the input focus ring and a light shine on the main button on hover, and kept all text at AA contrast.
+4. Added a short entrance animation (the card slides up and the globe fades in), turned off with all other motion for users who ask for reduced motion, and made the page dark from the first paint, with no white flash.
+5. Added the dark-screen colors as `--auth-*` tokens in the shared token file.
+
+### 2.7c Stronger flag backdrop (2026-12-01)
+
+1. Made the trip page flag a clear feature: a large, sharp, slightly tilted flag with rounded corners and a soft shadow that fills most of the hero's visual side, at higher opacity, with only the edge facing the text faded.
+2. Added a gentle wave and a light sheen that sweeps across the flag every 10 seconds; both stop for users who ask for reduced motion.
+3. Put a frosted white glass behind the title row and the hotel and dates boxes when a flag is shown, so all text keeps AA contrast over any flag.
+4. Showed the flag as a strip across the top of the hero on phones, and made the flag on trip cards a little larger (24x18).
+
+### 2.7b Destination pin and country flag backdrop (2026-12-01)
+
+1. Added a map pin in a soft accent circle next to the destination on each trip card and in the trip page hero.
+2. Added the trip country's flag: a small rounded flag on trip cards, and a large, faded, slowly drifting flag behind the trip page hero title that stays still for users who ask for reduced motion and is shown smaller on phones.
+3. Found the country code in the browser from the typed country name, in Hebrew or English, using the browser's built-in country names plus a short list of common alternatives such as "ארה״ב", "UK" and "UAE". When no country matches, no flag is shown.
+4. Bundled the flags from the `flag-icons` package (MIT) with the site, with no CDN. The list of flag files loads only the first time a flag is needed, and each flag image downloads only when it is shown.
+
+### 2.7 Visual polish (2026-11-30)
+
+1. Refreshed the design tokens: a soft neutral background, white cards, one indigo accent with an indigo-to-blue gradient for the main actions, lighter status colors, larger rounded corners, soft layered shadows, and the Inter and Heebo fonts bundled with the site.
+2. Replaced the dark header with a light, sticky header with a small logo, a user chip and an outlined logout button, and gave buttons, inputs and chips one consistent set of primary, secondary, ghost and danger styles with clear focus rings.
+3. Turned the home page into a split layout with a hero card, a grid of trip cards with icons, and a decorative, animated globe drawn in SVG (no map and no Google calls), which becomes a short banner on phones.
+4. Gave the trip page a hero header with the hotel and dates, colored category dots and a clearer "verified" badge on the attraction cards, and the same look for the login page, the trip form and the delete confirm.
+5. Replaced the loading texts with shimmering placeholders and added short fade-in animations, which are all turned off for users who ask for reduced motion.
+
+### 2.9 Lower Google request cost (2026-11-30)
+
+1. Lowered the default daily Google cap to 150 requests, which stays inside the free 5,000 Nearby Search requests a month (after that about $0.032 per request).
+2. Stopped running the cuisine searches on page open: they now run only the first time the user opens the "מסעדות" chip, through a new `cuisines=true` option of the places endpoint, and the website merges them into the list.
+3. Cut the cuisine searches from 15 to the 8 most common: fine dining, Italian, Asian, sushi, Middle Eastern, burger, vegetarian and vegan.
+4. Brought the worst case down from 40 requests per page open to 25, plus 8 when the restaurants chip opens, and the suite to 287 tests.
+
+### 2.8 Wider search and restaurant subtypes (2026-11-30)
+
+1. Changed the Google search to send one request per chosen interest, plus one per cuisine when the trip has restaurants, at most 4 at a time, and to merge, dedupe and sort the results, so a trip now gets up to 200 places instead of about 12.
+2. Added a cuisine subcategory to restaurants (for example sushi, ramen, vegan or fine dining), and a second row of cuisine chips with counts under the "מסעדות" chip.
+3. Kept the answer of the same search in memory for 10 minutes, so reopening a trip does not call Google again, while every real request still counts against the daily cap, which is now 1000 by default.
+4. Returned the places that did come back when only some of the requests fail, and showed the first 24 places with a "הצג עוד" button for the rest.
+5. Wrote tests with a mocked Google API for merging, deduping, cuisines, the cache, the cap, the concurrency limit and partial failures, which brought the suite to 281 tests.
+
+### 2.6 Edit and delete trips, restaurants interest (2026-11-30)
+
+1. Added `PATCH /trips/:id`, which changes only the fields sent, checks the dates against the stored ones and forgets the stored hotel location when the hotel or destination changes, and `DELETE /trips/:id`, which also deletes the stored location; both return 404 for another user's trip.
+2. Replaced the "fine dining" interest with one "restaurants" interest (מסעדות) that finds restaurants of any cuisine on Google, while old trips and old clients that still send "fine_dining" are mapped to it.
+3. Added an "edit trip" page that reuses the trip form with the saved values and the picked hotel, and a "delete trip" button with a confirm step on the trip page and on each trip card.
+4. Logged the user out on an expired token in the new edit and delete actions.
+5. Wrote end-to-end tests for editing, deleting, ownership, resetting the location and the restaurants interest, which brought the suite to 265 tests.
+
 ### 2.5 Hotel autocomplete (2026-11-30)
 
 1. Added hotel search to the trip form: the user types at least 3 letters, picks a hotel from up to 5 Google suggestions, and the form fills the address, while a typed hotel name without a pick still works.
@@ -13,6 +74,14 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 5. Wrote tests for the hotel search, the TTL collection and the location lookup with a mocked Google API, which brought the suite to 238 tests.
 
 ### 2.4 Website for trips
+
+#### 2.4c Trip screen with attractions bank (2026-11-30)
+
+1. Replaced the trip page placeholder with a details card that shows the destination, hotel, dates, purposes, interests and notes, and a "trip not found" message for a missing trip.
+2. Added an attractions bank under the card that loads up to 50 places near the hotel, with a radius select from 1 to 10 km that reloads only the bank and ignores old responses.
+3. Added category chips with a count on each one, filtered by `filterPlaces`, which the user wrote, and place cards with the distance, address, a "verified" badge and a link that opens the place in Google Maps.
+4. Showed clear Hebrew messages for a trip without coordinates, a used-up daily Google cap and other errors, logged the user out on an expired token, and showed the "Google Maps" attribution when the places come from Google.
+5. Fixed distances so whole kilometers show without a decimal (for example "10 ק"מ"), and made `npm run check` run the tests too.
 
 #### Light redesign (2026-11-30)
 

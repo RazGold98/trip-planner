@@ -25,8 +25,8 @@ const INTEREST_LABELS: Record<string, string> = {
   beaches: 'חופים',
   water_sports: 'ספורט ימי',
   scenic_views: 'נקודות תצפית',
+  restaurants: 'מסעדות',
   street_food: 'אוכל רחוב',
-  fine_dining: 'מסעדות שף',
   coffee_and_cafes: 'בתי קפה',
   wine_tasting: 'טעימות יין',
   craft_beer_and_pubs: 'בירה ופאבים',
@@ -52,6 +52,60 @@ export function interestLabel(key: string): string {
   return Object.hasOwn(INTEREST_LABELS, key) ? INTEREST_LABELS[key] : key;
 }
 
+/** Cuisine groups of restaurants (Place.subcategory), in chip order. */
+export const RESTAURANT_SUBCATEGORY_ORDER = [
+  'fine_dining',
+  'italian',
+  'pizza',
+  'asian',
+  'japanese',
+  'sushi',
+  'ramen',
+  'indian',
+  'middle_eastern',
+  'mediterranean',
+  'mexican',
+  'french',
+  'american',
+  'steak',
+  'seafood',
+  'burger',
+  'fast_food',
+  'vegetarian',
+  'vegan',
+  'brunch',
+] as const;
+
+const RESTAURANT_SUBCATEGORY_LABELS: Record<string, string> = {
+  fine_dining: 'מסעדות שף',
+  italian: 'איטלקי',
+  pizza: 'פיצה',
+  asian: 'אסייתי',
+  japanese: 'יפני',
+  sushi: 'סושי',
+  ramen: 'ראמן',
+  indian: 'הודי',
+  middle_eastern: 'מזרח תיכוני',
+  mediterranean: 'ים תיכוני',
+  mexican: 'מקסיקני',
+  french: 'צרפתי',
+  american: 'אמריקאי',
+  steak: 'בשרים וגריל',
+  seafood: 'דגים ופירות ים',
+  burger: 'המבורגר',
+  fast_food: 'מזון מהיר',
+  vegetarian: 'צמחוני',
+  vegan: 'טבעוני',
+  brunch: 'בראנץ׳ וארוחת בוקר',
+};
+
+/** Hebrew label for a restaurant cuisine group, or the raw key when there is none. */
+export function restaurantSubcategoryLabel(key: string): string {
+  return Object.hasOwn(RESTAURANT_SUBCATEGORY_LABELS, key)
+    ? RESTAURANT_SUBCATEGORY_LABELS[key]
+    : key;
+}
+
 export type InterestGroup = { key: string; label: string; interests: string[] };
 
 /** Same grouping as TRIP_INTERESTS on the server. */
@@ -70,8 +124,8 @@ export const interestGroups: readonly InterestGroup[] = [
     key: 'food',
     label: 'אוכל ושתייה',
     interests: [
+      'restaurants',
       'street_food',
-      'fine_dining',
       'coffee_and_cafes',
       'wine_tasting',
       'craft_beer_and_pubs',

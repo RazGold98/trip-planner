@@ -2,8 +2,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -15,6 +18,7 @@ import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import type { Place } from '../places/place.types';
 import { PlacesProvider } from '../places/places.provider';
 import { CreateTripDto } from './dto/create-trip.dto';
+import { UpdateTripDto } from './dto/update-trip.dto';
 import { LocationService } from './location.service';
 import { SearchPlacesQuery } from './dto/search-places.query';
 import { TRIP_INTERESTS, TRIP_PURPOSES } from './trip-options';
@@ -54,6 +58,26 @@ export class TripsController {
     return this.tripsService.findOneForUser(user.id, id);
   }
 
+  /** Updates only the fields sent. Owner only: 404 otherwise. */
+  @Patch(':id')
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: UpdateTripDto,
+  ): Promise<TripDocument> {
+    return this.tripsService.update(user.id, id, dto);
+  }
+
+  /** Deletes the trip and its stored location. Owner only: 404 otherwise. */
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<void> {
+    await this.tripsService.remove(user.id, id);
+  }
+
   /** Places near the trip's hotel, filtered by the trip's interests. Owner only. */
   @Get(':id/places')
   async findPlaces(
@@ -75,6 +99,7 @@ export class TripsController {
       radiusMeters: query.radiusMeters,
       interests: trip.interests,
       limit: query.limit,
+      cuisines: query.cuisines,
     });
   }
 }

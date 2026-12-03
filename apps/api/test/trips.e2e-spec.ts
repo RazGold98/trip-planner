@@ -315,4 +315,182 @@ describe('Trips (e2e)', () => {
       await http().get(`/trips/${id}`).set('Authorization', userA.auth).expect(400);
     });
   });
+
+  describe('PATCH /trips/:id', () => {
+    const patch = (user: TestUser, id: string, body: Record<string, unknown>) =>
+      http().patch(`/trips/${id}`).set('Authorization', user.auth).send(body);
+    const storedLocation = (tripId: string) =>
+      connection.collection('trip_locations').findOne({ tripId: new Types.ObjectId(tripId) });
+
+    it('returns 401 without a token', async () => {
+      const created = await createTrip(userA).expect(201);
+      await http().patch(`/trips/${created.body._id}`).send({ notes: 'x' }).expect(401);
+    });
+
+    it('updates only the fields sent and returns the trip', async () => {
+      const created = await createTrip(userA).expect(201);
+      const res = await patch(userA, created.body._id, {
+        notes: 'New notes',
+        interests: ['restaurants', 'museums'],
+      }).expect(200);
+
+      expect(res.body).toMatchObject({
+        _id: created.body._id,
+        destinationCity: 'Rome',
+        hotelName: 'Hotel Artemide',
+        notes: 'New notes',
+        interests: ['restaurants', 'museums'],
+        userId: userA.id,
+      });
+      const stored = await connection
+        .collection('trips')
+        .findOne({ _id: new Types.ObjectId(created.body._id as string) });
+      expect(stored).toMatchObject({ notes: 'New notes', hotelName: 'Hotel Artemide' });
+    });
+
+    it('clears hotelAddress and notes when sent as an empty string', async () => {
+      const created = await createTrip(userA).expect(201);
+      const res = await patch(userA, created.body._id, { hotelAddress: '', notes: '' }).expect(200);
+      expect(res.body).not.toHaveProperty('hotelAddress');
+      expect(res.body).not.toHaveProperty('notes');
+    });
+
+    it("returns 404 for another user's trip and does not change it", async () => {
+      const created = await createTrip(userA).expect(201);
+      await patch(userB, created.body._id, { notes: 'hacked' }).expect(404);
+      const stored = await connection
+        .collection('trips')
+        .findOne({ _id: new Types.ObjectId(created.body._id as string) });
+      expect(stored!.notes).toBe('First trip');
+    });
+
+    it('returns 404 for a trip that does not exist and 400 for a bad id', async () => {
+      await patch(userA, new Types.ObjectId().toHexString(), { notes: 'x' }).expect(404);
+      await patch(userA, 'not-an-id', { notes: 'x' }).expect(400);
+    });
+
+    it.each([
+      ['a blank city', { destinationCity: '  ' }],
+      ['empty purposes', { purposes: [] }],
+      ['an unknown interest', { interests: ['golf'] }],
+      ['a userId', { userId: new Types.ObjectId().toHexString() }],
+      ['notes over 500 characters', { notes: 'x'.repeat(501) }],
+    ])('rejects %s with 400', async (_label, body) => {
+      const created = await createTrip(userA).expect(201);
+      await patch(userA, created.body._id, body).expect(400);
+    });
+
+    it('checks endDate >= startDate against the stored dates', async () => {
+      // Stored: 2026-12-01 to 2026-12-05.
+      const created = await createTrip(userA).expect(201);
+      await patch(userA, created.body._id, { endDate: '2026-11-30' }).expect(400);
+      await patch(userA, created.body._id, { startDate: '2026-12-06' }).expect(400);
+      await patch(userA, created.body._id, { startDate: '2026-12-05' }).expect(200);
+    });
+
+    it('forgets the stored location when the hotel changes', async () => {
+      const created = await createTrip(userA).expect(201);
+      expect(await storedLocation(created.body._id)).not.toBeNull();
+
+      await patch(userA, created.body._id, { hotelName: 'Another Hotel' }).expect(200);
+      expect(await storedLocation(created.body._id)).toBeNull();
+    });
+
+    it.each([
+      ['hotelAddress', { hotelAddress: 'Via Roma 1' }],
+      ['destinationCity', { destinationCity: 'Milan' }],
+      ['destinationCountry', { destinationCountry: 'San Marino' }],
+      ['googlePlaceId', { googlePlaceId: 'ChIJ_new' }],
+    ])('forgets the stored location when %s changes', async (_label, body) => {
+      const created = await createTrip(userA).expect(201);
+      await patch(userA, created.body._id, body).expect(200);
+      expect(await storedLocation(created.body._id)).toBeNull();
+    });
+
+    it('keeps the stored location when the hotel fields are sent unchanged or not at all', async () => {
+      const created = await createTrip(userA).expect(201);
+      await patch(userA, created.body._id, { hotelName: 'Hotel Artemide', notes: 'x' }).expect(200);
+      expect(await storedLocation(created.body._id)).toMatchObject({ lat: 41.9009 });
+    });
+
+    it('stores the coordinates of a newly picked hotel in TripLocation, not on the trip', async () => {
+      const created = await createTrip(userA).expect(201);
+      const res = await patch(userA, created.body._id, {
+        hotelName: 'Picked Hotel',
+        googlePlaceId: 'ChIJ_picked',
+        lat: 45.4642,
+        lng: 9.19,
+      }).expect(200);
+
+      expect(res.body.googlePlaceId).toBe('ChIJ_picked');
+      expect(res.body).not.toHaveProperty('lat');
+      expect(await storedLocation(created.body._id)).toMatchObject({
+        lat: 45.4642,
+        lng: 9.19,
+        source: 'place_details',
+      });
+    });
+  });
+
+  describe('DELETE /trips/:id', () => {
+    const del = (user: TestUser, id: string) =>
+      http().delete(`/trips/${id}`).set('Authorization', user.auth);
+
+    it('returns 401 without a token', async () => {
+      const created = await createTrip(userA).expect(201);
+      await http().delete(`/trips/${created.body._id}`).expect(401);
+    });
+
+    it('deletes my trip and its stored location, and returns 204', async () => {
+      const created = await createTrip(userA).expect(201);
+      const id = new Types.ObjectId(created.body._id as string);
+      expect(await connection.collection('trip_locations').countDocuments({ tripId: id })).toBe(1);
+
+      const res = await del(userA, created.body._id).expect(204);
+      expect(res.body).toEqual({});
+      expect(await connection.collection('trips').countDocuments({ _id: id })).toBe(0);
+      expect(await connection.collection('trip_locations').countDocuments({ tripId: id })).toBe(0);
+      await http().get(`/trips/${created.body._id}`).set('Authorization', userA.auth).expect(404);
+    });
+
+    it("returns 404 for another user's trip and keeps it", async () => {
+      const created = await createTrip(userA).expect(201);
+      await del(userB, created.body._id).expect(404);
+      expect(await connection.collection('trips').countDocuments()).toBe(1);
+      expect(await connection.collection('trip_locations').countDocuments()).toBe(1);
+    });
+
+    it('returns 404 for a trip that does not exist and 400 for a bad id', async () => {
+      await del(userA, new Types.ObjectId().toHexString()).expect(404);
+      await del(userA, 'not-an-id').expect(400);
+    });
+  });
+
+  describe('legacy interests', () => {
+    it('accepts fine_dining from old clients and stores it as restaurants', async () => {
+      const res = await createTrip(userA, { interests: ['fine_dining', 'restaurants'] }).expect(
+        201,
+      );
+      expect(res.body.interests).toEqual(['restaurants']);
+    });
+
+    it('returns restaurants for an old trip saved with fine_dining', async () => {
+      const created = await createTrip(userA).expect(201);
+      // Simulate a trip saved before the change (bypasses the schema enum).
+      await connection
+        .collection('trips')
+        .updateOne(
+          { _id: new Types.ObjectId(created.body._id as string) },
+          { $set: { interests: ['fine_dining', 'museums'] } },
+        );
+
+      const one = await http()
+        .get(`/trips/${created.body._id}`)
+        .set('Authorization', userA.auth)
+        .expect(200);
+      expect(one.body.interests).toEqual(['restaurants', 'museums']);
+      const list = await http().get('/trips').set('Authorization', userA.auth).expect(200);
+      expect(list.body[0].interests).toEqual(['restaurants', 'museums']);
+    });
+  });
 });

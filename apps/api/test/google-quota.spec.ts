@@ -15,9 +15,9 @@ describe('GoogleQuotaService (unit)', () => {
     jest.restoreAllMocks();
   });
 
-  it('defaults to 300 per day', () => {
+  it('defaults to 150 per day', () => {
     expect(quotaWith(undefined).limit).toBe(DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY);
-    expect(DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY).toBe(300);
+    expect(DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY).toBe(150);
   });
 
   it('allows exactly the cap, then throws 503 "Places quota reached for today"', () => {
@@ -63,11 +63,12 @@ describe('GoogleQuotaService (unit)', () => {
     const client = new GoogleApiClient(config, quota);
     const places = new GooglePlacesProvider(client, config);
     const geocoding = new GeocodingService(client);
-    const search = () =>
+    // A different radius each time, so the in-memory cache never answers.
+    const search = (radiusMeters: number) =>
       places.searchNearby({
         lat: 0,
         lng: 0,
-        radiusMeters: 1000,
+        radiusMeters,
         interests: ['museums'],
         limit: 5,
       });
@@ -76,10 +77,10 @@ describe('GoogleQuotaService (unit)', () => {
       jsonResponse({ places: [] }),
       jsonResponse({ status: 'ZERO_RESULTS', results: [] }),
     );
-    await search();
+    await search(1000);
     await geocoding.geocode('Prague');
 
-    await expect(search()).rejects.toThrow(QUOTA_REACHED_MESSAGE);
+    await expect(search(2000)).rejects.toThrow(QUOTA_REACHED_MESSAGE);
     await expect(geocoding.geocode('Prague')).rejects.toThrow(QUOTA_REACHED_MESSAGE);
     // Blocked calls never reach the network.
     expect(fetchSpy).toHaveBeenCalledTimes(2);

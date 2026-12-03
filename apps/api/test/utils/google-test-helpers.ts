@@ -30,6 +30,22 @@ export function mockFetch(...responses: (Response | Error)[]): jest.SpyInstance 
   return spy;
 }
 
+/**
+ * Answers EVERY fetch with a fresh response from `make` (a Response body can be
+ * read only once). For providers that make several requests per search.
+ */
+export function mockFetchEach(make: (init: RequestInit) => Response | Error): jest.SpyInstance {
+  return jest.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+    const r = make(init ?? {});
+    return r instanceof Error ? Promise.reject(r) : Promise.resolve(r);
+  });
+}
+
+/** The parsed JSON body of every fetch call, in call order. */
+export function fetchBodies(spy: jest.SpyInstance): Record<string, unknown>[] {
+  return spy.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+}
+
 /** The [url, init] of the n-th fetch call. */
 export function fetchCall(spy: jest.SpyInstance, n = 0): { url: URL; init: RequestInit } {
   const [input, init] = spy.mock.calls[n] as [URL | string, RequestInit];

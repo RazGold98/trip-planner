@@ -13,6 +13,8 @@ import {
   MaxLength,
 } from 'class-validator';
 import {
+  isLegacyInterest,
+  normalizeInterests,
   TRIP_INTERESTS,
   TRIP_NOTES_MAX_LENGTH,
   TRIP_PURPOSES,
@@ -21,8 +23,18 @@ import {
 } from '../trip-options';
 
 /** Trims strings before validation, so "   " fails @IsNotEmpty. */
-const trim = ({ value }: TransformFnParams): unknown =>
+export const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
+
+/**
+ * Maps removed interest values (e.g. fine_dining) to current ones, so old clients still work.
+ * Only duplicates created by that mapping are dropped; real duplicates still fail @ArrayUnique.
+ */
+export const mapLegacyInterests = ({ value }: TransformFnParams): unknown => {
+  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) return value;
+  const hasLegacy = value.some(isLegacyInterest);
+  return hasLegacy ? normalizeInterests(value) : value;
+};
 
 export class CreateTripDto {
   @Transform(trim)
@@ -74,6 +86,7 @@ export class CreateTripDto {
   @IsIn(TRIP_PURPOSES, { each: true })
   purposes: TripPurpose[];
 
+  @Transform(mapLegacyInterests)
   @IsArray()
   @ArrayUnique()
   @IsIn(TRIP_INTERESTS, { each: true })

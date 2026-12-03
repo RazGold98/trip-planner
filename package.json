@@ -8,7 +8,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit -p apps/api/tsconfig.json && tsc -b apps/web",
-    "check": "prettier --check . && eslint . && npm run typecheck"
+    "check": "prettier --check . && eslint . && npm run typecheck && npm test --workspaces --if-present"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

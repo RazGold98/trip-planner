@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { API_BASE } from '../config';
 import { formatErrorMessage } from '../utils/errors';
+import { LogoutIcon, UserIcon } from './icons/Icons';
+import { LogoMark } from './illustrations/LogoMark';
 import './AppHeader.css';
 
 type Me = { id: string; email: string };
@@ -49,21 +52,31 @@ export function AppHeader() {
   return (
     <header className="app-header" dir="rtl">
       <div className="app-header-inner">
-        <span className="app-header-title">Trip Planner</span>
+        {/* Home link from every page; the label starts with the visible name. */}
+        <Link to="/" className="app-header-brand" aria-label="Trip Planner – הטיולים שלי">
+          <LogoMark size={32} />
+          <span className="app-header-title">Trip Planner</span>
+        </Link>
 
         <div className="app-header-user">
           {state.status === 'loading' && (
-            <span className="app-header-muted" role="status">
-              טוען…
+            <span className="app-header-chip app-header-chip-loading" role="status">
+              <span className="skeleton skeleton-line app-header-skeleton" />
+              <span className="sr-only">טוען…</span>
             </span>
           )}
 
           {state.status === 'ready' && (
-            <span className="app-header-email-line">
-              מחובר כ־
-              <bdi className="app-header-email" dir="ltr">
-                {state.me.email}
-              </bdi>
+            <span className="app-header-chip app-header-email-line">
+              <span className="app-header-avatar">
+                <UserIcon size={16} />
+              </span>
+              <span className="app-header-chip-text">
+                מחובר כ־
+                <bdi className="app-header-email" dir="ltr">
+                  {state.me.email}
+                </bdi>
+              </span>
             </span>
           )}
 
@@ -73,7 +86,12 @@ export function AppHeader() {
             </span>
           )}
 
-          <button type="button" className="app-header-logout" onClick={logout}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm app-header-logout"
+            onClick={logout}
+          >
+            <LogoutIcon size={16} />
             התנתק
           </button>
         </div>

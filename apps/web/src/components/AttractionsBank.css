@@ -1,0 +1,405 @@
+.bank {
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+}
+
+.bank-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.bank-title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  color: var(--color-brand);
+}
+
+.bank-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.bank-sort {
+  min-height: 44px;
+}
+
+.bank-sort svg {
+  color: var(--color-highlight);
+}
+
+.bank-sort[aria-pressed='true'] svg {
+  color: currentColor;
+}
+
+.bank-radius {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bank-radius label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.bank-radius select {
+  font: inherit;
+  min-height: 44px;
+  min-width: 140px;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.bank-radius select:hover {
+  border-color: var(--color-accent);
+}
+
+.bank-radius select:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
+}
+
+/* Chips */
+.bank-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.bank-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
+  transition:
+    background var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.bank-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-hover);
+}
+
+.bank-chip:active {
+  transform: scale(0.97);
+}
+
+.bank-chip[aria-pressed='true'] {
+  color: var(--color-accent-contrast);
+  background: var(--gradient-primary);
+  border-color: transparent;
+  box-shadow: var(--shadow-button);
+}
+
+.bank-chip:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.bank-chip-count {
+  min-width: 1.6em;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-brand);
+  font-size: 0.8em;
+  text-align: center;
+  transition:
+    background var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+
+.bank-chip[aria-pressed='true'] .bank-chip-count {
+  background: var(--color-surface);
+  color: var(--color-accent);
+}
+
+/* Cuisine row under "מסעדות": smaller and set apart from the main chips. */
+.bank-subchips {
+  margin-top: calc(-1 * var(--space-1));
+  padding: var(--space-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  animation: fade-slide-in var(--duration-base) var(--ease-out) both;
+}
+
+.bank-subchip {
+  min-height: 32px;
+  font-size: 0.8125rem;
+  padding: 2px var(--space-3);
+}
+
+.bank-subchips-status {
+  align-self: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* Messages */
+.bank-muted,
+.bank-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.bank-empty {
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.bank-error {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-error);
+  background: var(--color-error-soft);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-md);
+}
+
+/* Place cards */
+.bank-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bank-place {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* Lets the one-line address shrink with ellipsis instead of widening the grid column. */
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out);
+}
+
+.bank-place:hover {
+  border-color: var(--color-accent-soft-strong);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-2px);
+}
+
+.bank-place-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.bank-place-name {
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.bank-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-2);
+}
+
+.bank-place-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.bank-place-category {
+  font-weight: 600;
+  color: var(--color-brand);
+}
+
+/* One color per interest group */
+.bank-dot {
+  width: 9px;
+  height: 9px;
+  margin-inline-end: var(--space-1);
+  border-radius: 50%;
+  background: var(--color-cat-other);
+  box-shadow: 0 0 0 3px rgba(20, 26, 46, 0.04);
+}
+
+.bank-dot-sights {
+  background: var(--color-cat-sights);
+}
+
+.bank-dot-outdoors {
+  background: var(--color-cat-outdoors);
+}
+
+.bank-dot-food {
+  background: var(--color-cat-food);
+}
+
+.bank-dot-nightlife {
+  background: var(--color-cat-nightlife);
+}
+
+.bank-dot-other {
+  background: var(--color-cat-other);
+}
+
+/* Rating, when the server sends one */
+.bank-place-rating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+
+.bank-place-star {
+  flex: none;
+  color: var(--color-highlight);
+}
+
+.bank-place-rating-value {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.bank-place-rating-count {
+  color: var(--color-text-muted);
+}
+
+/* One short muted line; the full address is in the title tooltip. */
+.bank-place-address {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* dir="auto": a Latin address is cut at its end, not its start; keep it on the card's right edge. */
+  text-align: right;
+}
+
+.bank-place-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  align-self: flex-start;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.bank-place-link:hover {
+  text-decoration: underline;
+}
+
+.bank-place-link:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.bank-place-skeleton {
+  gap: var(--space-3);
+}
+
+.bank-place-skeleton:hover {
+  transform: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.bank-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+/*
+ * Google Maps attribution, per Google's rules: the text "Google Maps" unchanged,
+ * not translated or wrapped, Roboto 400, an allowed gray, 12-16px, in the same
+ * container as the results.
+ */
+.bank-attribution {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-google-attribution);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-google-attribution);
+  white-space: nowrap;
+  text-align: left;
+}
+
+@media (max-width: 600px) {
+  .bank {
+    padding: var(--space-4);
+  }
+
+  .bank-radius,
+  .bank-radius select {
+    width: 100%;
+  }
+
+  .bank-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bank-more .btn {
+    width: 100%;
+  }
+}

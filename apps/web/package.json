@@ -19,6 +19,9 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
+    "@fontsource/heebo": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "flag-icons": "^7.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5"

@@ -32,8 +32,9 @@ export const TRIP_INTERESTS = [
   'water_sports',
   'scenic_views',
   // food and drink
+  // 'restaurants' covers chef / fine dining restaurants too (was 'fine_dining').
+  'restaurants',
   'street_food',
-  'fine_dining',
   'coffee_and_cafes',
   'wine_tasting',
   'craft_beer_and_pubs',
@@ -52,5 +53,27 @@ export const TRIP_INTERESTS = [
 ] as const;
 
 export type TripInterest = (typeof TRIP_INTERESTS)[number];
+
+/**
+ * Interest values that were removed, and what they mean now. Old trips in the
+ * database may still hold them; they are mapped when read and when sent again.
+ */
+export const LEGACY_INTEREST_ALIASES: Readonly<Record<string, TripInterest>> = {
+  fine_dining: 'restaurants',
+};
+
+/** True for a removed interest value that has a current replacement. */
+export function isLegacyInterest(value: string): boolean {
+  return Object.hasOwn(LEGACY_INTEREST_ALIASES, value);
+}
+
+/** Maps removed interest values to their current value and drops duplicates. */
+export function normalizeInterests(values: readonly string[]): string[] {
+  return [
+    ...new Set(
+      values.map((value) => (isLegacyInterest(value) ? LEGACY_INTEREST_ALIASES[value] : value)),
+    ),
+  ];
+}
 
 export const TRIP_NOTES_MAX_LENGTH = 500;

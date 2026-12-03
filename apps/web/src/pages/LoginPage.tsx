@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { formatErrorMessage } from '../utils/errors';
+import { GlobePanel } from '../components/illustrations/GlobePanel';
+import { LogoMark } from '../components/illustrations/LogoMark';
 import './LoginPage.css';
 
 type Mode = 'login' | 'register';
@@ -64,8 +66,11 @@ export function LoginPage() {
   }
 
   return (
-    <main className="login-page">
-      <section className="login-card" dir="rtl" aria-labelledby="login-title">
+    <main className="login-page" dir="rtl">
+      <section className="login-card animate-in" dir="rtl" aria-labelledby="login-title">
+        <span className="login-logo">
+          <LogoMark size={44} />
+        </span>
         <h1 id="login-title" className="login-title">
           {text.title}
         </h1>
@@ -131,6 +136,7 @@ export function LoginPage() {
           </button>
         </p>
       </section>
+      <GlobePanel className="login-globe" variant="dark" />
     </main>
   );
 }

@@ -1,20 +1,218 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ApiError } from '../api/request';
+import { getTrip, type Trip } from '../api/trips';
+import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
-import './PlaceholderPage.css';
+import { AttractionsBank } from '../components/AttractionsBank';
+import { DeleteTripButton } from '../components/DeleteTripButton';
+import { FlagBackdrop } from '../components/flags/CountryFlag';
+import { DestinationPin } from '../components/icons/DestinationPin';
+import {
+  BedIcon,
+  CalendarIcon,
+  HeartIcon,
+  NoteIcon,
+  PencilIcon,
+  TagIcon,
+} from '../components/icons/Icons';
+import { interestLabel, purposeLabel } from '../i18n/trip-labels';
+import { formatTripDate } from '../utils/format';
+import './TripPage.css';
 
-/** Placeholder until the trip screen is built. */
+type TripState =
+  | { status: 'loading' }
+  | { status: 'ready'; trip: Trip }
+  | { status: 'not-found' }
+  | { status: 'error' };
+
 export function TripPage() {
+  const { id = '' } = useParams<{ id: string }>();
+  // A new key per trip id resets all state when moving between trips.
+  return <TripView key={id} id={id} />;
+}
+
+function TripView({ id }: { id: string }) {
+  const { token, logout } = useAuth();
+  const [state, setState] = useState<TripState>({ status: 'loading' });
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+
+    getTrip(token, id, { signal: controller.signal })
+      .then((trip) => {
+        if (!controller.signal.aborted) setState({ status: 'ready', trip });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          // Token expired or invalid: clearing it sends ProtectedRoute back to /login.
+          logout();
+          return;
+        }
+        // 400 is an invalid id: for the user that is the same as a missing trip.
+        const missing = err instanceof ApiError && (err.status === 404 || err.status === 400);
+        setState({ status: missing ? 'not-found' : 'error' });
+      });
+
+    return () => controller.abort();
+  }, [token, id, logout]);
+
   return (
     <>
       <AppHeader />
-      <main className="page placeholder-page" dir="rtl">
-        <section className="card placeholder-card">
-          <h1 className="placeholder-title">מסך טיול: בקרוב</h1>
-          <Link to="/" className="btn btn-secondary placeholder-back">
-            חזרה לטיולים שלי
-          </Link>
-        </section>
+      <main className="page trip-page" dir="rtl">
+        {state.status === 'loading' && (
+          <div className="trip-page-skeleton" role="status">
+            <span className="sr-only">טוען טיול…</span>
+            <div className="trip-hero" aria-hidden="true">
+              <span className="skeleton skeleton-title" style={{ height: 34, width: '55%' }} />
+              <span className="trip-hero-meta-skeleton">
+                <span className="skeleton skeleton-line" style={{ width: 180 }} />
+                <span className="skeleton skeleton-line" style={{ width: 150 }} />
+              </span>
+            </div>
+            <div className="card trip-details" aria-hidden="true">
+              <span className="skeleton skeleton-line" style={{ width: '35%' }} />
+              <span className="skeleton skeleton-line" style={{ width: '70%' }} />
+              <span className="skeleton skeleton-line" style={{ width: '50%' }} />
+            </div>
+          </div>
+        )}
+
+        {state.status === 'not-found' && (
+          <section className="card trip-page-message">
+            <h1 className="trip-page-title">הטיול לא נמצא</h1>
+            <Link to="/" className="btn btn-secondary">
+              חזרה לטיולים שלי
+            </Link>
+          </section>
+        )}
+
+        {state.status === 'error' && (
+          <section className="card trip-page-message">
+            <p className="trip-page-error" role="alert">
+              משהו השתבש, נסה שוב
+            </p>
+            <Link to="/" className="btn btn-secondary">
+              חזרה לטיולים שלי
+            </Link>
+          </section>
+        )}
+
+        {state.status === 'ready' && (
+          <>
+            <TripDetails trip={state.trip} />
+            {token && <AttractionsBank token={token} tripId={state.trip._id} />}
+          </>
+        )}
       </main>
+    </>
+  );
+}
+
+function TripDetails({ trip }: { trip: Trip }) {
+  const navigate = useNavigate();
+
+  return (
+    <>
+      <section className="trip-hero animate-in" aria-labelledby="trip-title">
+        <FlagBackdrop country={trip.destinationCountry} />
+        <div className="trip-details-header">
+          <div className="trip-hero-destination">
+            <DestinationPin />
+            <h1 id="trip-title" className="trip-page-title">
+              {trip.destinationCity}, {trip.destinationCountry}
+            </h1>
+          </div>
+          <div className="trip-details-actions">
+            <Link to={`/trips/${trip._id}/edit`} className="btn btn-secondary">
+              <PencilIcon size={16} />
+              ערוך טיול
+            </Link>
+            <DeleteTripButton
+              tripId={trip._id}
+              onDeleted={() => navigate('/', { replace: true })}
+            />
+          </div>
+        </div>
+
+        <dl className="trip-hero-meta">
+          <div className="trip-hero-meta-item">
+            <dt>
+              <BedIcon size={18} />
+              <span className="sr-only">מלון</span>
+            </dt>
+            <dd>
+              <span className="trip-details-hotel">{trip.hotelName}</span>
+              {trip.hotelAddress && (
+                <span className="trip-details-address">{trip.hotelAddress}</span>
+              )}
+            </dd>
+          </div>
+
+          <div className="trip-hero-meta-item">
+            <dt>
+              <CalendarIcon size={18} />
+              <span className="sr-only">תאריכים</span>
+            </dt>
+            <dd>
+              <time dateTime={trip.startDate}>{formatTripDate(trip.startDate)}</time>
+              {' – '}
+              <time dateTime={trip.endDate}>{formatTripDate(trip.endDate)}</time>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="card trip-details animate-in" style={{ '--i': 1 } as CSSProperties}>
+        <dl className="trip-details-list">
+          <div className="trip-details-row">
+            <dt>
+              <TagIcon size={16} />
+              מטרות
+            </dt>
+            <dd>
+              <ul className="trip-details-tags">
+                {trip.purposes.map((purpose) => (
+                  <li key={purpose} className="trip-details-tag">
+                    {purposeLabel(purpose)}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+
+          {trip.interests.length > 0 && (
+            <div className="trip-details-row">
+              <dt>
+                <HeartIcon size={16} />
+                תחומי עניין
+              </dt>
+              <dd>
+                <ul className="trip-details-tags">
+                  {trip.interests.map((interest) => (
+                    <li key={interest} className="trip-details-tag trip-details-tag-muted">
+                      {interestLabel(interest)}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )}
+
+          {trip.notes && (
+            <div className="trip-details-row">
+              <dt>
+                <NoteIcon size={16} />
+                הערות
+              </dt>
+              <dd className="trip-details-notes">{trip.notes}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
     </>
   );
 }

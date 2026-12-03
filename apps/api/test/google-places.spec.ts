@@ -4,15 +4,28 @@ import { GOOGLE_UPSTREAM_ERROR_MESSAGE, GoogleApiClient } from '../src/places/go
 import {
   BASIC_FIELD_MASK,
   GooglePlacesProvider,
+  MAX_TOTAL_RESULTS,
+  SEARCH_CACHE_TTL_MS,
+  SEARCH_CONCURRENCY,
   SEARCH_NEARBY_URL,
 } from '../src/places/google-places.provider';
 import { GoogleQuotaService } from '../src/places/google-quota.service';
-import { GOOGLE_SEARCH_TYPES_BY_INTEREST } from '../src/places/google-type-map';
-import type { SearchNearbyParams } from '../src/places/place.types';
 import {
+  GOOGLE_SEARCH_TYPES_BY_INTEREST,
+  CUISINE_REQUESTS,
+  cuisinePlanFor,
+  MAX_REQUESTS_PAGE_OPEN,
+  RESTAURANT_CUISINE_SEARCHES,
+  searchPlanFor,
+} from '../src/places/google-type-map';
+import type { SearchNearbyParams } from '../src/places/place.types';
+import { TRIP_INTERESTS } from '../src/trips/trip-options';
+import {
+  fetchBodies,
   fetchCall,
   jsonResponse,
   mockFetch,
+  mockFetchEach,
   stubConfig,
   TEST_GOOGLE_KEY,
 } from './utils/google-test-helpers';
@@ -59,7 +72,7 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
   describe('request', () => {
     it('POSTs to searchNearby with the key and basic field mask headers', async () => {
       const fetchSpy = mockFetch(jsonResponse({ places: [] }));
-      await build().provider.searchNearby(params());
+      await build().provider.searchNearby(params({ interests: ['museums'] }));
 
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       const { url, init } = fetchCall(fetchSpy);
@@ -72,34 +85,39 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
       expect(headers['X-Goog-FieldMask']).toBe(
         'places.id,places.displayName,places.location,places.formattedAddress,places.types,places.primaryType',
       );
-      expect(headers['X-Goog-FieldMask']).not.toMatch(/rating|OpeningHours/);
+      expect(headers['X-Goog-FieldMask']).not.toMatch(/rating|OpeningHours/i);
     });
 
-    it('sends mapped types, the circle and maxResultCount capped at 20', async () => {
-      const fetchSpy = mockFetch(jsonResponse({}));
-      await build().provider.searchNearby(params({ limit: 50 }));
-
-      const body = JSON.parse(String(fetchCall(fetchSpy).init.body));
-      expect(body.maxResultCount).toBe(20);
-      expect(body.locationRestriction).toEqual({
-        circle: { center: { latitude: CENTER.lat, longitude: CENTER.lng }, radius: 2000 },
-      });
-      expect(body.includedTypes).toEqual(
-        expect.arrayContaining(['museum', 'historical_landmark', 'monument']),
-      );
-      expect(new Set(body.includedTypes).size).toBe(body.includedTypes.length);
-    });
-
-    it('uses limit as maxResultCount when it is below 20', async () => {
-      const fetchSpy = mockFetch(jsonResponse({}));
+    it('sends one request per interest with its own types, the circle and 20 results each', async () => {
+      const fetchSpy = mockFetchEach(() => jsonResponse({}));
       await build().provider.searchNearby(params({ limit: 5 }));
-      expect(JSON.parse(String(fetchCall(fetchSpy).init.body)).maxResultCount).toBe(5);
+
+      const bodies = fetchBodies(fetchSpy);
+      expect(bodies.map((b) => b.includedTypes)).toEqual([
+        [...GOOGLE_SEARCH_TYPES_BY_INTEREST.museums],
+        [...GOOGLE_SEARCH_TYPES_BY_INTEREST.history_sites],
+      ]);
+      for (const body of bodies) {
+        // Always the maximum: the limit applies after merging.
+        expect(body.maxResultCount).toBe(20);
+        expect(body.locationRestriction).toEqual({
+          circle: { center: { latitude: CENTER.lat, longitude: CENTER.lng }, radius: 2000 },
+        });
+      }
     });
 
-    it('sends no includedTypes when the trip has no interests', async () => {
-      const fetchSpy = mockFetch(jsonResponse({}));
+    it('uses the default interest set when the trip has none (no cuisine requests)', async () => {
+      const fetchSpy = mockFetchEach(() => jsonResponse({}));
       await build().provider.searchNearby(params({ interests: [] }));
-      expect(JSON.parse(String(fetchCall(fetchSpy).init.body))).not.toHaveProperty('includedTypes');
+
+      const bodies = fetchBodies(fetchSpy);
+      expect(bodies).toHaveLength(searchPlanFor([]).length);
+      expect(bodies.every((b) => Array.isArray(b.includedTypes))).toBe(true);
+      expect(bodies.map((b) => b.includedTypes)).toContainEqual([
+        'restaurant',
+        'fine_dining_restaurant',
+      ]);
+      expect(bodies.map((b) => b.includedTypes)).not.toContainEqual(['italian_restaurant']);
     });
 
     it('makes no request when no interest maps to a Google type', async () => {
@@ -113,13 +131,14 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
       expect(quota.used).toBe(0);
     });
 
-    it('adds rating and opening hours only when the flag is on', async () => {
+    it('adds only rating and rating count when the flag is on', async () => {
       const fetchSpy = mockFetch(
         jsonResponse({
           places: [
             {
               ...googlePlace('g1', 'Museum', ['museum'], 100, 0),
               rating: 4.7,
+              userRatingCount: 1284,
               regularOpeningHours: { weekdayDescriptions: ['Monday: 9 AM-5 PM'] },
             },
           ],
@@ -127,13 +146,32 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
       );
       const places = await build({
         GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS: 'true',
-      }).provider.searchNearby(params());
+      }).provider.searchNearby(params({ interests: ['museums'] }));
 
       const mask = (fetchCall(fetchSpy).init.headers as Record<string, string>)['X-Goog-FieldMask'];
       expect(mask.startsWith(BASIC_FIELD_MASK)).toBe(true);
-      expect(mask).toContain('places.rating');
-      expect(mask).toContain('places.regularOpeningHours.weekdayDescriptions');
-      expect(places[0]).toMatchObject({ rating: 4.7, openingHours: ['Monday: 9 AM-5 PM'] });
+      expect(mask).toBe(`${BASIC_FIELD_MASK},places.rating,places.userRatingCount`);
+      expect(mask).not.toMatch(/OpeningHours|reviews|photos|editorialSummary/);
+      expect(places[0]).toMatchObject({ rating: 4.7, userRatingCount: 1284 });
+      expect(places[0]).not.toHaveProperty('openingHours');
+    });
+
+    it('drops a rating or count that is not a valid value', async () => {
+      mockFetch(
+        jsonResponse({
+          places: [
+            { ...googlePlace('g1', 'A', ['museum'], 10, 0), rating: 7, userRatingCount: -3 },
+            { ...googlePlace('g2', 'B', ['museum'], 20, 0), rating: '4.5', userRatingCount: 2.5 },
+          ],
+        }),
+      );
+      const places = await build({
+        GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS: 'true',
+      }).provider.searchNearby(params({ interests: ['museums'] }));
+      for (const place of places) {
+        expect(place).not.toHaveProperty('rating');
+        expect(place).not.toHaveProperty('userRatingCount');
+      }
     });
   });
 
@@ -163,17 +201,18 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
     it('ignores rating/hours from Google when the flag is off', async () => {
       mockFetch(
         jsonResponse({
-          places: [{ ...googlePlace('g1', 'M', ['museum'], 10, 0), rating: 5 }],
+          places: [{ ...googlePlace('g1', 'M', ['museum'], 10, 0), rating: 5, userRatingCount: 9 }],
         }),
       );
       const [place] = await build().provider.searchNearby(params());
       expect(place).not.toHaveProperty('rating');
+      expect(place).not.toHaveProperty('userRatingCount');
       expect(place).not.toHaveProperty('openingHours');
     });
 
     it('picks the first requested interest whose types match', async () => {
       const both = googlePlace('g1', 'Castle Museum', ['castle', 'museum'], 10, 0);
-      mockFetch(jsonResponse({ places: [both] }), jsonResponse({ places: [both] }));
+      mockFetchEach(() => jsonResponse({ places: [both] }));
       const { provider } = build();
 
       const [a] = await provider.searchNearby(params({ interests: ['museums', 'history_sites'] }));
@@ -227,6 +266,71 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
       north = 100,
     ) => ({ ...googlePlace(id, name, types, north, 0), primaryType });
 
+    it('returns restaurants of any cuisine, incl. fine dining, as "restaurants" and drops hotels', async () => {
+      const fetchSpy = mockFetch(
+        jsonResponse({
+          places: [
+            withPrimary('italian', 'Trattoria', 'italian_restaurant', [
+              'italian_restaurant',
+              'restaurant',
+            ]),
+            withPrimary(
+              'chef',
+              'Chef Table',
+              'fine_dining_restaurant',
+              ['fine_dining_restaurant', 'restaurant'],
+              200,
+            ),
+            withPrimary('plain', 'Plain Restaurant', 'restaurant', ['restaurant', 'food'], 300),
+            withPrimary('hotel', 'Hotel With Restaurant', 'hotel', [
+              'hotel',
+              'lodging',
+              'restaurant',
+            ]),
+          ],
+        }),
+      );
+      const places = await build().provider.searchNearby(params({ interests: ['restaurants'] }));
+
+      expect(places.map((p) => [p.id, p.category])).toEqual([
+        ['italian', 'restaurants'],
+        ['chef', 'restaurants'],
+        ['plain', 'restaurants'],
+      ]);
+      const body = JSON.parse(fetchCall(fetchSpy).init.body as string);
+      expect(body.includedTypes).toEqual(['restaurant', 'fine_dining_restaurant']);
+    });
+
+    it('keeps street-food places out of "restaurants"', async () => {
+      mockFetch(
+        jsonResponse({
+          places: [
+            withPrimary('falafel', 'Falafel', 'falafel_restaurant', [
+              'falafel_restaurant',
+              'restaurant',
+            ]),
+          ],
+        }),
+      );
+      await expect(
+        build().provider.searchNearby(params({ interests: ['restaurants'] })),
+      ).resolves.toEqual([]);
+      mockFetch(
+        jsonResponse({
+          places: [
+            withPrimary('falafel', 'Falafel', 'falafel_restaurant', [
+              'falafel_restaurant',
+              'restaurant',
+            ]),
+          ],
+        }),
+      );
+      const places = await build().provider.searchNearby(
+        params({ interests: ['restaurants', 'street_food'] }),
+      );
+      expect(places.map((p) => p.category)).toEqual(['street_food']);
+    });
+
     it('drops hotels and concert halls that list cafe in types (coffee_and_cafes)', async () => {
       mockFetch(
         jsonResponse({
@@ -279,7 +383,7 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
 
     it('picks the first requested interest when primaryType maps to several', async () => {
       const club = withPrimary('club', 'Club', 'night_club', ['night_club']);
-      mockFetch(jsonResponse({ places: [club] }), jsonResponse({ places: [club] }));
+      mockFetchEach(() => jsonResponse({ places: [club] }));
       const { provider } = build();
       const [a] = await provider.searchNearby(params({ interests: ['clubs', 'nightlife'] }));
       const [b] = await provider.searchNearby(params({ interests: ['nightlife', 'clubs'] }));
@@ -325,10 +429,10 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
       primaryType,
     });
     const run = async (interests: SearchNearbyParams['interests'], places: unknown[]) => {
-      const fetchSpy = mockFetch(jsonResponse({ places }));
+      const fetchSpy = mockFetchEach(() => jsonResponse({ places }));
       const result = await build().provider.searchNearby(params({ interests }));
-      const body = JSON.parse(String(fetchCall(fetchSpy).init.body));
-      return { result: result.map((p) => [p.id, p.category]), includedTypes: body.includedTypes };
+      const includedTypes = fetchBodies(fetchSpy).flatMap((b) => b.includedTypes as string[]);
+      return { result: result.map((p) => [p.id, p.category]), includedTypes };
     };
 
     it.each([
@@ -646,5 +750,296 @@ describe('GooglePlacesProvider onDropped debug hook (unit, mocked fetch)', () =>
     provider.onDropped = onDropped;
     await provider.searchNearby(params({ interests: ['bars_and_cocktails'] }));
     expect(onDropped).toHaveBeenCalledWith([]);
+  });
+});
+
+describe('GooglePlacesProvider: several requests per search (unit, mocked fetch)', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  const at = (id: string, name: string, primaryType: string, north: number, east = 0) => ({
+    ...googlePlace(id, name, [primaryType], north, east),
+    primaryType,
+  });
+
+  /** Answers each request by its first includedTypes value. */
+  const byFirstType = (answers: Record<string, unknown[]>) => (init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as { includedTypes: string[] };
+    return jsonResponse({ places: answers[body.includedTypes[0]] ?? [] });
+  };
+
+  describe('search plan', () => {
+    it('makes one request per interest and merges interests that share all types', () => {
+      expect(searchPlanFor(['museums', 'bars_and_cocktails'])).toEqual([
+        [...GOOGLE_SEARCH_TYPES_BY_INTEREST.museums],
+        [...GOOGLE_SEARCH_TYPES_BY_INTEREST.bars_and_cocktails],
+      ]);
+    });
+
+    it('does not add cuisine requests on page open, even with restaurants', () => {
+      expect(searchPlanFor(['restaurants'])).toEqual([['restaurant', 'fine_dining_restaurant']]);
+    });
+
+    it('has 8 on-demand cuisine requests, only when the search has restaurants', () => {
+      expect(cuisinePlanFor(['restaurants', 'museums'])).toHaveLength(8);
+      expect(cuisinePlanFor(['restaurants'])).toContainEqual(['sushi_restaurant']);
+      expect(cuisinePlanFor(['restaurants'])).toContainEqual(['vegan_restaurant']);
+      expect(cuisinePlanFor(['museums'])).toEqual([]);
+      // No interests = the default mix, which has restaurants.
+      expect(cuisinePlanFor([])).toHaveLength(8);
+    });
+
+    it('has known worst cases: 25 on page open, 8 more for the restaurants chip', () => {
+      expect(MAX_REQUESTS_PAGE_OPEN).toBe(25);
+      expect(CUISINE_REQUESTS).toBe(8);
+    });
+  });
+
+  it('merges the requests, dedupes by place id and then by name within 50 m, sorted by distance', async () => {
+    mockFetchEach(
+      byFirstType({
+        museum: [at('m1', 'City Museum', 'museum', 300), at('shared', 'Old Castle', 'castle', 100)],
+        historical_landmark: [
+          at('shared', 'Old Castle', 'castle', 100),
+          at('h2', 'city museum', 'museum', 320), // same name, 20 m from m1
+          at('h3', 'Town Gate', 'historical_landmark', 50),
+        ],
+      }),
+    );
+    const places = await build().provider.searchNearby(params());
+    expect(places.map((p) => p.id)).toEqual(['h3', 'shared', 'm1']);
+  });
+
+  it('returns many more than 20 places when several interests each fill their 20', async () => {
+    const twenty = (prefix: string, type: string) =>
+      Array.from({ length: 20 }, (_, i) =>
+        at(`${prefix}${i}`, `${prefix} ${i}`, type, 10 + i * 30),
+      );
+    mockFetchEach(byFirstType({ museum: twenty('mus', 'museum'), bar: twenty('bar', 'bar') }));
+    const places = await build().provider.searchNearby(
+      params({ interests: ['museums', 'bars_and_cocktails'], limit: 200 }),
+    );
+    expect(places).toHaveLength(40);
+  });
+
+  it(`caps the total at ${MAX_TOTAL_RESULTS} and applies limit after merging`, async () => {
+    const many = (prefix: string) =>
+      Array.from({ length: 20 }, (_, i) => at(`${prefix}${i}`, `${prefix} ${i}`, 'museum', i, i));
+    let n = 0;
+    mockFetchEach(() => jsonResponse({ places: many(`p${n++}-`) }));
+    const { provider } = build();
+    const everything = [...TRIP_INTERESTS];
+
+    const all = await provider.searchNearby(params({ interests: everything, limit: 500 }));
+    expect(all).toHaveLength(MAX_TOTAL_RESULTS);
+    const few = await provider.searchNearby(params({ interests: everything, limit: 7 }));
+    expect(few).toHaveLength(7);
+  });
+
+  describe('on-demand cuisine searches (cuisines: true)', () => {
+    it('sends only the 8 cuisine requests and returns restaurants with their cuisine', async () => {
+      const fetchSpy = mockFetchEach(
+        byFirstType({
+          sushi_restaurant: [at('su', 'Sushi Ya', 'sushi_restaurant', 40)],
+          vegan_restaurant: [at('vg', 'Green Plate', 'vegan_restaurant', 20)],
+        }),
+      );
+      const places = await build().provider.searchNearby(
+        params({ interests: ['museums', 'restaurants'], cuisines: true }),
+      );
+
+      expect(fetchBodies(fetchSpy).map((b) => b.includedTypes)).toEqual(
+        RESTAURANT_CUISINE_SEARCHES.map((types) => [...types]),
+      );
+      expect(places.map((p) => [p.id, p.category, p.subcategory])).toEqual([
+        ['vg', 'restaurants', 'vegan'],
+        ['su', 'restaurants', 'sushi'],
+      ]);
+    });
+
+    it('makes no request when the trip has no restaurants', async () => {
+      const fetchSpy = mockFetchEach(() => jsonResponse({ places: [] }));
+      await expect(
+        build().provider.searchNearby(params({ interests: ['museums'], cuisines: true })),
+      ).resolves.toEqual([]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('caches page-open and cuisine searches separately', async () => {
+      const fetchSpy = mockFetchEach(() => jsonResponse({ places: [] }));
+      const { provider } = build();
+      const trip = params({ interests: ['restaurants'] });
+
+      await provider.searchNearby(trip);
+      await provider.searchNearby({ ...trip, cuisines: true });
+      await provider.searchNearby(trip);
+      await provider.searchNearby({ ...trip, cuisines: true });
+      expect(fetchSpy).toHaveBeenCalledTimes(1 + CUISINE_REQUESTS);
+    });
+  });
+
+  describe('restaurant subcategory', () => {
+    it('maps the primaryType to a cuisine group, only for restaurants', async () => {
+      mockFetchEach(() =>
+        jsonResponse({
+          places: [
+            at('it', 'Trattoria', 'italian_restaurant', 10),
+            at('ra', 'Ramen Ya', 'ramen_restaurant', 20),
+            at('fd', 'Chef Table', 'fine_dining_restaurant', 30),
+            at('ff', 'Burger Stop', 'fast_food_restaurant', 40),
+            at('th', 'Thai Garden', 'thai_restaurant', 50),
+            at('ve', 'Green Plate', 'vegetarian_restaurant', 60),
+            at('pl', 'Plain Restaurant', 'restaurant', 70),
+            at('mu', 'Museum', 'museum', 80),
+          ],
+        }),
+      );
+      const places = await build().provider.searchNearby(
+        params({ interests: ['restaurants', 'museums'], limit: 50 }),
+      );
+      expect(places.map((p) => [p.id, p.category, p.subcategory])).toEqual([
+        ['it', 'restaurants', 'italian'],
+        ['ra', 'restaurants', 'ramen'],
+        ['fd', 'restaurants', 'fine_dining'],
+        ['ff', 'restaurants', 'fast_food'],
+        ['th', 'restaurants', 'asian'],
+        ['ve', 'restaurants', 'vegetarian'],
+        ['pl', 'restaurants', undefined],
+        ['mu', 'museums', undefined],
+      ]);
+    });
+
+    it('gives no subcategory when fast food is classified as street_food', async () => {
+      mockFetchEach(() =>
+        jsonResponse({ places: [at('ff', 'Burger Stop', 'fast_food_restaurant', 40)] }),
+      );
+      const [place] = await build().provider.searchNearby(
+        params({ interests: ['street_food', 'restaurants'] }),
+      );
+      expect(place).toMatchObject({ category: 'street_food' });
+      expect(place.subcategory).toBeUndefined();
+    });
+  });
+
+  describe('in-memory cache', () => {
+    it('answers the same search from memory without calling Google again', async () => {
+      const fetchSpy = mockFetchEach(() =>
+        jsonResponse({ places: [at('m1', 'City Museum', 'museum', 300)] }),
+      );
+      const { provider, quota } = build();
+
+      const first = await provider.searchNearby(params());
+      const callsAfterFirst = fetchSpy.mock.calls.length;
+      const second = await provider.searchNearby(params());
+
+      expect(callsAfterFirst).toBe(2);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(quota.used).toBe(2);
+      expect(second).toEqual(first);
+    });
+
+    it('calls Google again for a different radius, interests, interest order or place', async () => {
+      const fetchSpy = mockFetchEach(() => jsonResponse({ places: [] }));
+      const { provider } = build();
+
+      await provider.searchNearby(params());
+      await provider.searchNearby(params({ radiusMeters: 3000 }));
+      await provider.searchNearby(params({ interests: ['history_sites', 'museums'] }));
+      await provider.searchNearby(params({ lat: CENTER.lat + 0.01 }));
+      expect(fetchSpy).toHaveBeenCalledTimes(8);
+    });
+
+    it(`expires after ${SEARCH_CACHE_TTL_MS / 60000} minutes`, async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      const fetchSpy = mockFetchEach(() => jsonResponse({ places: [] }));
+      const { provider } = build();
+
+      await provider.searchNearby(params({ interests: ['museums'] }));
+      jest.advanceTimersByTime(SEARCH_CACHE_TTL_MS - 1000);
+      await provider.searchNearby(params({ interests: ['museums'] }));
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(2000);
+      await provider.searchNearby(params({ interests: ['museums'] }));
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('counts every real request against the daily cap', async () => {
+    mockFetchEach(() => jsonResponse({ places: [] }));
+    const { provider, quota } = build();
+    await provider.searchNearby(params({ interests: ['restaurants', 'museums'] }));
+    expect(quota.used).toBe(2);
+    await provider.searchNearby(params({ interests: ['restaurants', 'museums'], cuisines: true }));
+    expect(quota.used).toBe(2 + CUISINE_REQUESTS);
+  });
+
+  it(`runs at most ${SEARCH_CONCURRENCY} requests at the same time`, async () => {
+    let inFlight = 0;
+    let peak = 0;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setImmediate(resolve));
+      inFlight--;
+      return jsonResponse({ places: [] });
+    });
+    await build().provider.searchNearby(params({ interests: ['restaurants'], cuisines: true }));
+    expect(peak).toBe(SEARCH_CONCURRENCY);
+  });
+
+  describe('partial failures', () => {
+    it('returns what succeeded when one request fails', async () => {
+      mockFetchEach((init) => {
+        const body = JSON.parse(String(init.body)) as { includedTypes: string[] };
+        return body.includedTypes[0] === 'museum'
+          ? jsonResponse({ error: 'boom' }, 500)
+          : jsonResponse({ places: [at('h1', 'Town Gate', 'historical_landmark', 50)] });
+      });
+      const places = await build().provider.searchNearby(params());
+      expect(places.map((p) => p.id)).toEqual(['h1']);
+    });
+
+    it('does not cache an incomplete answer', async () => {
+      let failMuseum = true;
+      const fetchSpy = mockFetchEach((init) => {
+        const body = JSON.parse(String(init.body)) as { includedTypes: string[] };
+        if (body.includedTypes[0] === 'museum' && failMuseum) {
+          failMuseum = false;
+          return jsonResponse({}, 500);
+        }
+        return jsonResponse({ places: [] });
+      });
+      const { provider } = build();
+      await provider.searchNearby(params());
+      await provider.searchNearby(params());
+      await provider.searchNearby(params());
+      // 2 (one failed) + 2 (complete, now cached) + 0.
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
+    });
+
+    it('fails with the upstream error when every request fails', async () => {
+      mockFetchEach(() => jsonResponse({}, 500));
+      await expect(build().provider.searchNearby(params())).rejects.toBeInstanceOf(
+        BadGatewayException,
+      );
+    });
+
+    it('returns what it got before the daily cap ran out, and 503 when nothing got through', async () => {
+      mockFetchEach(() =>
+        jsonResponse({ places: [at('h1', 'Town Gate', 'historical_landmark', 50)] }),
+      );
+      const one = build({ GOOGLE_MAX_REQUESTS_PER_DAY: '1' });
+      await expect(one.provider.searchNearby(params())).resolves.toHaveLength(1);
+      await expect(one.provider.searchNearby(params({ radiusMeters: 999 }))).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
   });
 });

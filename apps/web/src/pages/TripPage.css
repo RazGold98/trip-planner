@@ -1,0 +1,284 @@
+.trip-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 1080px;
+}
+
+.trip-page-title {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  color: var(--color-brand);
+  overflow-wrap: anywhere;
+}
+
+.trip-page-muted {
+  color: var(--color-text-muted);
+}
+
+.trip-page-error {
+  margin: 0;
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.trip-page-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5);
+}
+
+.trip-page-message .trip-page-title {
+  font-size: var(--font-size-xl);
+}
+
+/* Hero */
+.trip-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-7) var(--space-6) var(--space-6);
+  background: var(--gradient-hero);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-hero);
+}
+
+.trip-hero::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: -80px;
+  bottom: -120px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.14), transparent 70%);
+  pointer-events: none;
+}
+
+.trip-details-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.trip-hero-destination {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.trip-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.trip-hero-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.trip-hero-meta-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.trip-hero-meta-item dt {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.trip-hero-meta-item dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.trip-details-hotel {
+  display: block;
+  font-weight: 600;
+}
+
+.trip-details-address {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Details card */
+.trip-details {
+  padding: var(--space-5) var(--space-6);
+}
+
+.trip-details-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.trip-details-row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.trip-details-row dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.trip-details-row dt svg {
+  color: var(--color-accent);
+}
+
+.trip-details-row dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.trip-details-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-details-tag {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-brand);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-pill);
+  padding: 3px var(--space-3);
+}
+
+.trip-details-tag-muted {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+
+.trip-details-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Loading skeleton */
+.trip-page-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.trip-page-skeleton .trip-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.trip-hero-meta-skeleton {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 600px) {
+  .trip-hero {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .trip-page-title {
+    font-size: var(--font-size-xl);
+  }
+
+  .trip-details {
+    padding: var(--space-4);
+  }
+
+  .trip-details-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .trip-hero-meta-item {
+    width: 100%;
+  }
+
+  .trip-page-message .btn,
+  .trip-details-actions,
+  .trip-details-actions > * {
+    width: 100%;
+  }
+
+  .trip-details-actions .btn {
+    flex: 1;
+  }
+}
+
+/*
+ * With a flag behind the hero (CountryFlag.css), the title row and info cards get
+ * a frosted white glass so all text keeps AA contrast over any flag color.
+ * The buttons already have solid white backgrounds.
+ */
+.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-destination {
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+}
+
+[dir='rtl'] .trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-destination {
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+
+/* 0.9 white keeps muted text (the address) at AA even over a black flag stripe. */
+.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-meta-item {
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+}
+
+/* The edit/delete row gets the same glass, so it reads as one group above the flag. */
+.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-details-actions {
+  padding: var(--space-1);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+}

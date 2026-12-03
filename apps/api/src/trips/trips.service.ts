@@ -3,7 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { GeocodingService } from '../places/geocoding.service';
 import { CreateTripDto } from './dto/create-trip.dto';
+import { UpdateTripDto } from './dto/update-trip.dto';
 import { LocationService } from './location.service';
+import { normalizeInterests, type TripInterest } from './trip-options';
 import { Trip, TripDocument } from './trip.schema';
 
 @Injectable()
@@ -68,7 +70,8 @@ export class TripsService {
   }
 
   async findAllForUser(userId: string): Promise<TripDocument[]> {
-    return this.tripModel.find({ userId }).sort({ createdAt: -1, id: -1 }).exec();
+    const trips = await this.tripModel.find({ userId }).sort({ createdAt: -1, id: -1 }).exec();
+    return trips.map(withCurrentInterests);
   }
 
   async findOneForUser(userId: string, id: string): Promise<TripDocument> {
@@ -78,6 +81,98 @@ export class TripsService {
       throw new NotFoundException('Trip not found');
     }
 
-    return trip;
+    return withCurrentInterests(trip);
   }
+
+  /**
+   * Updates only the fields sent. Owner only (404 otherwise). A change to the hotel
+   * or destination forgets the stored location; new lat/lng (a newly picked hotel)
+   * are stored in TripLocation, never on the Trip.
+   */
+  async update(userId: string, id: string, dto: UpdateTripDto): Promise<TripDocument> {
+    const existing = await this.findOneForUser(userId, id);
+
+    const startDate = dto.startDate ? new Date(dto.startDate) : existing.startDate;
+    const endDate = dto.endDate ? new Date(dto.endDate) : existing.endDate;
+    if (endDate < startDate) {
+      throw new BadRequestException('endDate must not be before startDate');
+    }
+
+    const { lat, lng, ...fields } = dto;
+    const set: Record<string, unknown> = {};
+    const unset: Record<string, ''> = {};
+    for (const [key, value] of Object.entries(fields)) {
+      if (value === undefined) continue;
+      if (CLEARABLE_FIELDS.has(key) && (value === null || value === '')) unset[key] = '';
+      else set[key] = value;
+    }
+    if (dto.startDate) set.startDate = startDate;
+    if (dto.endDate) set.endDate = endDate;
+
+    // Changed = sent, and different from what is stored (a cleared field counts as '').
+    const hotelChanged = LOCATION_FIELDS.some((key) => {
+      if (!(key in set) && !(key in unset)) return false;
+      const next = key in set ? set[key] : '';
+      return next !== (existing[key] ?? '');
+    });
+
+    const updated = await this.tripModel
+      .findOneAndUpdate(
+        { _id: id, userId },
+        {
+          ...(Object.keys(set).length ? { $set: set } : {}),
+          ...(Object.keys(unset).length ? { $unset: unset } : {}),
+        },
+        { new: true, runValidators: true },
+      )
+      .exec();
+    if (!updated) {
+      throw new NotFoundException('Trip not found');
+    }
+
+    try {
+      if (hotelChanged) await this.locationService.remove(updated._id);
+      if (lat !== undefined && lng !== undefined) {
+        await this.locationService.save(updated._id, { lat, lng }, 'place_details');
+      }
+    } catch {
+      // The trip is saved; a missing or stale location is resolved again on the next places request.
+      this.logger.warn('Could not update the trip location');
+    }
+
+    return withCurrentInterests(updated);
+  }
+
+  /** Deletes the trip and its stored location. Owner only (404 otherwise). */
+  async remove(userId: string, id: string): Promise<void> {
+    const result = await this.tripModel.deleteOne({ _id: id, userId }).exec();
+    if (result.deletedCount === 0) {
+      throw new NotFoundException('Trip not found');
+    }
+    await this.locationService.remove(id);
+  }
+}
+
+/** Optional text fields that PATCH can clear with "" or null. */
+const CLEARABLE_FIELDS = new Set(['hotelAddress', 'googlePlaceId', 'notes']);
+
+/** Fields that decide where the hotel is: a change means the stored location is stale. */
+const LOCATION_FIELDS = [
+  'hotelName',
+  'hotelAddress',
+  'destinationCity',
+  'destinationCountry',
+  'googlePlaceId',
+] as const;
+
+/**
+ * Old trips may still hold removed interest values (e.g. fine_dining). Map them in
+ * the returned document only; the database is changed the next time the trip is updated.
+ */
+function withCurrentInterests(trip: TripDocument): TripDocument {
+  const current = normalizeInterests(trip.interests) as TripInterest[];
+  if (current.length !== trip.interests.length || current.some((v, i) => v !== trip.interests[i])) {
+    trip.interests = current;
+  }
+  return trip;
 }

@@ -1,18 +1,37 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TRIP_INTERESTS, type TripInterest } from '../trips/trip-options';
 import { haversineMeters } from './geo';
 import { GoogleApiClient } from './google-api.client';
 import { dedupePlaces } from './dedupe';
-import { categoryFor, categoryForPrimaryType, googleTypesFor } from './google-type-map';
+import {
+  categoryFor,
+  categoryForPrimaryType,
+  cuisinePlanFor,
+  restaurantSubcategoryFor,
+  searchPlanFor,
+} from './google-type-map';
 import type { Place, SearchNearbyParams } from './place.types';
 import { readPlacesConfig } from './places.config';
 import { PlacesProvider } from './places.provider';
 
 export const SEARCH_NEARBY_URL = 'https://places.googleapis.com/v1/places:searchNearby';
 
-/** Google's hard limit for Nearby Search (New). */
+/** Google's hard limit for one Nearby Search (New) request. */
 export const GOOGLE_MAX_RESULTS = 20;
+
+/** Requests to Google running at the same time for one search. */
+export const SEARCH_CONCURRENCY = 4;
+
+/** Most places one search returns, after merging all requests. */
+export const MAX_TOTAL_RESULTS = 200;
+
+/**
+ * Same search again within this time is answered from memory (no Google request).
+ * In memory only, never written to the database; entries expire on their own.
+ */
+export const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+export const SEARCH_CACHE_MAX_ENTRIES = 200;
 
 export const DEFAULT_LANGUAGE_CODE = 'en';
 
@@ -30,10 +49,14 @@ export const BASIC_FIELD_MASK = [
   'places.primaryType',
 ].join(',');
 
-// TODO(places-details): rating and opening hours are billed at a higher SKU.
-// They are only requested when GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS=true
-// (default false). Check pricing and docs/google-terms.md before turning it on.
-export const DETAILS_FIELDS = ['places.rating', 'places.regularOpeningHours.weekdayDescriptions'];
+/**
+ * Rating and rating count, only when GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS=true
+ * (default false). Either field moves every request to the "Nearby Search Enterprise"
+ * SKU (checked 2026-12-03: $35 per 1000 after 1,000 free a month, vs Pro at $32 after
+ * 5,000 free). No opening hours, reviews, photos or editorial summary: those cost the
+ * same or more and are not shown.
+ */
+export const DETAILS_FIELDS = ['places.rating', 'places.userRatingCount'];
 
 type GooglePlace = {
   id?: string;
@@ -44,7 +67,7 @@ type GooglePlace = {
   /** Google's main type for the place, e.g. 'cafe' or 'hotel'. Can be missing. */
   primaryType?: string;
   rating?: number;
-  regularOpeningHours?: { weekdayDescriptions?: string[] };
+  userRatingCount?: number;
 };
 
 type SearchNearbyResponse = { places?: GooglePlace[] };
@@ -63,18 +86,24 @@ export type DroppedPlace = { name: string; primaryType?: string; reason: DropRea
 /**
  * Places from Google Places API (New), Nearby Search.
  *
- * STORAGE RULE: results are returned to the client only. Do not save any of
- * this data (names, addresses, ratings, place coordinates) in MongoDB or in
- * any cache until the Google terms are checked (docs/google-terms.md).
+ * One request returns at most 20 places, ranked by popularity, so a single request
+ * for all interests leaves most categories empty. This provider runs one request per
+ * interest on page open, and the cuisine requests only on demand (`cuisines: true`),
+ * merges and dedupes the results, and keeps them in a short in-memory cache.
+ *
+ * STORAGE RULE: results are returned to the client only. Nothing here is saved in
+ * MongoDB. The cache lives in process memory for SEARCH_CACHE_TTL_MS.
  */
 @Injectable()
 export class GooglePlacesProvider extends PlacesProvider {
+  private readonly logger = new Logger(GooglePlacesProvider.name);
   private readonly includeDetails: boolean;
+  private readonly cache = new Map<string, { expiresAt: number; places: Place[] }>();
 
   /**
    * DEBUG ONLY (used by scripts/places-experiment.ts). Called after each
-   * search with the Google results that were filtered out of that same
-   * response, so it never costs an extra request. Not part of PlacesProvider
+   * search with the Google results that were filtered out of those same
+   * responses, so it never costs an extra request. Not part of PlacesProvider
    * and not set by the app. Printed to the console only, never stored.
    */
   onDropped?: (dropped: DroppedPlace[]) => void;
@@ -94,29 +123,98 @@ export class GooglePlacesProvider extends PlacesProvider {
     interests,
     limit,
     languageCode = DEFAULT_LANGUAGE_CODE,
+    cuisines = false,
   }: SearchNearbyParams): Promise<Place[]> {
-    // Empty interests = all categories: no type filter, then keep only places
-    // that match one of our interests.
-    const wanted: readonly TripInterest[] = interests.length > 0 ? interests : TRIP_INTERESTS;
-    const includedTypes = interests.length > 0 ? googleTypesFor(interests) : [];
+    const origin = { lat, lng };
+    const max = Math.min(Math.max(limit, 1), MAX_TOTAL_RESULTS);
 
-    // No requested interest has a Google search type (none today, but the map may change):
-    // nothing to search for, so don't spend a request.
-    if (interests.length > 0 && includedTypes.length === 0) {
+    const key = cacheKey(
+      origin,
+      radiusMeters,
+      interests,
+      languageCode,
+      this.includeDetails,
+      cuisines,
+    );
+    const cached = this.cache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      this.onDropped?.([]);
+      return withDistances(cached.places, origin, radiusMeters).slice(0, max);
+    }
+
+    // Empty interests = a default mix of searches, and any of our interests may match.
+    const wanted: readonly TripInterest[] = interests.length > 0 ? interests : TRIP_INTERESTS;
+    const plan = cuisines ? cuisinePlanFor(interests) : searchPlanFor(interests);
+    if (plan.length === 0) {
+      // Nothing to search for (no Google type, or cuisines without restaurants): no request.
       this.onDropped?.([]);
       return [];
     }
 
-    const body = {
-      ...(includedTypes.length > 0 && { includedTypes }),
-      maxResultCount: Math.min(Math.max(limit, 1), GOOGLE_MAX_RESULTS),
-      languageCode,
-      locationRestriction: {
-        circle: { center: { latitude: lat, longitude: lng }, radius: radiusMeters },
-      },
+    const results = await runWithConcurrency(plan, SEARCH_CONCURRENCY, (includedTypes) =>
+      this.requestNearby(origin, radiusMeters, includedTypes, languageCode),
+    );
+    const responses = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    const failures = results.length - responses.length;
+    if (responses.length === 0) {
+      // Every request failed: pass on the first error (502, or 503 for the daily cap).
+      throw (results[0] as PromiseRejectedResult).reason;
+    }
+    if (failures > 0) {
+      this.logger.warn(`places:searchNearby: ${failures} of ${results.length} requests failed`);
+    }
+
+    const dropped = new Map<string, DroppedPlace>();
+    const drop = (gp: GooglePlace, reason: DropReason) => {
+      const entry = {
+        name: gp.displayName?.text ?? '(no name)',
+        primaryType: gp.primaryType,
+        reason,
+      };
+      // The same place can come back from several requests: report it once.
+      dropped.set(`${gp.id ?? entry.name}|${reason}`, entry);
     };
 
-    const data = await this.google.request<SearchNearbyResponse>({
+    // Merge: the same place id from several requests counts once.
+    const byId = new Map<string, { place: Place; gp: GooglePlace }>();
+    for (const gp of responses.flatMap((data) => data.places ?? [])) {
+      if (gp.id && byId.has(gp.id)) continue;
+      const result = this.toPlace(gp, origin, wanted);
+      if (typeof result === 'string') drop(gp, result);
+      else if (result.distanceMeters > radiusMeters) drop(gp, 'outside radius');
+      else byId.set(result.id, { place: result, gp });
+    }
+    const candidates = [...byId.values()].sort(
+      (a, b) => a.place.distanceMeters - b.place.distanceMeters,
+    );
+
+    // After sorting, so the nearest copy of a same-name duplicate is the one kept.
+    const unique = new Set(dedupePlaces(candidates.map((c) => c.place)));
+    const merged: Place[] = [];
+    for (const { place, gp } of candidates) {
+      if (!unique.has(place)) drop(gp, 'duplicate');
+      else if (merged.length >= MAX_TOTAL_RESULTS) drop(gp, 'over limit');
+      else merged.push(place);
+    }
+
+    // Only a complete answer is cached, so a failed request is retried next time.
+    if (failures === 0) this.remember(key, merged);
+
+    for (const place of merged.slice(max)) {
+      const entry = byId.get(place.id);
+      if (entry) drop(entry.gp, 'over limit');
+    }
+    this.onDropped?.([...dropped.values()]);
+    return merged.slice(0, max);
+  }
+
+  private requestNearby(
+    center: { lat: number; lng: number },
+    radiusMeters: number,
+    includedTypes: string[],
+    languageCode: string,
+  ): Promise<SearchNearbyResponse> {
+    return this.google.request<SearchNearbyResponse>({
       label: 'places:searchNearby',
       url: SEARCH_NEARBY_URL,
       method: 'POST',
@@ -124,38 +222,29 @@ export class GooglePlacesProvider extends PlacesProvider {
       fieldMask: this.includeDetails
         ? [BASIC_FIELD_MASK, ...DETAILS_FIELDS].join(',')
         : BASIC_FIELD_MASK,
-      body,
+      body: {
+        includedTypes,
+        maxResultCount: GOOGLE_MAX_RESULTS,
+        languageCode,
+        locationRestriction: {
+          circle: { center: { latitude: center.lat, longitude: center.lng }, radius: radiusMeters },
+        },
+      },
     });
+  }
 
-    const origin = { lat, lng };
-    const dropped: DroppedPlace[] = [];
-    const drop = (gp: GooglePlace, reason: DropReason) =>
-      dropped.push({
-        name: gp.displayName?.text ?? '(no name)',
-        primaryType: gp.primaryType,
-        reason,
-      });
-
-    const candidates: { place: Place; gp: GooglePlace }[] = [];
-    for (const gp of data.places ?? []) {
-      const result = this.toPlace(gp, origin, wanted);
-      if (typeof result === 'string') drop(gp, result);
-      else if (result.distanceMeters > radiusMeters) drop(gp, 'outside radius');
-      else candidates.push({ place: result, gp });
+  private remember(key: string, places: Place[]): void {
+    const now = Date.now();
+    for (const [k, entry] of this.cache) {
+      if (entry.expiresAt <= now) this.cache.delete(k);
     }
-    candidates.sort((a, b) => a.place.distanceMeters - b.place.distanceMeters);
-
-    // After sorting, so the nearest copy of a duplicate is the one kept.
-    const unique = new Set(dedupePlaces(candidates.map((c) => c.place)));
-    const kept: Place[] = [];
-    for (const { place, gp } of candidates) {
-      if (!unique.has(place)) drop(gp, 'duplicate');
-      else if (kept.length >= limit) drop(gp, 'over limit');
-      else kept.push(place);
+    // Map keeps insertion order: drop the oldest when full.
+    while (this.cache.size >= SEARCH_CACHE_MAX_ENTRIES) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest === undefined) break;
+      this.cache.delete(oldest);
     }
-
-    this.onDropped?.(dropped);
-    return kept;
+    this.cache.set(key, { expiresAt: now + SEARCH_CACHE_TTL_MS, places });
   }
 
   private toPlace(
@@ -189,12 +278,74 @@ export class GooglePlacesProvider extends PlacesProvider {
       // Existence and location come from Google.
       verified: true,
     };
+    if (category === 'restaurants') {
+      const subcategory = restaurantSubcategoryFor(gp.primaryType);
+      if (subcategory) place.subcategory = subcategory;
+    }
     if (gp.formattedAddress) place.address = gp.formattedAddress;
     if (this.includeDetails) {
-      if (typeof gp.rating === 'number') place.rating = gp.rating;
-      const hours = gp.regularOpeningHours?.weekdayDescriptions;
-      if (hours?.length) place.openingHours = hours;
+      if (typeof gp.rating === 'number' && gp.rating >= 1 && gp.rating <= 5) {
+        place.rating = gp.rating;
+      }
+      if (Number.isInteger(gp.userRatingCount) && (gp.userRatingCount as number) >= 0) {
+        place.userRatingCount = gp.userRatingCount;
+      }
     }
     return place;
   }
+}
+
+/** Coordinates at ~11 m precision, so the same hotel always gets the same key. */
+function cacheKey(
+  origin: { lat: number; lng: number },
+  radiusMeters: number,
+  interests: readonly TripInterest[],
+  languageCode: string,
+  includeDetails: boolean,
+  cuisines: boolean,
+): string {
+  return [
+    cuisines ? 'cuisines' : 'page',
+    origin.lat.toFixed(4),
+    origin.lng.toFixed(4),
+    radiusMeters,
+    // Not sorted: the order of the interests decides each place's category.
+    interests.join(','),
+    languageCode,
+    includeDetails ? 'details' : 'basic',
+  ].join('|');
+}
+
+/** Cached places measured again from this origin (it may differ by a few meters). */
+function withDistances(
+  places: readonly Place[],
+  origin: { lat: number; lng: number },
+  radiusMeters: number,
+): Place[] {
+  return places
+    .map((place) => ({ ...place, distanceMeters: Math.round(haversineMeters(origin, place)) }))
+    .filter((place) => place.distanceMeters <= radiusMeters)
+    .sort((a, b) => a.distanceMeters - b.distanceMeters);
+}
+
+/** Runs `task` for every item, at most `limit` at a time. Results keep the item order. */
+async function runWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  task: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        results[index] = { status: 'fulfilled', value: await task(items[index]) };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }

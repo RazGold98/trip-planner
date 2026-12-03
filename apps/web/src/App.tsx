@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
-import { NewTripPage } from './pages/NewTripPage';
+import { EditTripPage, NewTripPage } from './pages/NewTripPage';
 import { TripPage } from './pages/TripPage';
 
 export function App() {
@@ -21,6 +21,14 @@ export function App() {
         element={
           <ProtectedRoute>
             <NewTripPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/trips/:id/edit"
+        element={
+          <ProtectedRoute>
+            <EditTripPage />
           </ProtectedRoute>
         }
       />

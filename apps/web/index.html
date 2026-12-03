@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
     <title>Trip Planner</title>
+    <script>
+      // Dark first paint on the login screen (see tokens.css); styling only.
+      if (location.pathname === '/login') document.documentElement.dataset.authScreen = '';
+    </script>
   </head>
   <body>
     <div id="root"></div>

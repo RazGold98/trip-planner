@@ -3,7 +3,11 @@ import type { ConfigService } from '@nestjs/config';
 export const PLACES_PROVIDERS = ['fake', 'google'] as const;
 export type PlacesProviderName = (typeof PLACES_PROVIDERS)[number];
 
-export const DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY = 300;
+/**
+ * Nearby Search Pro is free up to 5,000 requests a month, then about $0.032 per request.
+ * 150 a day (~4,500 a month) stays inside the free tier.
+ */
+export const DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY = 150;
 
 /** Places settings read from env, with defaults. env.validation.ts has already checked them. */
 export type PlacesConfig = {

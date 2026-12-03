@@ -1,28 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../api/request';
 import { listTrips, type Trip } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
+import { DeleteTripButton } from '../components/DeleteTripButton';
+import { FlagChip } from '../components/flags/CountryFlag';
+import { DestinationPin } from '../components/icons/DestinationPin';
+import { BedIcon, CalendarIcon, PlusIcon } from '../components/icons/Icons';
+import { EmptyTripsIllustration } from '../components/illustrations/EmptyTripsIllustration';
+import { GlobePanel } from '../components/illustrations/GlobePanel';
 import { purposeLabel } from '../i18n/trip-labels';
 import { formatErrorMessage } from '../utils/errors';
+import { formatTripDate as formatDate } from '../utils/format';
 import './HomePage.css';
 
 type TripsState =
   { status: 'loading' } | { status: 'ready'; trips: Trip[] } | { status: 'error'; message: string };
-
-// Trip dates are stored as midnight UTC, so format them in UTC to keep the calendar day.
-const dateFormat = new Intl.DateTimeFormat('he-IL', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-function formatDate(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : dateFormat.format(date);
-}
 
 export function HomePage() {
   const { token, logout } = useAuth();
@@ -53,73 +47,126 @@ export function HomePage() {
     return () => controller.abort();
   }, [token, logout]);
 
+  /** Removes the deleted trip from the list without reloading it. */
+  function handleTripDeleted(id: string) {
+    setTripsState((current) =>
+      current.status === 'ready'
+        ? { status: 'ready', trips: current.trips.filter((trip) => trip._id !== id) }
+        : current,
+    );
+  }
+
   return (
     <>
       <AppHeader />
-      <main className="page home-page" dir="rtl">
-        <section className="trips-section" aria-labelledby="trips-heading">
-          <div className="trips-section-header">
-            <h2 id="trips-heading" className="trips-heading">
-              הטיולים שלי
-            </h2>
-            {tripsState.status === 'ready' && tripsState.trips.length > 0 && (
-              <Link to="/trips/new" className="btn btn-primary trips-plan-button">
-                תכנן טיול
-              </Link>
-            )}
-          </div>
-
-          {tripsState.status === 'loading' && (
-            <p className="home-muted" role="status">
-              טוען טיולים…
-            </p>
-          )}
-
-          {tripsState.status === 'error' && (
-            <p className="home-error" role="alert">
-              {tripsState.message}
-            </p>
-          )}
-
-          {tripsState.status === 'ready' && tripsState.trips.length === 0 && (
-            <div className="trips-empty">
-              <p>עוד אין לך טיולים</p>
-              <Link to="/trips/new" className="btn btn-primary trips-plan-button">
-                תכנן טיול
-              </Link>
+      <div className="home-layout" dir="rtl">
+        <main className="home-main">
+          <section className="trips-section" aria-labelledby="trips-heading">
+            <div className="home-hero trips-section-header">
+              <h2 id="trips-heading" className="trips-heading">
+                הטיולים שלי
+              </h2>
+              {tripsState.status === 'ready' && tripsState.trips.length > 0 && (
+                <Link to="/trips/new" className="btn btn-primary trips-plan-button">
+                  <PlusIcon size={18} />
+                  תכנן טיול
+                </Link>
+              )}
             </div>
-          )}
 
-          {tripsState.status === 'ready' && tripsState.trips.length > 0 && (
-            <ul className="trips-list">
-              {tripsState.trips.map((trip) => (
-                <li key={trip._id}>
-                  <Link to={`/trips/${trip._id}`} className="trip-card">
-                    <h3 className="trip-card-title">
-                      {trip.destinationCity}, {trip.destinationCountry}
-                    </h3>
-                    <p className="trip-card-hotel">{trip.hotelName}</p>
-                    <p className="trip-card-dates">
-                      <time dateTime={trip.startDate}>{formatDate(trip.startDate)}</time>
-                      {' – '}
-                      <time dateTime={trip.endDate}>{formatDate(trip.endDate)}</time>
-                    </p>
-                    {trip.purposes.length > 0 && (
-                      <ul className="trip-tags" aria-label="מטרות הטיול">
-                        {trip.purposes.map((purpose) => (
-                          <li key={purpose} className="trip-tag">
-                            {purposeLabel(purpose)}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </main>
+            {tripsState.status === 'loading' && (
+              <div role="status">
+                <span className="sr-only">טוען טיולים…</span>
+                <ul className="trips-list" aria-hidden="true">
+                  {[0, 1, 2, 3].map((i) => (
+                    <li key={i} className="trip-card-item">
+                      <div className="trip-card trip-card-skeleton">
+                        <span className="skeleton skeleton-title" />
+                        <span className="skeleton skeleton-line" style={{ width: '45%' }} />
+                        <span className="skeleton skeleton-line" style={{ width: '70%' }} />
+                        <span className="trip-card-skeleton-tags">
+                          <span className="skeleton skeleton-line" />
+                          <span className="skeleton skeleton-line" />
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {tripsState.status === 'error' && (
+              <p className="home-error" role="alert">
+                {tripsState.message}
+              </p>
+            )}
+
+            {tripsState.status === 'ready' && tripsState.trips.length === 0 && (
+              <div className="trips-empty animate-in">
+                <EmptyTripsIllustration />
+                <p>עוד אין לך טיולים</p>
+                <Link to="/trips/new" className="btn btn-primary trips-plan-button">
+                  <PlusIcon size={18} />
+                  תכנן טיול
+                </Link>
+              </div>
+            )}
+
+            {tripsState.status === 'ready' && tripsState.trips.length > 0 && (
+              <ul className="trips-list">
+                {tripsState.trips.map((trip, index) => (
+                  <li
+                    key={trip._id}
+                    className="trip-card-item animate-in"
+                    style={{ '--i': index } as CSSProperties}
+                  >
+                    <Link to={`/trips/${trip._id}`} className="trip-card">
+                      <div className="trip-card-destination">
+                        <DestinationPin size="sm" />
+                        <h3 className="trip-card-title">
+                          {trip.destinationCity}, {trip.destinationCountry}
+                        </h3>
+                        <FlagChip country={trip.destinationCountry} />
+                      </div>
+                      <p className="trip-card-hotel">
+                        <BedIcon size={16} />
+                        <span>{trip.hotelName}</span>
+                      </p>
+                      <p className="trip-card-dates">
+                        <CalendarIcon size={16} />
+                        <span>
+                          <time dateTime={trip.startDate}>{formatDate(trip.startDate)}</time>
+                          {' – '}
+                          <time dateTime={trip.endDate}>{formatDate(trip.endDate)}</time>
+                        </span>
+                      </p>
+                      {trip.purposes.length > 0 && (
+                        <ul className="trip-tags" aria-label="מטרות הטיול">
+                          {trip.purposes.map((purpose) => (
+                            <li key={purpose} className="trip-tag">
+                              {purposeLabel(purpose)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </Link>
+                    <div className="trip-card-actions">
+                      <DeleteTripButton
+                        tripId={trip._id}
+                        onDeleted={() => handleTripDeleted(trip._id)}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </main>
+
+        <aside className="home-visual">
+          <GlobePanel className="home-globe" />
+        </aside>
+      </div>
     </>
   );
 }

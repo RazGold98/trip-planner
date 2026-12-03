@@ -1,7 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/request';
-import { createTrip, getTripOptions, type CreateTripBody, type TripOptions } from '../api/trips';
+import {
+  createTrip,
+  getTrip,
+  getTripOptions,
+  updateTrip,
+  type CreateTripBody,
+  type Trip,
+  type TripOptions,
+  type UpdateTripBody,
+} from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
 import { HotelAutocomplete, type SelectedHotel } from '../components/HotelAutocomplete';
@@ -21,24 +30,128 @@ function toggle(list: string[], key: string): string[] {
   return list.includes(key) ? list.filter((item) => item !== key) : [...list, key];
 }
 
+/**
+ * The hotel in the form. A hotel picked now has coordinates; the hotel of a trip being
+ * edited has only its place id (trips do not store coordinates).
+ */
+type FormHotel = Omit<SelectedHotel, 'lat' | 'lng'> & Partial<Pick<SelectedHotel, 'lat' | 'lng'>>;
+
+/** "2026-12-01T00:00:00.000Z" -> "2026-12-01" for <input type="date">. */
+function toDateInput(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+/**
+ * PATCH body from the create body: optional fields the user emptied are sent as ""
+ * so the server removes them, and a typed (not picked) hotel clears googlePlaceId.
+ */
+function toUpdateBody(body: CreateTripBody): UpdateTripBody {
+  return {
+    ...body,
+    hotelAddress: body.hotelAddress ?? '',
+    notes: body.notes ?? '',
+    googlePlaceId: body.googlePlaceId ?? '',
+  };
+}
+
 export function NewTripPage() {
+  return <TripForm />;
+}
+
+type EditState =
+  | { status: 'loading' }
+  | { status: 'ready'; trip: Trip }
+  | { status: 'not-found' }
+  | { status: 'error' };
+
+/** /trips/:id/edit: loads the trip, then shows the same form, prefilled. */
+export function EditTripPage() {
+  const { id = '' } = useParams<{ id: string }>();
+  const { token, logout } = useAuth();
+  const [state, setState] = useState<EditState>({ status: 'loading' });
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+
+    getTrip(token, id, { signal: controller.signal })
+      .then((trip) => {
+        if (!controller.signal.aborted) setState({ status: 'ready', trip });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          logout();
+          return;
+        }
+        const missing = err instanceof ApiError && (err.status === 404 || err.status === 400);
+        setState({ status: missing ? 'not-found' : 'error' });
+      });
+
+    return () => controller.abort();
+  }, [token, id, logout]);
+
+  if (state.status === 'ready') {
+    return <TripForm key={state.trip._id} initialTrip={state.trip} />;
+  }
+
+  return (
+    <>
+      <AppHeader />
+      <main className="page trip-form-page" dir="rtl">
+        {state.status === 'loading' && (
+          <section className="card trip-form-card trip-form-skeleton" role="status">
+            <span className="sr-only">טוען טיול…</span>
+            <span className="skeleton skeleton-title" aria-hidden="true" />
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="skeleton trip-input-skeleton" aria-hidden="true" />
+            ))}
+          </section>
+        )}
+        {state.status !== 'loading' && (
+          <section className="card trip-form-card">
+            <p className={state.status === 'error' ? 'trip-error' : undefined} role="alert">
+              {state.status === 'not-found' ? 'הטיול לא נמצא' : 'משהו השתבש, נסה שוב'}
+            </p>
+            <Link to="/" className="btn btn-secondary">
+              חזרה לטיולים שלי
+            </Link>
+          </section>
+        )}
+      </main>
+    </>
+  );
+}
+
+/** The trip form: new trip without `initialTrip`, edit mode with it. */
+function TripForm({ initialTrip }: { initialTrip?: Trip }) {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
 
   const [optionsState, setOptionsState] = useState<OptionsState>({ status: 'loading' });
 
-  const [destinationCity, setDestinationCity] = useState('');
-  const [destinationCountry, setDestinationCountry] = useState('');
-  const [hotelName, setHotelName] = useState('');
-  const [hotelAddress, setHotelAddress] = useState('');
+  const [destinationCity, setDestinationCity] = useState(initialTrip?.destinationCity ?? '');
+  const [destinationCountry, setDestinationCountry] = useState(
+    initialTrip?.destinationCountry ?? '',
+  );
+  const [hotelName, setHotelName] = useState(initialTrip?.hotelName ?? '');
+  const [hotelAddress, setHotelAddress] = useState(initialTrip?.hotelAddress ?? '');
   // The hotel picked from the suggestions (null for a typed hotel name).
   // Its placeId, lat and lng are for the request body: googlePlaceId, lat, lng.
-  const [selectedHotel, setSelectedHotel] = useState<SelectedHotel | null>(null);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [purposes, setPurposes] = useState<string[]>([]);
-  const [interests, setInterests] = useState<string[]>([]);
-  const [notes, setNotes] = useState('');
+  const [selectedHotel, setSelectedHotel] = useState<FormHotel | null>(() =>
+    initialTrip?.googlePlaceId
+      ? {
+          placeId: initialTrip.googlePlaceId,
+          name: initialTrip.hotelName,
+          address: initialTrip.hotelAddress ?? '',
+        }
+      : null,
+  );
+  const [startDate, setStartDate] = useState(initialTrip ? toDateInput(initialTrip.startDate) : '');
+  const [endDate, setEndDate] = useState(initialTrip ? toDateInput(initialTrip.endDate) : '');
+  const [purposes, setPurposes] = useState<string[]>(initialTrip?.purposes ?? []);
+  const [interests, setInterests] = useState<string[]>(initialTrip?.interests ?? []);
+  const [notes, setNotes] = useState(initialTrip?.notes ?? '');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +216,9 @@ export function NewTripPage() {
 
     setSubmitting(true);
     try {
-      const trip = await createTrip(token, body);
+      const trip = initialTrip
+        ? await updateTrip(token, initialTrip._id, toUpdateBody(body))
+        : await createTrip(token, body);
       navigate(`/trips/${trip._id}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -115,7 +230,7 @@ export function NewTripPage() {
     }
   }
 
-  function handleHotelSelect(hotel: SelectedHotel | null) {
+  function handleHotelSelect(hotel: FormHotel | null) {
     setSelectedHotel(hotel);
     // Fill the address from the picked suggestion; the user can still edit it.
     if (hotel?.address) setHotelAddress(hotel.address);
@@ -134,9 +249,13 @@ export function NewTripPage() {
     <>
       <AppHeader />
       <main className="page trip-form-page">
-        <section className="card trip-form-card" dir="rtl" aria-labelledby="trip-form-title">
+        <section
+          className="card trip-form-card animate-in"
+          dir="rtl"
+          aria-labelledby="trip-form-title"
+        >
           <h1 id="trip-form-title" className="trip-form-title">
-            תכנון טיול
+            {initialTrip ? 'עריכת טיול' : 'תכנון טיול'}
           </h1>
 
           <form className="trip-form" onSubmit={handleSubmit}>
@@ -174,6 +293,7 @@ export function NewTripPage() {
                 value={hotelName}
                 onChange={setHotelName}
                 onSelect={handleHotelSelect}
+                initiallySelected={selectedHotel !== null}
                 disabled={submitting}
               />
               {selectedHotel && (
@@ -225,9 +345,17 @@ export function NewTripPage() {
             </div>
 
             {optionsState.status === 'loading' && (
-              <p className="trip-muted" role="status">
-                טוען אפשרויות…
-              </p>
+              <div className="trip-options-skeleton" role="status">
+                <span className="sr-only">טוען אפשרויות…</span>
+                {[72, 96, 64, 110, 80, 90].map((width, i) => (
+                  <span
+                    key={i}
+                    className="skeleton trip-chip-skeleton"
+                    style={{ width }}
+                    aria-hidden="true"
+                  />
+                ))}
+              </div>
             )}
 
             {optionsState.status === 'error' && (
@@ -323,9 +451,12 @@ export function NewTripPage() {
                 className="btn btn-primary trip-submit"
                 disabled={submitting || optionsState.status !== 'ready'}
               >
-                {submitting ? 'שומר…' : 'שמור טיול'}
+                {submitting ? 'שומר…' : initialTrip ? 'שמור שינויים' : 'שמור טיול'}
               </button>
-              <Link to="/" className="btn btn-secondary trip-cancel">
+              <Link
+                to={initialTrip ? `/trips/${initialTrip._id}` : '/'}
+                className="btn btn-secondary trip-cancel"
+              >
                 ביטול
               </Link>
             </div>

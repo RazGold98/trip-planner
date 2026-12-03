@@ -161,6 +161,30 @@ describe('Places (e2e)', () => {
       }
     });
 
+    it('returns restaurants for the "restaurants" interest', async () => {
+      const tripId = await createTrip(userA, { interests: ['restaurants'] });
+      const res = await getPlaces(userA, tripId, { radiusMeters: 20000 }).expect(200);
+      const places = res.body as Place[];
+
+      expect(places.length).toBeGreaterThan(0);
+      expect(places.every((p) => p.category === 'restaurants')).toBe(true);
+    });
+
+    it('with cuisines=true returns only restaurants, and nothing for a trip without them', async () => {
+      const withRestaurants = await createTrip(userA, { interests: ['museums', 'restaurants'] });
+      const res = await getPlaces(userA, withRestaurants, {
+        radiusMeters: 20000,
+        cuisines: 'true',
+      }).expect(200);
+      const places = res.body as Place[];
+      expect(places.length).toBeGreaterThan(0);
+      expect(places.every((p) => p.category === 'restaurants')).toBe(true);
+      expect(places.some((p) => p.subcategory)).toBe(true);
+
+      const museumsOnly = await createTrip(userA, { interests: ['museums'] });
+      await getPlaces(userA, museumsOnly, { cuisines: 'true' }).expect(200).expect([]);
+    });
+
     it('returns all categories when the trip has no interests', async () => {
       const tripId = await createTrip(userA, { interests: [] });
       const res = await getPlaces(userA, tripId, { radiusMeters: 20000, limit: 50 }).expect(200);
@@ -205,7 +229,8 @@ describe('Places (e2e)', () => {
       ['radiusMeters not an integer', { radiusMeters: '150.5' }],
       ['radiusMeters not a number', { radiusMeters: 'far' }],
       ['limit 0', { limit: 0 }],
-      ['limit above 50', { limit: 51 }],
+      ['limit above 200', { limit: 201 }],
+      ['cuisines not a boolean', { cuisines: 'yes' }],
       ['limit not a number', { limit: 'many' }],
       ['an unknown query param', { foo: 'bar' }],
     ])('returns 400 for %s', async (_label, query) => {

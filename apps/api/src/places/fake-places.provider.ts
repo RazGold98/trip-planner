@@ -11,6 +11,7 @@ type FakeSeed = {
   id: string;
   name: string;
   category: TripInterest;
+  subcategory?: Place['subcategory'];
   /** Position relative to FAKE_CENTER, in meters. */
   north: number;
   east: number;
@@ -67,7 +68,8 @@ const SEEDS: FakeSeed[] = [
   {
     id: 'fake-06',
     name: 'Fake Trattoria Elegante',
-    category: 'fine_dining',
+    category: 'restaurants',
+    subcategory: 'italian',
     north: 700,
     east: 0,
     address: '7 Fake Avenue',
@@ -118,6 +120,30 @@ const SEEDS: FakeSeed[] = [
   },
   { id: 'fake-14', name: 'Fake City Park', category: 'nature', north: 0, east: -6000, rating: 4.4 },
   { id: 'fake-15', name: 'Fake Hill Trail', category: 'hiking', north: 8500, east: 8500 },
+  {
+    id: 'fake-16',
+    name: 'Fake Sushi Bar',
+    category: 'restaurants',
+    subcategory: 'sushi',
+    north: -900,
+    east: 400,
+  },
+  {
+    id: 'fake-17',
+    name: 'Fake Green Kitchen',
+    category: 'restaurants',
+    subcategory: 'vegan',
+    north: 1300,
+    east: -700,
+  },
+  {
+    id: 'fake-18',
+    name: 'Fake Pizza Corner',
+    category: 'restaurants',
+    subcategory: 'pizza',
+    north: 200,
+    east: -1600,
+  },
 ];
 
 const FAKE_PLACES = SEEDS.map(({ north, east, ...rest }) => ({
@@ -133,8 +159,15 @@ export class FakePlacesProvider extends PlacesProvider {
     radiusMeters,
     interests,
     limit,
+    cuisines = false,
   }: SearchNearbyParams): Promise<Place[]> {
     const wanted = new Set<TripInterest>(interests);
+    // The cuisine searches only find restaurants (and only for a trip that has them).
+    if (cuisines) {
+      if (wanted.size > 0 && !wanted.has('restaurants')) return [];
+      wanted.clear();
+      wanted.add('restaurants');
+    }
 
     return FAKE_PLACES.filter((place) => wanted.size === 0 || wanted.has(place.category))
       .map((place): Place => ({
