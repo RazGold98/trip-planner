@@ -58,6 +58,7 @@ describe('validateEnv: production and server settings (unit)', () => {
     PLACES_PROVIDER: 'fake',
     LLM_PROVIDER: 'fake',
     ALLOW_REGISTRATION: 'false',
+    DESTINATION_IMAGES: 'off',
   };
   const message = (env: Record<string, unknown>): string => {
     try {
@@ -86,7 +87,7 @@ describe('validateEnv: production and server settings (unit)', () => {
     expect(() => validateEnv({ ...prod, NODE_ENV: 'development', JWT_SECRET: 'x' })).not.toThrow();
   });
 
-  it.each(['PLACES_PROVIDER', 'LLM_PROVIDER', 'ALLOW_REGISTRATION'])(
+  it.each(['PLACES_PROVIDER', 'LLM_PROVIDER', 'ALLOW_REGISTRATION', 'DESTINATION_IMAGES'])(
     'requires %s to be set explicitly in production',
     (key) => {
       const env: Record<string, unknown> = { ...prod };
@@ -128,5 +129,59 @@ describe('validateEnv: TRUST_PROXY_HOPS (unit)', () => {
   it('accepts a positive whole number and rejects others', () => {
     expect(() => validateEnv({ ...base, TRUST_PROXY_HOPS: '2' })).not.toThrow();
     expect(() => validateEnv({ ...base, TRUST_PROXY_HOPS: '0' })).toThrow(/TRUST_PROXY_HOPS/);
+  });
+});
+
+describe('validateEnv: destination images (unit)', () => {
+  it('accepts off, or wikimedia with an email or URL contact', () => {
+    expect(() => validateEnv({ ...base, DESTINATION_IMAGES: 'off' })).not.toThrow();
+    expect(() =>
+      validateEnv({
+        ...base,
+        DESTINATION_IMAGES: 'wikimedia',
+        DESTINATION_IMAGES_CONTACT: 'ops@example.com',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv({
+        ...base,
+        DESTINATION_IMAGES: 'wikimedia',
+        DESTINATION_IMAGES_CONTACT: 'https://example.com/contact',
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects an unknown provider', () => {
+    expect(() => validateEnv({ ...base, DESTINATION_IMAGES: 'unsplash' })).toThrow(
+      /DESTINATION_IMAGES/,
+    );
+  });
+
+  it('needs a contact with wikimedia, without printing the value', () => {
+    let message = '';
+    try {
+      validateEnv({
+        ...base,
+        DESTINATION_IMAGES: 'wikimedia',
+        DESTINATION_IMAGES_CONTACT: 'not-a-contact',
+      });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toMatch(/DESTINATION_IMAGES_CONTACT/);
+    expect(message).not.toContain('not-a-contact');
+  });
+
+  it('must be set explicitly in production', () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'production',
+        MONGODB_URI: 'm',
+        JWT_SECRET: 'a'.repeat(32),
+        PLACES_PROVIDER: 'fake',
+        LLM_PROVIDER: 'fake',
+        ALLOW_REGISTRATION: 'false',
+      }),
+    ).toThrow(/DESTINATION_IMAGES must be set explicitly in production/);
   });
 });

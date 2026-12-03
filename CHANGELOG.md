@@ -35,6 +35,14 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.13 Destination photo hero (Wikimedia) (2026-12-03)
+
+1. Added a free photo of the destination city behind the trip page title, found on Hebrew Wikipedia first and then English Wikipedia: the article's main photo, or another photo from the article. Only landscape photos at least 1000 pixels wide, under a free license (CC BY, CC BY-SA, CC0 or public domain) and not a map, flag, coat of arms or logo are used.
+2. Added `GET /destinations/image` on the server (signed-in users, 30 requests per minute each). It only talks to Hebrew and English Wikipedia and Wikimedia Commons, with an 8-second time limit, one retry on a network error and a User-Agent with a contact address, and returns a standard 1280-pixel image address with the author and license. Results are saved in the database for 30 days ("no photo" for 3 days), and requests for the same city at the same time share one lookup.
+3. On the trip page the photo fades in behind a dark gradient, with the title, buttons and hotel and dates boxes on frosted glass, the country flag as a chip next to the pin, a very slow zoom (off for users who ask for reduced motion), and a credit line with the author, the license and a link to the file on Wikimedia. Trips without a photo keep the flag background.
+4. Added a thin photo strip to the trip cards on the home page, looked up only when a card comes into view, at most 3 at a time.
+5. Added the settings `DESTINATION_IMAGES` (wikimedia or off; off by default and required in production) and `DESTINATION_IMAGES_CONTACT`.
+
 ### 2.12 Stronger country flag detection (2026-12-03)
 
 1. Fixed the missing flag for Germany and a few other countries: the browser still gives old, retired country codes their current names (DD, East Germany, is called "Germany"; VD is "Vietnam"; BU is "Myanmar"), and those codes have no flag. Retired codes are now skipped, which also fixes Vietnam, Myanmar, Yemen, Serbia, Zimbabwe, Vanuatu and Curaçao.

@@ -253,7 +253,8 @@
  * a frosted white glass so all text keeps AA contrast over any flag color.
  * The buttons already have solid white backgrounds.
  */
-.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-destination {
+.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-destination,
+.trip-hero-has-photo .trip-hero-destination {
   padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
   background: rgba(255, 255, 255, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.9);
@@ -262,23 +263,59 @@
   backdrop-filter: blur(12px);
 }
 
-[dir='rtl'] .trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-destination {
+[dir='rtl'] .trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-destination,
+[dir='rtl'] .trip-hero-has-photo .trip-hero-destination {
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
 }
 
 /* 0.9 white keeps muted text (the address) at AA even over a black flag stripe. */
-.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-meta-item {
+.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-meta-item,
+.trip-hero-has-photo .trip-hero-meta-item {
   background: rgba(255, 255, 255, 0.9);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(12px);
 }
 
 /* The edit/delete row gets the same glass, so it reads as one group above the flag. */
-.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-details-actions {
+.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-details-actions,
+.trip-hero-has-photo .trip-details-actions {
   padding: var(--space-1);
   background: rgba(255, 255, 255, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(12px);
+}
+
+/*
+ * With a destination photo (DestinationPhoto.css): a taller hero so the photo shows,
+ * room at the bottom for the credit line, the flag as a chip by the pin, and the
+ * same frosted glass behind the title, buttons and info cards as with the flag.
+ */
+.trip-hero-has-photo {
+  min-height: 340px;
+  justify-content: space-between;
+  padding-bottom: calc(var(--space-6) + 28px);
+  border-color: transparent;
+}
+
+.trip-hero-has-photo::after {
+  display: none;
+}
+
+.trip-hero-flag {
+  display: inline-flex;
+}
+
+.trip-hero-flag .flag-chip {
+  width: 32px;
+  height: 24px;
+  border-radius: 5px;
+}
+
+@media (max-width: 600px) {
+  .trip-hero-has-photo {
+    min-height: 300px;
+    padding-bottom: calc(var(--space-5) + 28px);
+  }
 }

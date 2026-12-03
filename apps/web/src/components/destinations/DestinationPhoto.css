@@ -1,0 +1,123 @@
+/* ---------- Trip hero photo ---------- */
+.hero-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.02);
+  transition: opacity 700ms var(--ease-out);
+}
+
+.hero-photo-img.is-loaded {
+  opacity: 1;
+  /* Very slow zoom (Ken Burns); off with reduced motion. */
+  animation: hero-photo-zoom 40s ease-in-out infinite alternate;
+}
+
+/* Dark at the bottom (info cards, credit), lighter at the top, so the photo stays visible. */
+.hero-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(10, 14, 35, 0.72) 0%,
+    rgba(10, 14, 35, 0.3) 50%,
+    rgba(10, 14, 35, 0.12) 100%
+  );
+}
+
+@keyframes hero-photo-zoom {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+
+/* Credit line: white on its own dark pill, so it is readable over any photo. */
+.photo-credit {
+  position: absolute;
+  bottom: var(--space-2);
+  inset-inline-end: var(--space-3);
+  z-index: 1;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin: 0;
+  padding: 2px var(--space-2);
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  color: #ffffff;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: rgba(10, 14, 35, 0.62);
+  border-radius: var(--radius-sm);
+}
+
+.photo-credit a {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.photo-credit a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.photo-credit a:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.photo-credit-author {
+  display: inline-block;
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* ---------- Trip card cover strip ---------- */
+.card-cover {
+  height: 0;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-5)) 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    height var(--duration-slow) var(--ease-out),
+    opacity var(--duration-slow) var(--ease-out),
+    margin var(--duration-slow) var(--ease-out);
+}
+
+.card-cover.is-loaded {
+  height: 96px;
+  margin-bottom: var(--space-3);
+  opacity: 1;
+}
+
+.card-cover img {
+  display: block;
+  width: 100%;
+  height: 96px;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo-img,
+  .hero-photo-img.is-loaded,
+  .card-cover {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}

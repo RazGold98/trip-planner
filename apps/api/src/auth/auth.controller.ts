@@ -8,7 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
 import { readAppConfig } from '../config/app.config';
 import { AuthService } from './auth.service';
 import { AuthTokenResponse } from './auth.types';
@@ -20,6 +20,7 @@ export const REGISTRATION_CLOSED_MESSAGE = 'Registration is closed';
 /** Login and register are rate limited per IP (AUTH_RATE_LIMIT_PER_MINUTE, default 10). */
 @Controller('auth')
 @UseGuards(ThrottlerGuard)
+@SkipThrottle({ destinations: true })
 export class AuthController {
   private readonly allowRegistration: boolean;
 

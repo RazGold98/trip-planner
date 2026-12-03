@@ -5,6 +5,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
 import { readAppConfig } from './config/app.config';
+import { DESTINATION_IMAGES_RATE_LIMIT_PER_MINUTE } from './destinations/destination-images.config';
+import { DestinationsModule } from './destinations/destinations.module';
 import { ROOT_ENV_PATH } from './config/env.path';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
@@ -26,12 +28,14 @@ import { UsersModule } from './users/users.module';
         serverSelectionTimeoutMS: 5000,
       }),
     }),
-    // Rate limits are applied per route with ThrottlerGuard (only the auth routes today).
+    // Rate limits are applied per controller with a ThrottlerGuard. Each controller skips
+    // the throttlers that are not its own (@SkipThrottle).
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         throttlers: [
           { name: 'auth', ttl: 60_000, limit: readAppConfig(config).authRateLimitPerMinute },
+          { name: 'destinations', ttl: 60_000, limit: DESTINATION_IMAGES_RATE_LIMIT_PER_MINUTE },
         ],
         errorMessage: 'Too many attempts, try again in a minute',
       }),
@@ -40,6 +44,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     AuthModule,
     TripsModule,
+    DestinationsModule,
     // No endpoints yet: ready for the modules that will use LlmService.
     LlmModule,
   ],

@@ -47,29 +47,31 @@ The server listens on `PORT` (Render sets it) on `0.0.0.0`.
 
 **Environment variables** (Render → _Environment_):
 
-| Name                          | Notes                                                       |
-| ----------------------------- | ----------------------------------------------------------- |
-| `NODE_ENV`                    | `production`                                                |
-| `MONGODB_URI`                 | the Atlas string from step 1                                |
-| `JWT_SECRET`                  | at least 32 characters, e.g. from `openssl rand -base64 48` |
-| `ALLOW_REGISTRATION`          | `true` for the first deploy, then `false` (see step 4)      |
-| `PLACES_PROVIDER`             | `google` (or `fake`)                                        |
-| `GOOGLE_MAPS_SERVER_KEY`      | needed with `PLACES_PROVIDER=google`                        |
-| `GOOGLE_MAX_REQUESTS_PER_DAY` | optional, default 150                                       |
-| `LLM_PROVIDER`                | `openrouter` (or `fake`)                                    |
-| `OPENROUTER_API_KEY`          | needed with `LLM_PROVIDER=openrouter`                       |
-| `OPENROUTER_MODEL`            | needed with `LLM_PROVIDER=openrouter`                       |
-| `LLM_MAX_REQUESTS_PER_DAY`    | optional, default 100                                       |
-| `LLM_REASONING_EFFORT`        | optional, default `low`                                     |
-| `CORS_ORIGINS`                | leave unset (the Vercel rewrite is same-origin)             |
-| `AUTH_RATE_LIMIT_PER_MINUTE`  | optional, default 10                                        |
-| `TRUST_PROXY_HOPS`            | `2` (Vercel's rewrite + Render's proxy); see Notes          |
+| Name                          | Notes                                                                                         |
+| ----------------------------- | --------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                    | `production`                                                                                  |
+| `MONGODB_URI`                 | the Atlas string from step 1                                                                  |
+| `JWT_SECRET`                  | at least 32 characters, e.g. from `openssl rand -base64 48`                                   |
+| `ALLOW_REGISTRATION`          | `true` for the first deploy, then `false` (see step 4)                                        |
+| `PLACES_PROVIDER`             | `google` (or `fake`)                                                                          |
+| `GOOGLE_MAPS_SERVER_KEY`      | needed with `PLACES_PROVIDER=google`                                                          |
+| `GOOGLE_MAX_REQUESTS_PER_DAY` | optional, default 150                                                                         |
+| `LLM_PROVIDER`                | `openrouter` (or `fake`)                                                                      |
+| `OPENROUTER_API_KEY`          | needed with `LLM_PROVIDER=openrouter`                                                         |
+| `OPENROUTER_MODEL`            | needed with `LLM_PROVIDER=openrouter`                                                         |
+| `LLM_MAX_REQUESTS_PER_DAY`    | optional, default 100                                                                         |
+| `LLM_REASONING_EFFORT`        | optional, default `low`                                                                       |
+| `DESTINATION_IMAGES`          | `wikimedia` (destination photos) or `off`                                                     |
+| `DESTINATION_IMAGES_CONTACT`  | needed with `DESTINATION_IMAGES=wikimedia`: an email or URL for Wikimedia's User-Agent policy |
+| `CORS_ORIGINS`                | leave unset (the Vercel rewrite is same-origin)                                               |
+| `AUTH_RATE_LIMIT_PER_MINUTE`  | optional, default 10                                                                          |
+| `TRUST_PROXY_HOPS`            | `2` (Vercel's rewrite + Render's proxy); see Notes                                            |
 
 Do not set `PORT`: Render provides it.
 
 With `NODE_ENV=production` the API refuses to start, and says why in the Render logs, if
-`JWT_SECRET` is shorter than 32 characters or `PLACES_PROVIDER`, `LLM_PROVIDER` or
-`ALLOW_REGISTRATION` is missing.
+`JWT_SECRET` is shorter than 32 characters or `PLACES_PROVIDER`, `LLM_PROVIDER`,
+`ALLOW_REGISTRATION` or `DESTINATION_IMAGES` is missing.
 
 After the first deploy, open `https://<your-service>.onrender.com/health`: it should
 answer `{"status":"ok","db":"up"}`.
@@ -112,6 +114,10 @@ path serves `index.html`) and a few security headers.
 
 - Free Render services sleep when idle; the first request after a pause can take up to a
   minute, so the first page load may be slow or need a retry.
+- Destination photos come from Wikipedia / Wikimedia Commons (free licenses only) and are
+  cached in the `destination_images` collection (30 days; "no photo" for 3 days). The
+  browser loads the images directly from Wikimedia's image servers, and the trip page
+  shows the author, license and a link to the file page, as the licenses require.
 - The daily caps (`GOOGLE_MAX_REQUESTS_PER_DAY`, `LLM_MAX_REQUESTS_PER_DAY`) are kept in
   memory: they reset when the service restarts.
 - Login and register are limited per IP (`AUTH_RATE_LIMIT_PER_MINUTE`). In production the

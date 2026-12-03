@@ -1,3 +1,4 @@
+import { DESTINATION_IMAGE_PROVIDERS } from '../destinations/destination-images.config';
 import { LLM_PROVIDERS } from '../llm/llm.config';
 import { isProductionEnv, MIN_PRODUCTION_JWT_SECRET_LENGTH, parseCorsOrigins } from './app.config';
 import { LLM_REASONING_EFFORTS } from '../llm/llm.types';
@@ -30,6 +31,7 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
   if (isProductionEnv(config)) validateProductionEnv(config);
   validatePlacesEnv(config);
   validateLlmEnv(config);
+  validateDestinationImagesEnv(config);
   return config;
 }
 
@@ -141,7 +143,12 @@ function validateProductionEnv(config: Record<string, unknown>): void {
         '(e.g. the output of: openssl rand -base64 48).',
     );
   }
-  for (const key of ['PLACES_PROVIDER', 'LLM_PROVIDER', 'ALLOW_REGISTRATION']) {
+  for (const key of [
+    'PLACES_PROVIDER',
+    'LLM_PROVIDER',
+    'ALLOW_REGISTRATION',
+    'DESTINATION_IMAGES',
+  ]) {
     if (isBlank(config[key])) {
       problems.push(`${key} must be set explicitly in production.`);
     }
@@ -150,6 +157,31 @@ function validateProductionEnv(config: Record<string, unknown>): void {
   if (problems.length > 0) {
     throw new Error(
       ['Refusing to start in production (NODE_ENV=production):', ...problems].join('\n  - '),
+    );
+  }
+}
+
+/** Destination photos: off (default) or wikimedia, which needs a contact for the User-Agent. */
+function validateDestinationImagesEnv(config: Record<string, unknown>): void {
+  const provider = config.DESTINATION_IMAGES;
+  if (
+    !isBlank(provider) &&
+    !(DESTINATION_IMAGE_PROVIDERS as readonly unknown[]).includes(provider)
+  ) {
+    throw new Error(
+      `DESTINATION_IMAGES must be one of: ${DESTINATION_IMAGE_PROVIDERS.join(', ')} (got "${String(provider)}").`,
+    );
+  }
+  if (provider !== 'wikimedia') return;
+
+  // Wikimedia's User-Agent policy asks for a way to contact the client's operator.
+  const contact = String(config.DESTINATION_IMAGES_CONTACT ?? '').trim();
+  if (!/^(https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+)$/.test(contact)) {
+    throw new Error(
+      [
+        'DESTINATION_IMAGES=wikimedia needs DESTINATION_IMAGES_CONTACT: an email address or a URL',
+        "(Wikimedia's User-Agent policy asks for contact details). Or use DESTINATION_IMAGES=off.",
+      ].join('\n'),
     );
   }
 }

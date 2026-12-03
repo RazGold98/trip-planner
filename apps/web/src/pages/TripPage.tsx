@@ -6,7 +6,9 @@ import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
 import { AttractionsBank } from '../components/AttractionsBank';
 import { DeleteTripButton } from '../components/DeleteTripButton';
-import { FlagBackdrop } from '../components/flags/CountryFlag';
+import { HeroPhoto, PhotoCredit } from '../components/destinations/DestinationPhoto';
+import { useDestinationImage } from '../components/destinations/useDestinationImage';
+import { FlagBackdrop, FlagChip } from '../components/flags/CountryFlag';
 import { DestinationPin } from '../components/icons/DestinationPin';
 import {
   BedIcon,
@@ -114,14 +116,24 @@ function TripView({ id }: { id: string }) {
 
 function TripDetails({ trip }: { trip: Trip }) {
   const navigate = useNavigate();
+  // A free destination photo (Wikimedia); without one, the flag backdrop stays.
+  const photo = useDestinationImage(trip);
 
   return (
     <>
-      <section className="trip-hero animate-in" aria-labelledby="trip-title">
-        <FlagBackdrop trip={trip} />
+      <section
+        className={`trip-hero animate-in${photo ? ' trip-hero-has-photo' : ''}`}
+        aria-labelledby="trip-title"
+      >
+        {photo ? <HeroPhoto image={photo} /> : <FlagBackdrop trip={trip} />}
         <div className="trip-details-header">
           <div className="trip-hero-destination">
             <DestinationPin />
+            {photo && (
+              <span className="trip-hero-flag">
+                <FlagChip trip={trip} />
+              </span>
+            )}
             <h1 id="trip-title" className="trip-page-title">
               {trip.destinationCity}, {trip.destinationCountry}
             </h1>
@@ -164,6 +176,7 @@ function TripDetails({ trip }: { trip: Trip }) {
             </dd>
           </div>
         </dl>
+        {photo && <PhotoCredit image={photo} />}
       </section>
 
       <section className="card trip-details animate-in" style={{ '--i': 1 } as CSSProperties}>

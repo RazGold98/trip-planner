@@ -5,6 +5,7 @@ import { listTrips, type Trip } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
 import { DeleteTripButton } from '../components/DeleteTripButton';
+import { TripCardCover } from '../components/destinations/DestinationPhoto';
 import { FlagChip } from '../components/flags/CountryFlag';
 import { DestinationPin } from '../components/icons/DestinationPin';
 import { BedIcon, CalendarIcon, HelpCircleIcon, PlusIcon } from '../components/icons/Icons';
@@ -161,6 +162,7 @@ export function HomePage() {
                     style={{ '--i': index } as CSSProperties}
                   >
                     <Link to={`/trips/${trip._id}`} className="trip-card">
+                      <TripCardCover trip={trip} />
                       <div className="trip-card-destination">
                         <DestinationPin size="sm" />
                         <h3 className="trip-card-title">

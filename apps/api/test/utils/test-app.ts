@@ -4,6 +4,10 @@ import { Test } from '@nestjs/testing';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { App } from 'supertest/types';
 import { configureApp } from '../../src/app.setup';
+import {
+  type DestinationImage,
+  DestinationImageSource,
+} from '../../src/destinations/destination-image.types';
 import { FakeLlmProvider } from '../../src/llm/fake-llm.provider';
 import { LlmProvider } from '../../src/llm/llm.provider';
 import { GeocodingService, type GeocodeResult } from '../../src/places/geocoding.service';
@@ -114,10 +118,33 @@ export class FakeHotelAutocompleteService {
   }
 }
 
+/** Destination photos without the network: answers from `images`, counts calls. */
+export class FakeDestinationImageSource extends DestinationImageSource {
+  readonly calls: { city: string; country?: string }[] = [];
+  /** Keyed by lower-case city. Missing = no photo. */
+  images = new Map<string, DestinationImage>();
+  error: Error | undefined;
+
+  async find(city: string, country: string | undefined): Promise<DestinationImage | null> {
+    this.calls.push({ city, country });
+    // Let concurrent callers pile up before answering (tests the shared lookup).
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    if (this.error) throw this.error;
+    return this.images.get(city.toLowerCase()) ?? null;
+  }
+
+  reset(): void {
+    this.calls.length = 0;
+    this.images.clear();
+    this.error = undefined;
+  }
+}
+
 export interface TestApp {
   app: INestApplication<App>;
   geocoding: FakeGeocodingService;
   hotels: FakeHotelAutocompleteService;
+  destinations: FakeDestinationImageSource;
   close: () => Promise<void>;
 }
 
@@ -139,6 +166,8 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
   process.env.PLACES_PROVIDER = 'fake';
   // Nor OpenRouter: the fake LLM, and no OpenRouter settings to validate.
   process.env.LLM_PROVIDER = 'fake';
+  // Nor Wikimedia: destination photos are off (tests that need them override the source).
+  process.env.DESTINATION_IMAGES = 'off';
   // Server settings fixed for tests, whatever the local .env says. The rate limit is
   // high so suites with many logins are not throttled (auth-rate-limit.e2e-spec lowers it).
   process.env.ALLOW_REGISTRATION = 'true';
@@ -148,6 +177,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
 
   const geocoding = new FakeGeocodingService();
   const hotels = new FakeHotelAutocompleteService();
+  const destinations = new FakeDestinationImageSource();
 
   const { AppModule } = await import('../../src/app.module.js');
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -157,6 +187,8 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     .useValue(hotels)
     .overrideProvider(LlmProvider)
     .useValue(new FakeLlmProvider())
+    .overrideProvider(DestinationImageSource)
+    .useValue(destinations)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   // The same helmet / CORS / trust proxy setup as main.ts.
@@ -167,6 +199,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     app: app as unknown as INestApplication<App>,
     geocoding,
     hotels,
+    destinations,
     close: async () => {
       await app.close();
       await mongo.stop();
