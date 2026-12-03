@@ -154,6 +154,8 @@ export function LoginPage() {
             </p>
           </section>
           <GlobePanel className="login-globe" variant="dark" />
+          {/* Fades the blue (and its glow and dots) into the white page below. */}
+          <div className="login-fade" aria-hidden="true" />
         </div>
         <LandingSections onStart={goToLogin} />
       </main>

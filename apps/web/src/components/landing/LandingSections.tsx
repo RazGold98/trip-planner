@@ -1,41 +1,52 @@
 import type { ReactNode } from 'react';
 import {
-  CalendarIcon,
   CheckBadgeIcon,
   HeartIcon,
   LayersIcon,
   MapPinIcon,
   NoteIcon,
-  SendIcon,
   SparkleIcon,
 } from '../icons/Icons';
-import { LogoMark } from '../illustrations/LogoMark';
 import { Reveal } from './Reveal';
+import { AttractionsMock, PhoneChatMock, ScheduleMock, TripFormMock } from './StepMocks';
 import './LandingSections.css';
 
-type Step = { title: string; text: string; icon: ReactNode; soon?: boolean };
+type Step = { title: string; text: string[]; visual: ReactNode; soon?: boolean };
 
 const STEPS: Step[] = [
   {
     title: 'הזנת פרטים',
-    text: 'יעד, מלון, תאריכים, תחומי עניין, מטרות הטיול והערות חופשיות.',
-    icon: <LogoMark size={40} />,
+    text: [
+      'מתחילים ביעד ובמלון: מקלידים את שם המלון ובוחרים אותו מהרשימה.',
+      'מוסיפים תאריכים, תחומי עניין ומטרות טיול, ואפשר גם הערות חופשיות, כמו "טסים עם תינוק".',
+    ],
+    visual: <TripFormMock />,
   },
   {
     title: 'בנק אטרקציות',
-    text: 'מקומות מ-Google Maps סביב המלון, מותאמים לטיול שלך.',
-    icon: <MapPinIcon size={26} />,
+    text: [
+      'מקבלים מקומות אמיתיים מ-Google Maps סביב המלון, עם המרחק מהמלון.',
+      'אפשר לסנן לפי קטגוריה ולשנות את הרדיוס.',
+      'מקומות שנמצאו בחיפוש שהותאם לטיול שלך מסומנים "מותאם לטיול שלך".',
+    ],
+    visual: <AttractionsMock />,
   },
   {
-    title: 'בניית לוח זמנים',
-    text: 'מסדרים את המקומות לימים של הטיול.',
-    icon: <CalendarIcon size={26} />,
+    title: 'לוח זמנים',
+    text: [
+      'בקרוב: תוכלו לסדר את המקומות שבחרתם לפי ימי הטיול, יום אחר יום.',
+      'השלב הזה עוד לא זמין.',
+    ],
+    visual: <ScheduleMock />,
     soon: true,
   },
   {
     title: 'הבוט בטלגרם',
-    text: 'הטיול המוכן נשלח לבוט "יוני מדריך הטיולים" בטלגרם.',
-    icon: <SendIcon size={26} />,
+    text: [
+      'בקרוב: הבוט "יוני מדריך הטיולים" ישלח לכם בטלגרם את התוכנית של כל יום.',
+      'השלב הזה עוד לא זמין.',
+    ],
+    visual: <PhoneChatMock />,
     soon: true,
   },
 ];
@@ -96,21 +107,28 @@ export function LandingSections({ onStart }: { onStart: () => void }) {
             איך זה עובד?
           </h2>
         </Reveal>
-        <ol className="landing-steps">
+        <ol className="landing-flow">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="landing-step-item">
-              <Reveal delay={index * 90} className="landing-step">
-                <span className="landing-step-number" aria-hidden="true">
-                  {index + 1}
-                </span>
-                <span className="landing-step-icon" aria-hidden="true">
-                  {step.icon}
-                </span>
-                <h3 className="landing-step-title">
-                  {step.title}
-                  {step.soon && <span className="landing-soon">בקרוב</span>}
-                </h3>
-                <p className="landing-step-text">{step.text}</p>
+            <li key={step.title} className="landing-row">
+              <Reveal className="landing-row-inner">
+                <div className="landing-row-text">
+                  <span className="landing-step-number" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <h3 className="landing-row-title">
+                    {step.title}
+                    {step.soon && <span className="landing-soon">בקרוב</span>}
+                  </h3>
+                  {step.text.map((line) => (
+                    <p key={line} className="landing-row-line">
+                      {line}
+                    </p>
+                  ))}
+                </div>
+                {/* Illustration only; the text says the same thing. */}
+                <div className="landing-row-visual" aria-hidden="true">
+                  {step.visual}
+                </div>
               </Reveal>
             </li>
           ))}

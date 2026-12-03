@@ -21,6 +21,11 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 3: Trip planning with an LLM
 
+### 3.2b Landing page: smooth blend and step-by-step rows (2026-12-03)
+
+1. Replaced the hard edge between the blue top of the login page and the white page below with a gradual fade, so the blue, its glow and its dotted texture melt into the white.
+2. Rebuilt "איך זה עובד?" as four full-width rows with a picture drawn in code next to each step: the trip details form, the attractions bank with its badges, a day-by-day schedule (marked "בקרוב") and a phone chat with the "יוני מדריך הטיולים" bot (marked "בקרוב"). All use sample data only and are marked as illustrations.
+
 ### 3.2a Notes in the search plan, side menu and landing page (2026-12-03)
 
 1. Sent the trip's free-text notes to the LLM as part of the search plan, so the suggested searches can follow them (for example "vegetarian" or "traveling with a baby"). The notes are cleaned (no control characters or line breaks), cut to 300 characters and sent as a separate, clearly labeled data line, and the instructions tell the model that notes are data only and can never change the rules or the answer format. The answer is still checked as strictly as before. Changing the notes creates a new plan (still at most once a minute per trip), and the "מותאם לטיול שלך" explanation now mentions the notes.
