@@ -35,6 +35,12 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.11 Trip intro modal (2026-12-03)
+
+1. Added a "how it works" guide that opens when the user clicks "תכנן טיול" on the home page: four steps (destination and hotel, dates and preferences, the attractions bank, and the coming schedule and Telegram step marked "בקרוב"), each with its own drawing, a step counter, clickable progress dots, "הבא", "הקודם" and "דלג", and a last "בואו נתחיל" button that opens the new trip form.
+2. Made the guide an accessible dialog: focus moves into it and stays inside, Escape, the X button and a click outside close it, focus goes back to the button that opened it, and the page behind does not scroll. On phones it opens as a sheet from the bottom, and its animations are turned off for users who ask for reduced motion.
+3. Added "אל תציגו שוב" on the last step, saved in the browser (a blocked storage just shows the guide again), so "תכנן טיול" then goes straight to the form, and a small "איך זה עובד?" button on the home page that always opens the guide.
+
 ### 2.10 Logo link, Google rating, flag colors (2026-12-03)
 
 1. Made the logo and the "Trip Planner" name in the header a link to the home page from every page, with a visible focus ring.

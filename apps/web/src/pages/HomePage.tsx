@@ -1,5 +1,5 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/request';
 import { listTrips, type Trip } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
@@ -7,18 +7,40 @@ import { AppHeader } from '../components/AppHeader';
 import { DeleteTripButton } from '../components/DeleteTripButton';
 import { FlagChip } from '../components/flags/CountryFlag';
 import { DestinationPin } from '../components/icons/DestinationPin';
-import { BedIcon, CalendarIcon, PlusIcon } from '../components/icons/Icons';
+import { BedIcon, CalendarIcon, HelpCircleIcon, PlusIcon } from '../components/icons/Icons';
 import { EmptyTripsIllustration } from '../components/illustrations/EmptyTripsIllustration';
 import { GlobePanel } from '../components/illustrations/GlobePanel';
+import { TripIntroModal } from '../components/TripIntroModal';
 import { purposeLabel } from '../i18n/trip-labels';
 import { formatErrorMessage } from '../utils/errors';
 import { formatTripDate as formatDate } from '../utils/format';
+import { hasSeenIntro } from '../utils/intro-storage';
 import './HomePage.css';
 
 type TripsState =
   { status: 'loading' } | { status: 'ready'; trips: Trip[] } | { status: 'error'; message: string };
 
 export function HomePage() {
+  const navigate = useNavigate();
+  const [introOpen, setIntroOpen] = useState(false);
+
+  /**
+   * "תכנן טיול" stays a real link (new tab, middle click). A plain click opens the
+   * "how it works" guide first, unless the user chose "אל תציגו שוב".
+   */
+  function handlePlanClick(event: MouseEvent<HTMLAnchorElement>) {
+    const modified =
+      event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    if (modified || hasSeenIntro()) return;
+    event.preventDefault();
+    setIntroOpen(true);
+  }
+
+  function startNewTrip() {
+    setIntroOpen(false);
+    navigate('/trips/new');
+  }
+
   const { token, logout } = useAuth();
   const [tripsState, setTripsState] = useState<TripsState>({ status: 'loading' });
 
@@ -66,12 +88,26 @@ export function HomePage() {
               <h2 id="trips-heading" className="trips-heading">
                 הטיולים שלי
               </h2>
-              {tripsState.status === 'ready' && tripsState.trips.length > 0 && (
-                <Link to="/trips/new" className="btn btn-primary trips-plan-button">
-                  <PlusIcon size={18} />
-                  תכנן טיול
-                </Link>
-              )}
+              <div className="trips-header-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm trips-intro-link"
+                  onClick={() => setIntroOpen(true)}
+                >
+                  <HelpCircleIcon size={16} />
+                  איך זה עובד?
+                </button>
+                {tripsState.status === 'ready' && tripsState.trips.length > 0 && (
+                  <Link
+                    to="/trips/new"
+                    className="btn btn-primary trips-plan-button"
+                    onClick={handlePlanClick}
+                  >
+                    <PlusIcon size={18} />
+                    תכנן טיול
+                  </Link>
+                )}
+              </div>
             </div>
 
             {tripsState.status === 'loading' && (
@@ -105,7 +141,11 @@ export function HomePage() {
               <div className="trips-empty animate-in">
                 <EmptyTripsIllustration />
                 <p>עוד אין לך טיולים</p>
-                <Link to="/trips/new" className="btn btn-primary trips-plan-button">
+                <Link
+                  to="/trips/new"
+                  className="btn btn-primary trips-plan-button"
+                  onClick={handlePlanClick}
+                >
                   <PlusIcon size={18} />
                   תכנן טיול
                 </Link>
@@ -167,6 +207,7 @@ export function HomePage() {
           <GlobePanel className="home-globe" />
         </aside>
       </div>
+      {introOpen && <TripIntroModal onClose={() => setIntroOpen(false)} onStart={startNewTrip} />}
     </>
   );
 }
