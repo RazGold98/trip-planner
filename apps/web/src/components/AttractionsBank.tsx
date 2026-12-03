@@ -10,6 +10,8 @@ import {
 } from '../i18n/trip-labels';
 import { formatDistance, formatRating, formatRatingCount } from '../utils/format';
 import { filterPlaces } from '../utils/places';
+import { BADGE_TOOLTIPS } from '../i18n/badge-tooltips';
+import { BadgeTooltip } from './BadgeTooltip';
 import { CheckBadgeIcon, ExternalLinkIcon, SparkleIcon, StarIcon } from './icons/Icons';
 import './AttractionsBank.css';
 
@@ -360,17 +362,17 @@ export function AttractionsBank({ token, tripId }: Props) {
                 <div className="bank-place-top">
                   <h3 className="bank-place-name">{place.name}</h3>
                   {place.verified && (
-                    <span className="bank-badge">
+                    <BadgeTooltip className="bank-badge" text={BADGE_TOOLTIPS.verified}>
                       <CheckBadgeIcon size={14} />
                       מאומת
-                    </span>
+                    </BadgeTooltip>
                   )}
                 </div>
                 {place.personalized && (
-                  <span className="bank-personalized">
+                  <BadgeTooltip className="bank-personalized" text={BADGE_TOOLTIPS.personalized}>
                     <SparkleIcon size={13} />
                     מותאם לטיול שלך
-                  </span>
+                  </BadgeTooltip>
                 )}
                 <p className="bank-place-meta">
                   <CategoryDot category={place.category} />

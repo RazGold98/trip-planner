@@ -1,0 +1,74 @@
+.badge-tooltip-anchor {
+  cursor: help;
+  border-radius: var(--radius-pill);
+}
+
+.badge-tooltip-anchor:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* The explanation box: fixed in the viewport (portal), never clipped by a card. */
+.badge-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 200;
+  max-width: min(220px, calc(100vw - 16px));
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #ffffff;
+  background: var(--color-brand);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 6px 20px rgba(20, 26, 46, 0.22);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(2px);
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out),
+    visibility 0s linear 140ms;
+}
+
+.badge-tooltip.is-open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out),
+    visibility 0s;
+}
+
+/* Arrow pointing at the badge. */
+.badge-tooltip::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--arrow-left, 50%) - 5px);
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.badge-tooltip[data-side='top']::after {
+  bottom: -4px;
+}
+
+.badge-tooltip[data-side='bottom']::after {
+  top: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-tooltip,
+  .badge-tooltip.is-open {
+    transition: none;
+    transform: none;
+  }
+}
