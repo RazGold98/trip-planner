@@ -8,7 +8,7 @@ export const FAKE_LLM_MODEL = 'fake/llm';
 export const FAKE_LLM_DEFAULT_TEXT = '{"ok":true,"source":"fake"}';
 
 type FakeMode =
-  | { kind: 'text'; text: string; finishReason: string }
+  | { kind: 'text'; text: string; finishReason: string; isDefault?: boolean }
   | { kind: 'error'; error: Error }
   | { kind: 'timeout' };
 
@@ -23,7 +23,11 @@ export class FakeLlmProvider extends LlmProvider {
 
   async complete(request: ResolvedLlmRequest): Promise<LlmResult> {
     this.requests.push(request);
-    const mode = this.mode;
+    // Default mode + a search-plan request: answer with a deterministic, valid plan.
+    const mode =
+      this.mode.kind === 'text' && this.mode.isDefault
+        ? (searchPlanAnswer(request) ?? this.mode)
+        : this.mode;
     if (mode.kind === 'error') throw mode.error;
     if (mode.kind === 'timeout') throw new GatewayTimeoutException(LLM_TIMEOUT_MESSAGE);
     return {
@@ -82,7 +86,37 @@ export class FakeLlmProvider extends LlmProvider {
 }
 
 function defaultMode(): FakeMode {
-  return { kind: 'text', text: FAKE_LLM_DEFAULT_TEXT, finishReason: 'stop' };
+  return { kind: 'text', text: FAKE_LLM_DEFAULT_TEXT, finishReason: 'stop', isDefault: true };
+}
+
+/**
+ * A search-plan request (user message JSON with task "search_plan"): one query per
+ * interest (at most 4), e.g. "museums near Hotel X, Rome". Otherwise undefined.
+ */
+function searchPlanAnswer(request: ResolvedLlmRequest): FakeMode | undefined {
+  const last = request.messages[request.messages.length - 1]?.content;
+  let input: {
+    task?: unknown;
+    destination?: { city?: unknown };
+    hotel?: unknown;
+    interests?: unknown;
+  };
+  try {
+    input = JSON.parse(last ?? '');
+  } catch {
+    return undefined;
+  }
+  if (input?.task !== 'search_plan' || !Array.isArray(input.interests)) return undefined;
+  const city = typeof input.destination?.city === 'string' ? input.destination.city : '';
+  const hotel = typeof input.hotel === 'string' ? input.hotel : '';
+  const queries = input.interests
+    .filter((interest): interest is string => typeof interest === 'string')
+    .slice(0, 4)
+    .map((interest) => ({
+      interest,
+      query: `${interest.replace(/_/g, ' ')} near ${hotel ? `${hotel}, ` : ''}${city}`.slice(0, 80),
+    }));
+  return { kind: 'text', text: JSON.stringify({ queries }), finishReason: 'stop' };
 }
 
 function countWords(...texts: string[]): number {

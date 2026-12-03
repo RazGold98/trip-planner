@@ -23,6 +23,25 @@ export type Place = {
   source: PlaceSource;
   /** true only when the data was confirmed by a real provider. */
   verified: boolean;
+  /**
+   * Set when the trip's search plan (LLM-proposed queries) ran: true when a plan
+   * query found this place. Absent when no plan was used (the old behavior).
+   */
+  personalized?: boolean;
+};
+
+/** One search-plan query: free text for Google, and the interest (chip) it belongs to. */
+export type PlanQuery = { interest: TripInterest; query: string };
+
+export type SearchTextParams = {
+  lat: number;
+  lng: number;
+  /** Results farther than this from (lat, lng) are dropped. */
+  radiusMeters: number;
+  queries: readonly PlanQuery[];
+  /** The trip's interests: a result whose type matches none of them is dropped. */
+  interests: readonly TripInterest[];
+  languageCode?: string;
 };
 
 export type SearchNearbyParams = {

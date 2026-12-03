@@ -21,6 +21,13 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 3: Trip planning with an LLM
 
+### 3.2 LLM-suggested Google searches (2026-12-03)
+
+1. Added a search plan per trip: the LLM proposes up to 12 short Google Maps search texts (at most 3 per interest) from the destination, the hotel name, the interests and the trip purposes. It only suggests search texts; every place shown still comes from Google. The answer is checked strictly (no empty, too long, duplicate or URL queries, only the trip's interests), saved per trip, and reused until the destination, hotel, interests or purposes change, with at most one new attempt per trip per minute.
+2. Ran the plan's searches with Google Text Search (same fields, rating setting, daily cap and 10-minute memory cache as the existing search), placed each result in the matching interest chip, merged it with the existing results by place id, and marked places found by the plan with `personalized`.
+3. Showed a small "מותאם לטיול שלך" badge on attraction cards found by the plan.
+4. Kept the old behavior whenever the plan cannot be used: daily LLM limit reached, LLM error or timeout, invalid answer, the one-minute limit, or a failed Google search. The cuisine searches of the restaurants chip are unchanged, and deleting a trip deletes its plan.
+
 ### 3.1 LLM wrapper (OpenRouter) (2026-12-03)
 
 1. Added an LLM module on the server with no user endpoints yet: other modules call `LlmService.complete()` with a system prompt, the messages, and optional temperature (default 0.2), answer length and JSON mode, and get back the text, the model, the token usage and the finish reason.

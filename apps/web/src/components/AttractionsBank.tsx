@@ -10,7 +10,7 @@ import {
 } from '../i18n/trip-labels';
 import { formatDistance, formatRating, formatRatingCount } from '../utils/format';
 import { filterPlaces } from '../utils/places';
-import { CheckBadgeIcon, ExternalLinkIcon, StarIcon } from './icons/Icons';
+import { CheckBadgeIcon, ExternalLinkIcon, SparkleIcon, StarIcon } from './icons/Icons';
 import './AttractionsBank.css';
 
 const RADIUS_OPTIONS_KM = [1, 2, 3, 5, 10] as const;
@@ -366,6 +366,12 @@ export function AttractionsBank({ token, tripId }: Props) {
                     </span>
                   )}
                 </div>
+                {place.personalized && (
+                  <span className="bank-personalized">
+                    <SparkleIcon size={13} />
+                    מותאם לטיול שלך
+                  </span>
+                )}
                 <p className="bank-place-meta">
                   <CategoryDot category={place.category} />
                   <span className="bank-place-category">

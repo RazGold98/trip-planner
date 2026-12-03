@@ -145,6 +145,8 @@ export interface TestApp {
   geocoding: FakeGeocodingService;
   hotels: FakeHotelAutocompleteService;
   destinations: FakeDestinationImageSource;
+  /** The fake LLM (answers search-plan prompts with a valid plan by default). */
+  llm: FakeLlmProvider;
   close: () => Promise<void>;
 }
 
@@ -178,6 +180,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
   const geocoding = new FakeGeocodingService();
   const hotels = new FakeHotelAutocompleteService();
   const destinations = new FakeDestinationImageSource();
+  const llm = new FakeLlmProvider();
 
   const { AppModule } = await import('../../src/app.module.js');
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -186,7 +189,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     .overrideProvider(HotelAutocompleteService)
     .useValue(hotels)
     .overrideProvider(LlmProvider)
-    .useValue(new FakeLlmProvider())
+    .useValue(llm)
     .overrideProvider(DestinationImageSource)
     .useValue(destinations)
     .compile();
@@ -200,6 +203,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     geocoding,
     hotels,
     destinations,
+    llm,
     close: async () => {
       await app.close();
       await mongo.stop();

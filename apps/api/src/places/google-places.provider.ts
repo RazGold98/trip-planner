@@ -11,11 +11,19 @@ import {
   restaurantSubcategoryFor,
   searchPlanFor,
 } from './google-type-map';
-import type { Place, SearchNearbyParams } from './place.types';
+import type { Place, PlanQuery, SearchNearbyParams, SearchTextParams } from './place.types';
 import { readPlacesConfig } from './places.config';
 import { PlacesProvider } from './places.provider';
 
 export const SEARCH_NEARBY_URL = 'https://places.googleapis.com/v1/places:searchNearby';
+export const SEARCH_TEXT_URL = 'https://places.googleapis.com/v1/places:searchText';
+
+/**
+ * Text Search (search plan) is biased to a fixed circle around the hotel, the largest
+ * radius the trip page offers, and results are then filtered by the chosen radius. So
+ * the cached answer does not depend on the radius, and changing it costs no request.
+ */
+export const PLAN_SEARCH_BIAS_METERS = 20_000;
 
 /** Google's hard limit for one Nearby Search (New) request. */
 export const GOOGLE_MAX_RESULTS = 20;
@@ -208,6 +216,90 @@ export class GooglePlacesProvider extends PlacesProvider {
     return merged.slice(0, max);
   }
 
+  /**
+   * The trip's search-plan queries: one Text Search request per query, biased around
+   * the hotel, same field mask (and rating flag) as Nearby Search, same quota and
+   * 10-minute memory cache. The category comes from the place's Google type,
+   * preferring the query's own interest; a place matching none of the trip's
+   * interests is dropped, exactly like Nearby Search.
+   */
+  async searchText({
+    lat,
+    lng,
+    radiusMeters,
+    queries,
+    interests,
+    languageCode = DEFAULT_LANGUAGE_CODE,
+  }: SearchTextParams): Promise<Place[]> {
+    const origin = { lat, lng };
+    if (queries.length === 0) return [];
+
+    const key = textCacheKey(origin, queries, interests, languageCode, this.includeDetails);
+    const cached = this.cache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      return withDistances(cached.places, origin, radiusMeters);
+    }
+
+    const results = await runWithConcurrency(queries, SEARCH_CONCURRENCY, (q) =>
+      this.requestText(origin, q, languageCode),
+    );
+    const fulfilled = results.flatMap((r, i) =>
+      r.status === 'fulfilled' ? [{ query: queries[i], data: r.value }] : [],
+    );
+    const failures = results.length - fulfilled.length;
+    if (fulfilled.length === 0) {
+      throw (results[0] as PromiseRejectedResult).reason;
+    }
+    if (failures > 0) {
+      this.logger.warn(`places:searchText: ${failures} of ${results.length} requests failed`);
+    }
+
+    const wanted: readonly TripInterest[] = interests.length > 0 ? interests : TRIP_INTERESTS;
+    const byId = new Map<string, Place>();
+    for (const { query, data } of fulfilled) {
+      // The query's interest first, so a match there decides the chip.
+      const preferred = [query.interest, ...wanted.filter((i) => i !== query.interest)];
+      for (const gp of data.places ?? []) {
+        if (gp.id && byId.has(gp.id)) continue;
+        const place = this.toPlace(gp, origin, preferred);
+        if (typeof place !== 'string') byId.set(place.id, place);
+      }
+    }
+    const merged = dedupePlaces(
+      [...byId.values()].sort((a, b) => a.distanceMeters - b.distanceMeters),
+    ).slice(0, MAX_TOTAL_RESULTS);
+
+    if (failures === 0) this.remember(key, merged);
+    return withDistances(merged, origin, radiusMeters);
+  }
+
+  private requestText(
+    center: { lat: number; lng: number },
+    query: PlanQuery,
+    languageCode: string,
+  ): Promise<SearchNearbyResponse> {
+    return this.google.request<SearchNearbyResponse>({
+      label: 'places:searchText',
+      url: SEARCH_TEXT_URL,
+      method: 'POST',
+      keyIn: 'header',
+      fieldMask: this.includeDetails
+        ? [BASIC_FIELD_MASK, ...DETAILS_FIELDS].join(',')
+        : BASIC_FIELD_MASK,
+      body: {
+        textQuery: query.query,
+        pageSize: GOOGLE_MAX_RESULTS,
+        languageCode,
+        locationBias: {
+          circle: {
+            center: { latitude: center.lat, longitude: center.lng },
+            radius: PLAN_SEARCH_BIAS_METERS,
+          },
+        },
+      },
+    });
+  }
+
   private requestNearby(
     center: { lat: number; lng: number },
     radiusMeters: number,
@@ -310,6 +402,25 @@ function cacheKey(
     origin.lng.toFixed(4),
     radiusMeters,
     // Not sorted: the order of the interests decides each place's category.
+    interests.join(','),
+    languageCode,
+    includeDetails ? 'details' : 'basic',
+  ].join('|');
+}
+
+/** Search-plan cache key: no radius (results are filtered by radius after the cache). */
+function textCacheKey(
+  origin: { lat: number; lng: number },
+  queries: readonly PlanQuery[],
+  interests: readonly TripInterest[],
+  languageCode: string,
+  includeDetails: boolean,
+): string {
+  return [
+    'text',
+    origin.lat.toFixed(4),
+    origin.lng.toFixed(4),
+    queries.map((q) => `${q.interest}:${q.query.toLowerCase()}`).join('\u0001'),
     interests.join(','),
     languageCode,
     includeDetails ? 'details' : 'basic',

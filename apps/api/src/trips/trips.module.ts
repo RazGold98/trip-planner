@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PlacesModule } from '../places/places.module';
+import { SearchPlanModule } from '../search-plan/search-plan.module';
 import { LocationService } from './location.service';
 import { TripLocation, TripLocationSchema } from './trip-location.schema';
 import { Trip, TripSchema } from './trip.schema';
@@ -14,6 +15,7 @@ import { TripsService } from './trips.service';
       { name: TripLocation.name, schema: TripLocationSchema },
     ]),
     PlacesModule,
+    SearchPlanModule,
   ],
   controllers: [TripsController],
   providers: [TripsService, LocationService],

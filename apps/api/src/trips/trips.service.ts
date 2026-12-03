@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { GeocodingService } from '../places/geocoding.service';
+import { SearchPlanService } from '../search-plan/search-plan.service';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
 import { LocationService } from './location.service';
@@ -16,6 +17,7 @@ export class TripsService {
     @InjectModel(Trip.name) private readonly tripModel: Model<Trip>,
     private readonly geocodingService: GeocodingService,
     private readonly locationService: LocationService,
+    private readonly searchPlans: SearchPlanService,
   ) {}
 
   async create(userId: string, dto: CreateTripDto): Promise<TripDocument> {
@@ -143,13 +145,14 @@ export class TripsService {
     return withCurrentInterests(updated);
   }
 
-  /** Deletes the trip and its stored location. Owner only (404 otherwise). */
+  /** Deletes the trip, its stored location and its search plan. Owner only (404 otherwise). */
   async remove(userId: string, id: string): Promise<void> {
     const result = await this.tripModel.deleteOne({ _id: id, userId }).exec();
     if (result.deletedCount === 0) {
       throw new NotFoundException('Trip not found');
     }
     await this.locationService.remove(id);
+    await this.searchPlans.remove(id);
   }
 }
 

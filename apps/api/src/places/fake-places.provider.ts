@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { TripInterest } from '../trips/trip-options';
 import { haversineMeters, offsetMeters, type LatLng } from './geo';
-import type { Place, SearchNearbyParams } from './place.types';
+import type { Place, SearchNearbyParams, SearchTextParams } from './place.types';
 import { PlacesProvider } from './places.provider';
 
 /** Fixed center for the invented data (central Rome). */
@@ -179,5 +179,27 @@ export class FakePlacesProvider extends PlacesProvider {
       .filter((place) => place.distanceMeters <= radiusMeters)
       .sort((a, b) => a.distanceMeters - b.distanceMeters)
       .slice(0, limit);
+  }
+
+  /**
+   * Deterministic stand-in for Text Search: for each query, the up to 3 nearest fake
+   * places in the query's interest (within the radius). No network.
+   */
+  async searchText({ lat, lng, radiusMeters, queries }: SearchTextParams): Promise<Place[]> {
+    const byId = new Map<string, Place>();
+    for (const query of queries) {
+      FAKE_PLACES.filter((place) => place.category === query.interest)
+        .map((place): Place => ({
+          ...place,
+          distanceMeters: Math.round(haversineMeters({ lat, lng }, place)),
+          source: 'fake',
+          verified: false,
+        }))
+        .filter((place) => place.distanceMeters <= radiusMeters)
+        .sort((a, b) => a.distanceMeters - b.distanceMeters)
+        .slice(0, 3)
+        .forEach((place) => byId.set(place.id, place));
+    }
+    return [...byId.values()].sort((a, b) => a.distanceMeters - b.distanceMeters);
   }
 }

@@ -60,6 +60,8 @@ export type Place = {
   openingHours?: string[];
   source: string;
   verified: boolean;
+  /** true when the trip's personalized search plan found this place. */
+  personalized?: boolean;
 };
 
 export type PlacesQuery = {

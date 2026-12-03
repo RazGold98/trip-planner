@@ -16,7 +16,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import type { Place } from '../places/place.types';
-import { PlacesProvider } from '../places/places.provider';
+import { PersonalizedPlacesService } from '../search-plan/personalized-places.service';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
 import { LocationService } from './location.service';
@@ -30,7 +30,7 @@ import { TripsService } from './trips.service';
 export class TripsController {
   constructor(
     private readonly tripsService: TripsService,
-    private readonly placesProvider: PlacesProvider,
+    private readonly personalizedPlaces: PersonalizedPlacesService,
     private readonly locationService: LocationService,
   ) {}
 
@@ -78,7 +78,10 @@ export class TripsController {
     await this.tripsService.remove(user.id, id);
   }
 
-  /** Places near the trip's hotel, filtered by the trip's interests. Owner only. */
+  /**
+   * Places near the trip's hotel, filtered by the trip's interests, plus the places
+   * found by the trip's search plan (marked `personalized`). Owner only.
+   */
   @Get(':id/places')
   async findPlaces(
     @CurrentUser() user: AuthUser,
@@ -93,11 +96,10 @@ export class TripsController {
       throw new BadRequestException('Trip has no coordinates yet');
     }
 
-    return this.placesProvider.searchNearby({
+    return this.personalizedPlaces.findPlaces(trip, {
       lat: location.lat,
       lng: location.lng,
       radiusMeters: query.radiusMeters,
-      interests: trip.interests,
       limit: query.limit,
       cuisines: query.cuisines,
     });
