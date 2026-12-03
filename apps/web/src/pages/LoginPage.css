@@ -7,14 +7,14 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* The top part of the landing page: about a third of the screen, at least 420px. */
+  min-height: max(420px, 34vh);
   display: grid;
-  grid-template-columns: minmax(0, 460px) minmax(0, 600px);
+  grid-template-columns: minmax(0, 420px) minmax(0, 420px);
   justify-content: center;
   align-items: center;
   gap: clamp(var(--space-6), 6vw, 96px);
-  padding: var(--space-7) var(--space-5);
+  padding: var(--space-6) var(--space-5);
   background: var(--auth-bg);
   color-scheme: dark;
 }
@@ -59,7 +59,7 @@
 }
 
 .login-globe {
-  height: min(620px, calc(100dvh - 2 * var(--space-7)));
+  height: 380px;
   animation: auth-fade-in 900ms var(--ease-out) both;
 }
 
@@ -82,7 +82,7 @@
   border-radius: var(--radius-xl);
   box-shadow: var(--auth-card-shadow);
   backdrop-filter: blur(18px) saturate(1.2);
-  padding: var(--space-7) var(--space-6);
+  padding: var(--space-6) var(--space-6) var(--space-5);
 }
 
 /* The card's own entrance: fade and slide up (overrides the shared .animate-in). */
@@ -104,11 +104,11 @@
 .login-logo {
   display: flex;
   justify-content: center;
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
 .login-title {
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-4);
   font-size: var(--font-size-xl);
   text-align: center;
   color: var(--color-brand);
@@ -281,15 +281,14 @@
     padding: var(--space-6) var(--space-4);
   }
 
-  /* The globe becomes a small glowing orb above the card. */
+  /* The card comes first; the globe becomes a small glowing orb below it. */
   .login-globe {
-    order: -1;
-    height: 150px;
+    height: 120px;
   }
 
   .login-globe .globe {
-    width: 150px;
-    height: 150px;
+    width: 120px;
+    height: 120px;
   }
 
   .login-globe .globe-panel-cards,
@@ -304,12 +303,12 @@
   }
 
   .login-globe {
-    height: 112px;
+    height: 96px;
   }
 
   .login-globe .globe {
-    width: 112px;
-    height: 112px;
+    width: 96px;
+    height: 96px;
   }
 
   .login-card {

@@ -94,7 +94,8 @@ function defaultMode(): FakeMode {
  * interest (at most 4), e.g. "museums near Hotel X, Rome". Otherwise undefined.
  */
 function searchPlanAnswer(request: ResolvedLlmRequest): FakeMode | undefined {
-  const last = request.messages[request.messages.length - 1]?.content;
+  // The facts are the first line; traveler notes may follow on later lines.
+  const last = request.messages[request.messages.length - 1]?.content.split('\n')[0];
   let input: {
     task?: unknown;
     destination?: { city?: unknown };

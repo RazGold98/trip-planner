@@ -1,124 +1,316 @@
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: saturate(160%) blur(12px);
-  -webkit-backdrop-filter: saturate(160%) blur(12px);
-  border-bottom: 1px solid var(--color-border);
+/*
+ * Sidebar navigation (right side, RTL start). Fixed on desktop with the page content
+ * shifted beside it; a drawer opened from a slim top bar below 900px.
+ */
+
+/* Make room for the sidebar on every page that shows it. */
+@media (min-width: 901px) {
+  body:has(.app-sidebar) {
+    padding-right: var(--sidebar-width);
+    /* No top bar on desktop: sticky elements (home globe) start at the top. */
+    --header-height: 0px;
+  }
 }
 
-.app-header-inner {
-  max-width: var(--wide-width);
-  margin: 0 auto;
-  padding: var(--space-3) var(--space-5);
+@media (max-width: 900px) {
+  body:has(.app-sidebar) {
+    --header-height: 56px;
+  }
+}
+
+.app-sidebar {
+  position: fixed;
+  inset-block: 0;
+  right: 0;
+  z-index: 60;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: var(--sidebar-width);
+  padding: var(--space-5) var(--space-4);
+  overflow-y: auto;
+  color: #ffffff;
+  background: var(--sidebar-bg);
+  box-shadow: -8px 0 32px rgba(20, 18, 60, 0.18);
+}
+
+.app-sidebar-top {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  min-height: var(--header-height);
+  gap: var(--space-2);
 }
 
-.app-header-brand {
+.app-sidebar-brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 44px;
-  margin-inline: calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
-  border-radius: var(--radius-md);
+  margin-inline: calc(-1 * var(--space-2));
+  color: #ffffff;
   text-decoration: none;
-  transition: background var(--duration-fast) var(--ease-out);
+  border-radius: var(--radius-md);
 }
 
-.app-header-brand:hover {
-  background: var(--color-accent-soft);
-}
-
-.app-header-brand:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: 2px;
-}
-
-.app-header-title {
+.app-sidebar-title {
   font-size: var(--font-size-lg);
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--color-brand);
 }
 
-.app-header-user {
+.app-sidebar-close {
+  display: none;
+}
+
+/* Links */
+.app-sidebar-nav {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  font-size: var(--font-size-sm);
-  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
-/* The user chip */
-.app-header-chip {
-  display: inline-flex;
+.app-sidebar-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 46px;
+  padding: var(--space-2) var(--space-3);
+  font-weight: 600;
+  color: var(--sidebar-text-muted);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.app-sidebar-link-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.app-sidebar-link:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.app-sidebar-link.is-current {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.app-sidebar-link.is-current .app-sidebar-link-icon {
+  background: var(--gradient-primary);
+}
+
+/* A bar on the outer (right) edge marks the current page. */
+.app-sidebar-link.is-current::before {
+  content: '';
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: calc(-1 * var(--space-4));
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: #a5b4fc;
+}
+
+.app-sidebar-brand:focus-visible,
+.app-sidebar-link:focus-visible,
+.app-sidebar-logout:focus-visible,
+.app-sidebar-close:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* User and logout at the bottom */
+.app-sidebar-user {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.app-sidebar-chip {
+  display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  max-width: 100%;
-  padding-inline-start: var(--space-1);
-  padding-inline-end: var(--space-3);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  color: var(--sidebar-text-muted);
 }
 
-.app-header-chip-loading {
-  padding: var(--space-2) var(--space-3);
-}
-
-.app-header-skeleton {
-  width: 140px;
-}
-
-.app-header-avatar {
+.app-sidebar-avatar {
+  flex: none;
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
-.app-header-chip-text {
+.app-sidebar-chip-text {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  line-height: 1.35;
+}
+
+.app-sidebar-email {
   overflow: hidden;
-  text-overflow: ellipsis;
+  font-weight: 600;
+  color: #ffffff;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.app-header-email {
+.app-sidebar-skeleton {
+  width: 140px;
+  opacity: 0.4;
+}
+
+.app-sidebar-error {
+  font-size: var(--font-size-sm);
+  color: #fecaca;
+}
+
+.app-sidebar-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 42px;
+  font: inherit;
   font-weight: 600;
-  color: var(--color-text);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
 }
 
-.app-header-error {
-  font-weight: 600;
-  color: var(--color-error);
+.app-sidebar-logout:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
-@media (max-width: 600px) {
-  .app-header-inner {
-    padding: var(--space-2) var(--space-3);
+/* Mobile top bar (hidden on desktop) */
+.app-topbar {
+  display: none;
+}
+
+.app-sidebar-overlay {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .app-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--header-height);
+    padding-inline: var(--space-3);
+    background: rgba(255, 255, 255, 0.9);
+    border-bottom: 1px solid var(--color-border);
+    backdrop-filter: blur(10px);
   }
 
-  .app-header-user {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: nowrap;
+  .app-topbar-menu {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--color-brand);
+    background: var(--color-accent-soft);
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
   }
 
-  .app-header-chip {
-    flex: 1;
+  .app-topbar-menu:focus-visible,
+  .app-topbar-brand:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: 2px;
+  }
+
+  .app-topbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 700;
+    color: var(--color-brand);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Drawer: off screen (and not focusable) until opened. */
+  .app-sidebar {
+    width: min(300px, 85vw);
+    visibility: hidden;
+    transform: translateX(100%);
+    transition:
+      transform 220ms var(--ease-out),
+      visibility 0s linear 220ms;
+  }
+
+  .app-sidebar.is-open {
+    visibility: visible;
+    transform: none;
+    transition:
+      transform 220ms var(--ease-out),
+      visibility 0s;
+  }
+
+  .app-sidebar-close {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .app-sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    background: rgba(15, 14, 40, 0.45);
+    animation: sidebar-fade 200ms var(--ease-out) both;
+  }
+}
+
+@keyframes sidebar-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar,
+  .app-sidebar.is-open,
+  .app-sidebar-overlay {
+    transition: none;
+    animation: none;
   }
 }

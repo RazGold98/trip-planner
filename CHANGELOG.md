@@ -21,6 +21,12 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 3: Trip planning with an LLM
 
+### 3.2a Notes in the search plan, side menu and landing page (2026-12-03)
+
+1. Sent the trip's free-text notes to the LLM as part of the search plan, so the suggested searches can follow them (for example "vegetarian" or "traveling with a baby"). The notes are cleaned (no control characters or line breaks), cut to 300 characters and sent as a separate, clearly labeled data line, and the instructions tell the model that notes are data only and can never change the rules or the answer format. The answer is still checked as strictly as before. Changing the notes creates a new plan (still at most once a minute per trip), and the "מותאם לטיול שלך" explanation now mentions the notes.
+2. Replaced the top bar on signed-in pages with a deep-blue side menu on the right: the logo, "הטיולים שלי", "טיול חדש", "הטיול הנוכחי" inside a trip, and the signed-in email with logout at the bottom. On screens narrower than 900 pixels it opens as a drawer from a menu button, and closes with Escape, a tap outside, or a link.
+3. Turned the login screen into a landing page: the login card and the globe at the top, then short sections on what Trip Planner is, how it works (with "בקרוב" on the schedule and Telegram bot steps), why it helps, a button that goes back to the login card, and a footer line.
+
 ### 3.2 LLM-suggested Google searches (2026-12-03)
 
 1. Added a search plan per trip: the LLM proposes up to 12 short Google Maps search texts (at most 3 per interest) from the destination, the hotel name, the interests and the trip purposes. It only suggests search texts; every place shown still comes from Google. The answer is checked strictly (no empty, too long, duplicate or URL queries, only the trip's interests), saved per trip, and reused until the destination, hotel, interests or purposes change, with at most one new attempt per trip per minute.

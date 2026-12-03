@@ -7,6 +7,7 @@ import { extractJson } from '../llm/utils/extract-json';
 import type { PlanQuery } from '../places/place.types';
 import type { TripInterest, TripPurpose } from '../trips/trip-options';
 import {
+  sanitizeNotesForPlan,
   SEARCH_PLAN_PROMPT_VERSION,
   SEARCH_PLAN_SYSTEM_PROMPT,
   searchPlanUserMessage,
@@ -25,6 +26,8 @@ export type SearchPlanTrip = {
   hotelName: string;
   interests: readonly TripInterest[];
   purposes: readonly TripPurpose[];
+  /** The trip's free-text notes (sanitized and cut before use). */
+  notes?: string | null;
 };
 
 /** Hash of everything the plan depends on (and the prompt version). */
@@ -39,6 +42,7 @@ export function searchPlanInputHash(trip: SearchPlanTrip): string {
         hotel: clean(trip.hotelName),
         interests: [...trip.interests].sort(),
         purposes: [...trip.purposes].sort(),
+        notes: sanitizeNotesForPlan(trip.notes),
       }),
     )
     .digest('hex');
@@ -112,6 +116,7 @@ export class SearchPlanService {
             hotelName: trip.hotelName,
             interests: trip.interests,
             purposes: trip.purposes,
+            notes: sanitizeNotesForPlan(trip.notes),
           }),
         },
       ],

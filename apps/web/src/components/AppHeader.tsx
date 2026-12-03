@@ -1,9 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { API_BASE } from '../config';
 import { formatErrorMessage } from '../utils/errors';
-import { LogoutIcon, UserIcon } from './icons/Icons';
+import { navStateFor } from '../utils/nav';
+import {
+  CloseIcon,
+  HomeIcon,
+  LogoutIcon,
+  MapPinIcon,
+  MenuIcon,
+  PlusIcon,
+  UserIcon,
+} from './icons/Icons';
 import { LogoMark } from './illustrations/LogoMark';
 import './AppHeader.css';
 
@@ -12,10 +21,23 @@ type Me = { id: string; email: string };
 type State =
   { status: 'loading' } | { status: 'ready'; me: Me } | { status: 'error'; message: string };
 
-/** Top bar for logged-in pages: app name, the user's email (from /me) and logout. */
+const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** Below this width the sidebar is a drawer (keep in sync with AppHeader.css). */
+const DRAWER_QUERY = '(max-width: 900px)';
+
+/**
+ * Navigation for logged-in pages: a fixed sidebar on the right (RTL start side) with
+ * the logo, links to the home page, a new trip and the current trip, and the user's
+ * email (from /me) with logout. Below 900px it is a drawer opened from a slim top bar.
+ */
 export function AppHeader() {
   const { token, logout } = useAuth();
+  const { pathname } = useLocation();
+  const nav = navStateFor(pathname);
   const [state, setState] = useState<State>({ status: 'loading' });
+  const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -49,31 +71,146 @@ export function AppHeader() {
     return () => controller.abort();
   }, [token, logout]);
 
-  return (
-    <header className="app-header" dir="rtl">
-      <div className="app-header-inner">
-        {/* Home link from every page; the label starts with the visible name. */}
-        <Link to="/" className="app-header-brand" aria-label="Trip Planner – הטיולים שלי">
-          <LogoMark size={32} />
-          <span className="app-header-title">Trip Planner</span>
-        </Link>
+  // Drawer open: focus moves in, Escape closes, the page behind does not scroll;
+  // on close, focus returns to the menu button.
+  useEffect(() => {
+    if (!open) return;
+    const menuButton = menuButtonRef.current;
+    sidebarRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    // Back to desktop width while open: just close.
+    const media = window.matchMedia(DRAWER_QUERY);
+    const onMedia = () => {
+      if (!media.matches) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    media.addEventListener('change', onMedia);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener('keydown', onKey);
+      media.removeEventListener('change', onMedia);
+      menuButton?.focus();
+    };
+  }, [open]);
 
-        <div className="app-header-user">
+  /** Focus trap inside the open drawer. */
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!open || event.key !== 'Tab' || !sidebarRef.current) return;
+    const items = Array.from(sidebarRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  const close = () => setOpen(false);
+
+  return (
+    <>
+      {/* Mobile only: slim top bar with the menu button. */}
+      <header className="app-topbar" dir="rtl">
+        <button
+          ref={menuButtonRef}
+          type="button"
+          className="app-topbar-menu"
+          aria-label="פתיחת התפריט"
+          aria-expanded={open}
+          aria-controls="app-sidebar"
+          onClick={() => setOpen(true)}
+        >
+          <MenuIcon size={22} />
+        </button>
+        <Link to="/" className="app-topbar-brand" aria-label="Trip Planner – הטיולים שלי">
+          <LogoMark size={28} />
+          <span>Trip Planner</span>
+        </Link>
+      </header>
+
+      {open && <div className="app-sidebar-overlay" onClick={close} aria-hidden="true" />}
+
+      <aside
+        id="app-sidebar"
+        ref={sidebarRef}
+        className={`app-sidebar${open ? ' is-open' : ''}`}
+        dir="rtl"
+        aria-label="תפריט"
+        onKeyDown={handleKeyDown}
+      >
+        <div className="app-sidebar-top">
+          <Link
+            to="/"
+            className="app-sidebar-brand"
+            aria-label="Trip Planner – הטיולים שלי"
+            onClick={close}
+          >
+            <LogoMark size={36} />
+            <span className="app-sidebar-title">Trip Planner</span>
+          </Link>
+          <button
+            type="button"
+            className="app-sidebar-close"
+            aria-label="סגירת התפריט"
+            onClick={close}
+          >
+            <CloseIcon size={20} />
+          </button>
+        </div>
+
+        <nav className="app-sidebar-nav" aria-label="ניווט ראשי">
+          <NavItem
+            to="/"
+            icon={<HomeIcon size={20} />}
+            current={nav.active === 'home'}
+            onClick={close}
+          >
+            הטיולים שלי
+          </NavItem>
+          <NavItem
+            to="/trips/new"
+            icon={<PlusIcon size={20} />}
+            current={nav.active === 'new'}
+            onClick={close}
+          >
+            טיול חדש
+          </NavItem>
+          {nav.tripId && (
+            <NavItem
+              to={`/trips/${encodeURIComponent(nav.tripId)}`}
+              icon={<MapPinIcon size={20} />}
+              current={nav.active === 'trip'}
+              onClick={close}
+            >
+              הטיול הנוכחי
+            </NavItem>
+          )}
+        </nav>
+
+        <div className="app-sidebar-user">
           {state.status === 'loading' && (
-            <span className="app-header-chip app-header-chip-loading" role="status">
-              <span className="skeleton skeleton-line app-header-skeleton" />
+            <span className="app-sidebar-chip" role="status">
+              <span className="skeleton skeleton-line app-sidebar-skeleton" />
               <span className="sr-only">טוען…</span>
             </span>
           )}
 
           {state.status === 'ready' && (
-            <span className="app-header-chip app-header-email-line">
-              <span className="app-header-avatar">
+            <span className="app-sidebar-chip">
+              <span className="app-sidebar-avatar">
                 <UserIcon size={16} />
               </span>
-              <span className="app-header-chip-text">
+              <span className="app-sidebar-chip-text">
                 מחובר כ־
-                <bdi className="app-header-email" dir="ltr">
+                <bdi className="app-sidebar-email" dir="ltr">
                   {state.me.email}
                 </bdi>
               </span>
@@ -81,21 +218,43 @@ export function AppHeader() {
           )}
 
           {state.status === 'error' && (
-            <span className="app-header-error" role="alert">
+            <span className="app-sidebar-error" role="alert">
               {state.message}
             </span>
           )}
 
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm app-header-logout"
-            onClick={logout}
-          >
-            <LogoutIcon size={16} />
+          <button type="button" className="app-sidebar-logout" onClick={logout}>
+            <LogoutIcon size={18} />
             התנתק
           </button>
         </div>
-      </div>
-    </header>
+      </aside>
+    </>
+  );
+}
+
+function NavItem({
+  to,
+  icon,
+  current,
+  onClick,
+  children,
+}: {
+  to: string;
+  icon: ReactNode;
+  current: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      className={`app-sidebar-link${current ? ' is-current' : ''}`}
+      aria-current={current ? 'page' : undefined}
+      onClick={onClick}
+    >
+      <span className="app-sidebar-link-icon">{icon}</span>
+      {children}
+    </Link>
   );
 }
