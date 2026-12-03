@@ -4,6 +4,11 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 4: Deployment
 
+### 4.0a Fix API rewrite query parameter (2026-12-03)
+
+1. Fixed hotel search and the attractions list returning 400 "property path should not exist" on the deployed site. The Vercel `/api` rewrite used `$1` in its destination while its source named the captured path `:path*`, so Vercel added the unused name as an extra `?path=...` query parameter, which the API rejects. The destination now uses `:path*`, as in Vercel's own example.
+2. Made the API ignore a `path` query parameter added by a proxy, by removing only that key from the address before validation, so every other unknown query parameter still answers 400. Tested on hotel search, hotel details and the trip's places.
+
 ### 4.0 Production readiness (2026-12-03)
 
 1. Made the API ready for Render: `npm run start:prod -w @trip-planner/api` runs the built server, which listens on `PORT` on all network interfaces, and `GET /health` stays a light check for the platform.

@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
+import { stripStrayPathQuery } from './common/middleware/strip-path-query';
 import { readAppConfig } from './config/app.config';
 
 /**
@@ -10,11 +11,14 @@ import { readAppConfig } from './config/app.config';
  *  - trust proxy in production, so req.ip is the client's IP for rate limiting and logs.
  *    TRUST_PROXY_HOPS (default 1 = Render's proxy). With the Vercel /api rewrite in front,
  *    use 2, or every user shares Vercel's IP (and one rate limit).
+ *  - drops a stray `path` query parameter that a proxy rewrite may add, before the
+ *    ValidationPipe (forbidNonWhitelisted) sees it.
  */
 export function configureApp(app: NestExpressApplication): void {
   const settings = readAppConfig(app.get(ConfigService));
 
   app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(stripStrayPathQuery);
 
   if (settings.corsOrigins.length > 0) {
     app.enableCors({
