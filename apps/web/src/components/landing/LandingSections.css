@@ -10,6 +10,11 @@
   padding: clamp(var(--space-7), 8vw, 96px) var(--space-5) 0;
 }
 
+/* The first section starts close under the blue curve. */
+.landing-about {
+  padding-top: 56px;
+}
+
 .landing-heading {
   margin: 0 0 var(--space-4);
   font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
@@ -246,6 +251,10 @@
 @media (max-width: 600px) {
   .landing-section {
     padding-inline: var(--space-4);
+  }
+
+  .landing-about {
+    padding-top: 36px;
   }
 
   .landing-benefits {

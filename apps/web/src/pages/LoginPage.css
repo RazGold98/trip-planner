@@ -4,7 +4,7 @@
  * Colors come from the --auth-* tokens in styles/tokens.css.
  */
 .login-page {
-  --login-fade-height: 180px;
+  --login-curve-height: 80px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -16,7 +16,7 @@
   align-items: center;
   gap: clamp(var(--space-6), 6vw, 96px);
   /* Extra room at the bottom for the fade into the white page. */
-  padding: var(--space-6) var(--space-5) calc(var(--space-6) + var(--login-fade-height));
+  padding: var(--space-6) var(--space-5) calc(var(--space-6) + var(--login-curve-height));
   background: var(--auth-bg);
   color-scheme: dark;
 }
@@ -280,7 +280,7 @@
     grid-template-columns: minmax(0, 440px);
     align-content: center;
     gap: var(--space-4);
-    padding: var(--space-6) var(--space-4) calc(var(--space-5) + var(--login-fade-height));
+    padding: var(--space-6) var(--space-4) calc(var(--space-5) + var(--login-curve-height));
   }
 
   /* The card comes first; the globe becomes a small glowing orb below it. */
@@ -301,8 +301,8 @@
 
 @media (max-width: 600px) {
   .login-page {
-    --login-fade-height: 140px;
-    padding: var(--space-4) var(--space-3) calc(var(--space-4) + var(--login-fade-height));
+    --login-curve-height: 40px;
+    padding: var(--space-4) var(--space-3) calc(var(--space-4) + var(--login-curve-height));
   }
 
   .login-globe {
@@ -320,31 +320,22 @@
 }
 
 /*
- * The seam between the blue top and the white page: a transparent-to-white layer
- * over the bottom of the blue section. It sits above the aurora and the dot grid
- * (so they fade out with it) and below the card and the globe. Eased stops avoid a
- * visible band; it ends in the exact white of the section below.
+ * The edge between the blue top and the white page: a shallow SVG curve filled with
+ * the page white. It overlaps the edge by 1px (no hairline at any zoom) and lies
+ * above the globe's halo, so no glow shows on the white; the blue section's
+ * overflow: hidden keeps the glow and dots inside it. The bottom padding keeps the
+ * card and the globe clear of the curve.
  */
-.login-fade {
+.login-curve {
   position: absolute;
   inset-inline: 0;
   bottom: -1px;
-  z-index: 0;
-  height: var(--login-fade-height);
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: calc(var(--login-curve-height) + 1px);
+  fill: var(--color-surface);
   pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.03) 12%,
-    rgba(255, 255, 255, 0.1) 24%,
-    rgba(255, 255, 255, 0.22) 36%,
-    rgba(255, 255, 255, 0.38) 48%,
-    rgba(255, 255, 255, 0.56) 60%,
-    rgba(255, 255, 255, 0.74) 72%,
-    rgba(255, 255, 255, 0.88) 84%,
-    rgba(255, 255, 255, 0.97) 94%,
-    #ffffff 100%
-  );
 }
 
 .login-card,

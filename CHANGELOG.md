@@ -23,7 +23,7 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ### 3.2b Landing page: smooth blend and step-by-step rows (2026-12-03)
 
-1. Replaced the hard edge between the blue top of the login page and the white page below with a gradual fade, so the blue, its glow and its dotted texture melt into the white.
+1. Ended the blue top of the login page with a soft, shallow curve into the white page, kept the glow, dots and globe halo inside the blue area, and brought the first section closer to it.
 2. Rebuilt "איך זה עובד?" as four full-width rows with a picture drawn in code next to each step: the trip details form, the attractions bank with its badges, a day-by-day schedule (marked "בקרוב") and a phone chat with the "יוני מדריך הטיולים" bot (marked "בקרוב"). All use sample data only and are marked as illustrations.
 
 ### 3.2a Notes in the search plan, side menu and landing page (2026-12-03)

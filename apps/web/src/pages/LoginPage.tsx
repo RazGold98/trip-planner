@@ -154,8 +154,16 @@ export function LoginPage() {
             </p>
           </section>
           <GlobePanel className="login-globe" variant="dark" />
-          {/* Fades the blue (and its glow and dots) into the white page below. */}
-          <div className="login-fade" aria-hidden="true" />
+          {/* Soft curve into the white page (decorative). */}
+          <svg
+            className="login-curve"
+            viewBox="0 0 1440 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M0 0C360 70 1080 70 1440 0V101H0Z" />
+          </svg>
         </div>
         <LandingSections onStart={goToLogin} />
       </main>
