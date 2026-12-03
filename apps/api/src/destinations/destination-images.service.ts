@@ -7,15 +7,17 @@ import {
   POSITIVE_TTL_MS,
 } from './destination-image.schema';
 import { type DestinationImage, DestinationImageSource } from './destination-image.types';
+import { destinationKey } from './destination-key';
+
+export { destinationKey };
+
+/**
+ * Bump when the selection rules change: older cached answers (found or not found)
+ * are then looked up again with the new rules. 2 = relevance and scenic scoring (2.13a).
+ */
+export const DESTINATION_IMAGE_CACHE_VERSION = 2;
 
 export const NO_DESTINATION_IMAGE_MESSAGE = 'No image found for this destination';
-
-/** Lower case, trimmed, single spaces: "  Berlin " and "berlin" share one cache entry. */
-export function destinationKey(city: string, country: string | undefined): string {
-  const clean = (text: string | undefined) =>
-    (text ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
-  return `${clean(city)}|${clean(country)}`;
-}
 
 /**
  * A destination's photo, cached in MongoDB (found: 30 days, not found: 3 days).
@@ -58,7 +60,7 @@ export class DestinationImagesService {
     country: string | undefined,
   ): Promise<DestinationImage | null> {
     const cached = await this.cache
-      .findOne({ key, expiresAt: { $gt: new Date() } })
+      .findOne({ key, version: DESTINATION_IMAGE_CACHE_VERSION, expiresAt: { $gt: new Date() } })
       .lean()
       .exec();
     if (cached) return cached.image ?? null;
@@ -70,6 +72,7 @@ export class DestinationImagesService {
         { key },
         {
           $set: {
+            version: DESTINATION_IMAGE_CACHE_VERSION,
             image,
             fetchedAt: now,
             expiresAt: new Date(now.getTime() + (image ? POSITIVE_TTL_MS : NEGATIVE_TTL_MS)),

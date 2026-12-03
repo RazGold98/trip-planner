@@ -35,6 +35,14 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 2: Trip planning
 
+### 2.13a Better destination photo selection (2026-12-03)
+
+1. Checked that each candidate photo really shows the destination: its file name, description or Commons categories must name the city (in Hebrew or English, from the Wikipedia article titles, or a common local spelling such as Praha or Wien), and a photo that names another known city, or is filed under another place, is rejected. This fixes the Prague trip showing a photo of Brno.
+2. Ranked the candidates instead of taking the first one that passes: skylines, views, old towns, bridges, castles, squares and similar get points, while photos of parades, protests, festivals, crowds, concerts, portraits and interiors are rejected (when the file name says so) or ranked down. This fixes the Tel Aviv trip showing a Pride parade photo.
+3. Gathered more candidates: the lead photos of both the Hebrew and English articles, up to 8 photos from the article, and Commons searches for "<city> skyline" and "<city> cityscape", with at most 10 Wikimedia requests per lookup and at most 3 at a time.
+4. Added a small table of hand-picked Commons photos (empty for now, with instructions), used first but still license-checked, and `npm run destination-image:check -w @trip-planner/api -- "<city>" "<country>"`, which prints every candidate with its score and reasons.
+5. Added a version to the saved photos, so photos chosen with the old rules (such as Prague and Tel Aviv) are looked up again with the new ones.
+
 ### 2.13 Destination photo hero (Wikimedia) (2026-12-03)
 
 1. Added a free photo of the destination city behind the trip page title, found on Hebrew Wikipedia first and then English Wikipedia: the article's main photo, or another photo from the article. Only landscape photos at least 1000 pixels wide, under a free license (CC BY, CC BY-SA, CC0 or public domain) and not a map, flag, coat of arms or logo are used.

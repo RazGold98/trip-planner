@@ -9,7 +9,8 @@
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runInBand",
     "places:experiment": "tsc -p tsconfig.scripts.json && node --env-file=../../.env dist/experiment/scripts/places-experiment.js",
     "llm:ping": "tsc -p tsconfig.scripts.json && node --env-file=../../.env dist/experiment/scripts/llm-ping.js",
-    "start:prod": "node dist/main.js"
+    "start:prod": "node dist/main.js",
+    "destination-image:check": "tsc -p tsconfig.scripts.json && node --env-file-if-exists=../../.env dist/experiment/scripts/destination-image-check.js"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.13",

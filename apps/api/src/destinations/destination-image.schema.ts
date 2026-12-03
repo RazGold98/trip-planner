@@ -17,6 +17,10 @@ export class DestinationImageCache {
   @Prop({ required: true })
   key: string;
 
+  /** Selection-rules version; an entry from older rules is looked up again. */
+  @Prop({ default: 1 })
+  version: number;
+
   /** null = we looked and found no suitable photo (negative cache). */
   @Prop({ type: MongooseSchema.Types.Mixed, default: null })
   image: DestinationImage | null;

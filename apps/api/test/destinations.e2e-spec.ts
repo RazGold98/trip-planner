@@ -4,6 +4,7 @@ import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import request from 'supertest';
 import type { DestinationImage } from '../src/destinations/destination-image.types';
+import { DESTINATION_IMAGE_CACHE_VERSION } from '../src/destinations/destination-images.service';
 import { UsersService } from '../src/users/users.service';
 import { createTestApp, TestApp } from './utils/test-app';
 
@@ -151,5 +152,26 @@ describe('Destination images (e2e)', () => {
       .post('/auth/login')
       .send({ email: 'nobody@example.com', password: 'wrong-password-123' })
       .expect(401);
+  });
+
+  it('looks again for an entry cached by older selection rules, and stores the new version', async () => {
+    // A Prague answer from the old rules (no version field = version 1), still unexpired.
+    await connection.collection('destination_images').insertOne({
+      key: 'prague|czechia',
+      image: { ...BERLIN, title: 'Brno-looking photo.jpg' },
+      fetchedAt: new Date(),
+      expiresAt: new Date(Date.now() + 10 * 24 * 3600 * 1000),
+    });
+    t.destinations.images.set('prague', { ...BERLIN, title: 'Prague skyline.jpg' });
+
+    const res = await get({ city: 'Prague', country: 'Czechia' }).expect(200);
+    expect(res.body.title).toBe('Prague skyline.jpg');
+    expect(t.destinations.calls).toHaveLength(1);
+
+    const stored = await connection
+      .collection('destination_images')
+      .findOne({ key: 'prague|czechia' });
+    expect(stored?.version).toBe(DESTINATION_IMAGE_CACHE_VERSION);
+    expect(stored?.image.title).toBe('Prague skyline.jpg');
   });
 });
