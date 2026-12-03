@@ -1,4 +1,5 @@
 import { LLM_PROVIDERS } from '../llm/llm.config';
+import { isProductionEnv, MIN_PRODUCTION_JWT_SECRET_LENGTH, parseCorsOrigins } from './app.config';
 import { LLM_REASONING_EFFORTS } from '../llm/llm.types';
 import { PLACES_PROVIDERS } from '../places/places.config';
 
@@ -25,6 +26,8 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     );
   }
 
+  validateServerEnv(config);
+  if (isProductionEnv(config)) validateProductionEnv(config);
   validatePlacesEnv(config);
   validateLlmEnv(config);
   return config;
@@ -98,5 +101,55 @@ function validateLlmEnv(config: Record<string, unknown>): void {
     if (!isBlank(value) && !/^[1-9]\d*$/.test(String(value).trim())) {
       throw new Error(`${key} must be a positive whole number.`);
     }
+  }
+}
+
+/** Settings for every environment: registration switch, CORS and the auth rate limit. */
+function validateServerEnv(config: Record<string, unknown>): void {
+  const registration = config.ALLOW_REGISTRATION;
+  if (!isBlank(registration) && !['true', 'false'].includes(String(registration).trim())) {
+    throw new Error('ALLOW_REGISTRATION must be "true" or "false".');
+  }
+
+  for (const origin of parseCorsOrigins(config.CORS_ORIGINS)) {
+    if (!/^https?:\/\/[^/\s]+$/.test(origin)) {
+      throw new Error(
+        'CORS_ORIGINS must be a comma-separated list of origins such as https://example.com ' +
+          '(scheme and host only, no path).',
+      );
+    }
+  }
+
+  for (const key of ['AUTH_RATE_LIMIT_PER_MINUTE', 'TRUST_PROXY_HOPS']) {
+    const value = config[key];
+    if (!isBlank(value) && !/^[1-9]\d*$/.test(String(value).trim())) {
+      throw new Error(`${key} must be a positive whole number.`);
+    }
+  }
+}
+
+/**
+ * NODE_ENV=production: no weak secret and no silent defaults. Messages name the
+ * variable, never its value.
+ */
+function validateProductionEnv(config: Record<string, unknown>): void {
+  const problems: string[] = [];
+
+  if (String(config.JWT_SECRET ?? '').trim().length < MIN_PRODUCTION_JWT_SECRET_LENGTH) {
+    problems.push(
+      `JWT_SECRET must be at least ${MIN_PRODUCTION_JWT_SECRET_LENGTH} characters in production ` +
+        '(e.g. the output of: openssl rand -base64 48).',
+    );
+  }
+  for (const key of ['PLACES_PROVIDER', 'LLM_PROVIDER', 'ALLOW_REGISTRATION']) {
+    if (isBlank(config[key])) {
+      problems.push(`${key} must be set explicitly in production.`);
+    }
+  }
+
+  if (problems.length > 0) {
+    throw new Error(
+      ['Refusing to start in production (NODE_ENV=production):', ...problems].join('\n  - '),
+    );
   }
 }

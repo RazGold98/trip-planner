@@ -2,6 +2,18 @@
 
 A trip planner built around a hotel, with a website and a Telegram bot.
 
+## Stage 4: Deployment
+
+### 4.0 Production readiness (2026-12-03)
+
+1. Made the API ready for Render: `npm run start:prod -w @trip-planner/api` runs the built server, which listens on `PORT` on all network interfaces, and `GET /health` stays a light check for the platform.
+2. Made the server refuse to start in production when `JWT_SECRET` is shorter than 32 characters, `MONGODB_URI` is missing, or `PLACES_PROVIDER`, `LLM_PROVIDER` or `ALLOW_REGISTRATION` is not set explicitly, listing every problem by name and never printing a value.
+3. Added `ALLOW_REGISTRATION`: with `false`, registering answers 403 "Registration is closed" while login keeps working.
+4. Limited login and register to 10 attempts per minute per IP (`AUTH_RATE_LIMIT_PER_MINUTE`), answering 429 after that, and kept the same 401 message for a wrong email or password.
+5. Added security headers with helmet, CORS only for the origins in `CORS_ORIGINS` (none by default), trust proxy in production (`TRUST_PROXY_HOPS`) so the rate limit sees the real client IP, and production logs without debug output.
+6. Added `apps/web/vercel.json` with the `/api` rewrite to Render (placeholder address), the single-page-app fallback and security headers, and checked that the web build uses only the relative `/api` address and builds from a clean `npm ci`.
+7. Added `DEPLOY.md` with step-by-step setup for MongoDB Atlas, Render and Vercel and the first production user, and listed every production setting in `.env.example`.
+
 ## Stage 3: Trip planning with an LLM
 
 ### 3.1 LLM wrapper (OpenRouter) (2026-12-03)

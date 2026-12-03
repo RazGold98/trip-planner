@@ -1,7 +1,9 @@
 import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { App } from 'supertest/types';
+import { configureApp } from '../../src/app.setup';
 import { FakeLlmProvider } from '../../src/llm/fake-llm.provider';
 import { LlmProvider } from '../../src/llm/llm.provider';
 import { GeocodingService, type GeocodeResult } from '../../src/places/geocoding.service';
@@ -124,8 +126,12 @@ export interface TestApp {
  * the real Atlas database or the real secrets. Env vars are set *before*
  * AppModule is imported, because ConfigModule reads env at import time and
  * process.env values take precedence over the root .env file.
+ *
+ * `env` overrides the test defaults below. ConfigModule keeps the env it validated
+ * when the module is first imported, so use one env per test FILE (Jest loads each
+ * file with a fresh module registry).
  */
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(env: Record<string, string> = {}): Promise<TestApp> {
   const mongo = await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri();
   process.env.JWT_SECRET = TEST_JWT_SECRET;
@@ -133,6 +139,12 @@ export async function createTestApp(): Promise<TestApp> {
   process.env.PLACES_PROVIDER = 'fake';
   // Nor OpenRouter: the fake LLM, and no OpenRouter settings to validate.
   process.env.LLM_PROVIDER = 'fake';
+  // Server settings fixed for tests, whatever the local .env says. The rate limit is
+  // high so suites with many logins are not throttled (auth-rate-limit.e2e-spec lowers it).
+  process.env.ALLOW_REGISTRATION = 'true';
+  process.env.AUTH_RATE_LIMIT_PER_MINUTE = '1000';
+  process.env.CORS_ORIGINS = '';
+  Object.assign(process.env, env);
 
   const geocoding = new FakeGeocodingService();
   const hotels = new FakeHotelAutocompleteService();
@@ -146,11 +158,13 @@ export async function createTestApp(): Promise<TestApp> {
     .overrideProvider(LlmProvider)
     .useValue(new FakeLlmProvider())
     .compile();
-  const app = moduleRef.createNestApplication<INestApplication<App>>();
+  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  // The same helmet / CORS / trust proxy setup as main.ts.
+  configureApp(app);
   await app.init();
 
   return {
-    app,
+    app: app as unknown as INestApplication<App>,
     geocoding,
     hotels,
     close: async () => {
