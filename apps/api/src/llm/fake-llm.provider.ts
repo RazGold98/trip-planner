@@ -1,0 +1,90 @@
+import { BadGatewayException, GatewayTimeoutException } from '@nestjs/common';
+import { LlmProvider } from './llm.provider';
+import type { LlmResult, ResolvedLlmRequest } from './llm.types';
+import { LLM_TIMEOUT_MESSAGE, LLM_UPSTREAM_ERROR_MESSAGE } from './openrouter.provider';
+
+export const FAKE_LLM_MODEL = 'fake/llm';
+/** What the fake answers by default: a small, valid JSON object. */
+export const FAKE_LLM_DEFAULT_TEXT = '{"ok":true,"source":"fake"}';
+
+type FakeMode =
+  | { kind: 'text'; text: string; finishReason: string }
+  | { kind: 'error'; error: Error }
+  | { kind: 'timeout' };
+
+/**
+ * Deterministic LLM for development and tests: no network, no quota.
+ * By default it returns FAKE_LLM_DEFAULT_TEXT. Tests can switch what it answers;
+ * reset() goes back to the default. Every request it receives is kept in `requests`.
+ */
+export class FakeLlmProvider extends LlmProvider {
+  readonly requests: ResolvedLlmRequest[] = [];
+  private mode: FakeMode = defaultMode();
+
+  async complete(request: ResolvedLlmRequest): Promise<LlmResult> {
+    this.requests.push(request);
+    const mode = this.mode;
+    if (mode.kind === 'error') throw mode.error;
+    if (mode.kind === 'timeout') throw new GatewayTimeoutException(LLM_TIMEOUT_MESSAGE);
+    return {
+      text: mode.text,
+      model: FAKE_LLM_MODEL,
+      // A rough, stable count so callers can exercise usage logging.
+      usage: {
+        promptTokens: countWords(request.system, ...request.messages.map((m) => m.content)),
+        completionTokens: countWords(mode.text),
+      },
+      finishReason: mode.finishReason,
+    };
+  }
+
+  /** Answer with this exact text. */
+  respondWithText(text: string, finishReason = 'stop'): this {
+    this.mode = { kind: 'text', text, finishReason };
+    return this;
+  }
+
+  /** Answer with `value` as plain JSON. */
+  respondWithJson(value: unknown): this {
+    return this.respondWithText(JSON.stringify(value));
+  }
+
+  /** Answer with `value` inside a ```json fence, with a line of text before it. */
+  respondWithFencedJson(value: unknown): this {
+    return this.respondWithText(
+      `Here is the result:\n\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\``,
+    );
+  }
+
+  /** Answer with JSON that is cut off (cannot be parsed). */
+  respondWithBrokenJson(): this {
+    return this.respondWithText('{"ok": true, "items": [1, 2', 'length');
+  }
+
+  /** Throw this error (default: the same 502 the real provider throws). */
+  failWith(error: Error = new BadGatewayException(LLM_UPSTREAM_ERROR_MESSAGE)): this {
+    this.mode = { kind: 'error', error };
+    return this;
+  }
+
+  /** Throw the same 504 the real provider throws on a timeout (at once, no waiting). */
+  timeOut(): this {
+    this.mode = { kind: 'timeout' };
+    return this;
+  }
+
+  /** Back to the default answer, and forget the recorded requests. */
+  reset(): this {
+    this.mode = defaultMode();
+    this.requests.length = 0;
+    return this;
+  }
+}
+
+function defaultMode(): FakeMode {
+  return { kind: 'text', text: FAKE_LLM_DEFAULT_TEXT, finishReason: 'stop' };
+}
+
+function countWords(...texts: string[]): number {
+  return texts.reduce((sum, text) => sum + (text.match(/\S+/g)?.length ?? 0), 0);
+}

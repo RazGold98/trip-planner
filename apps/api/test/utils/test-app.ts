@@ -2,6 +2,8 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { App } from 'supertest/types';
+import { FakeLlmProvider } from '../../src/llm/fake-llm.provider';
+import { LlmProvider } from '../../src/llm/llm.provider';
 import { GeocodingService, type GeocodeResult } from '../../src/places/geocoding.service';
 import {
   HotelAutocompleteService,
@@ -129,6 +131,8 @@ export async function createTestApp(): Promise<TestApp> {
   process.env.JWT_SECRET = TEST_JWT_SECRET;
   // Tests never call Google, whatever the local .env says.
   process.env.PLACES_PROVIDER = 'fake';
+  // Nor OpenRouter: the fake LLM, and no OpenRouter settings to validate.
+  process.env.LLM_PROVIDER = 'fake';
 
   const geocoding = new FakeGeocodingService();
   const hotels = new FakeHotelAutocompleteService();
@@ -139,6 +143,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(geocoding)
     .overrideProvider(HotelAutocompleteService)
     .useValue(hotels)
+    .overrideProvider(LlmProvider)
+    .useValue(new FakeLlmProvider())
     .compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   await app.init();

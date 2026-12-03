@@ -1,3 +1,5 @@
+import { LLM_PROVIDERS } from '../llm/llm.config';
+import { LLM_REASONING_EFFORTS } from '../llm/llm.types';
 import { PLACES_PROVIDERS } from '../places/places.config';
 
 /**
@@ -24,6 +26,7 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
   }
 
   validatePlacesEnv(config);
+  validateLlmEnv(config);
   return config;
 }
 
@@ -53,5 +56,47 @@ function validatePlacesEnv(config: Record<string, unknown>): void {
   const details = config.GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS;
   if (!isBlank(details) && !['true', 'false'].includes(String(details).trim())) {
     throw new Error('GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS must be "true" or "false".');
+  }
+}
+
+/** LLM settings. All optional with LLM_PROVIDER=fake; the defaults live in llm.config.ts. */
+function validateLlmEnv(config: Record<string, unknown>): void {
+  const provider = config.LLM_PROVIDER;
+  if (!isBlank(provider) && !(LLM_PROVIDERS as readonly unknown[]).includes(provider)) {
+    throw new Error(
+      `LLM_PROVIDER must be one of: ${LLM_PROVIDERS.join(', ')} (got "${String(provider)}").`,
+    );
+  }
+
+  if (provider === 'openrouter') {
+    const missing = ['OPENROUTER_API_KEY', 'OPENROUTER_MODEL'].filter((key) =>
+      isBlank(config[key]),
+    );
+    if (missing.length > 0) {
+      throw new Error(
+        [
+          `LLM_PROVIDER=openrouter needs ${missing.join(' and ')}, which ${
+            missing.length > 1 ? 'are' : 'is'
+          } missing or empty.`,
+          'Set them in the root .env file (OPENROUTER_MODEL is a model id such as',
+          'provider/model-name from openrouter.ai/models), or use LLM_PROVIDER=fake.',
+        ].join('\n'),
+      );
+    }
+  }
+
+  const effort = config.LLM_REASONING_EFFORT;
+  if (
+    !isBlank(effort) &&
+    !(LLM_REASONING_EFFORTS as readonly string[]).includes(String(effort).trim())
+  ) {
+    throw new Error(`LLM_REASONING_EFFORT must be one of: ${LLM_REASONING_EFFORTS.join(', ')}.`);
+  }
+
+  for (const key of ['LLM_MAX_REQUESTS_PER_DAY', 'LLM_TIMEOUT_MS', 'LLM_MAX_OUTPUT_TOKENS']) {
+    const value = config[key];
+    if (!isBlank(value) && !/^[1-9]\d*$/.test(String(value).trim())) {
+      throw new Error(`${key} must be a positive whole number.`);
+    }
   }
 }

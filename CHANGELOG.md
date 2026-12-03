@@ -2,6 +2,20 @@
 
 A trip planner built around a hotel, with a website and a Telegram bot.
 
+## Stage 3: Trip planning with an LLM
+
+### 3.1 LLM wrapper (OpenRouter) (2026-12-03)
+
+1. Added an LLM module on the server with no user endpoints yet: other modules call `LlmService.complete()` with a system prompt, the messages, and optional temperature (default 0.2), answer length and JSON mode, and get back the text, the model, the token usage and the finish reason.
+2. Added two providers chosen by `LLM_PROVIDER`: a fake one (the default) that answers with fixed text and can be set in tests to return plain text, fenced JSON, broken JSON, an error or a timeout, and an OpenRouter one that calls the OpenRouter chat completions API.
+3. Made the OpenRouter calls safe: a time limit on each request (504 when it runs out), one retry after a short wait on a network error or a server error but none on a 4xx, a 502 for any other failure, and no key or upstream text in logs or responses.
+4. Added a daily cap on LLM requests (`LLM_MAX_REQUESTS_PER_DAY`, default 100, retries counted) that resets at midnight UTC and answers 503 when used up, and logged token counts at debug level only.
+5. Made the server refuse to start with `LLM_PROVIDER=openrouter` when `OPENROUTER_API_KEY` or `OPENROUTER_MODEL` is missing, and added the new settings to `.env.example`.
+6. Added `npm run llm:ping -w @trip-planner/api`, which makes one tiny real call and prints the answer and token usage, and runs only with `LLM_PROVIDER=openrouter`.
+7. Added `extractJson`, which finds the JSON in a model's answer: the whole text, else the first ``` fence, else the span from the first `{` to the last `}` (or `[` to `]`), and returns null when nothing parses. It has tests for plain JSON, fences, text around the JSON (also in Hebrew), arrays, braces inside strings, broken JSON and an empty string.
+8. Fixed empty answers from reasoning models: added a `reasoning` setting (OpenRouter `reasoning.effort`: none, minimal, low, medium or high; default from `LLM_REASONING_EFFORT`, which defaults to low) and asked OpenRouter to leave the reasoning text out of the response. The server now also reads answers sent as a list of text parts, and when an answer is empty it logs the finish reason, the token counts (with reasoning tokens) and the field names of the message, never the text.
+9. Raised the `llm:ping` answer limit from 16 to 256 tokens, so a reasoning model has room to think and answer, and made it print the reasoning tokens too.
+
 ## Stage 2: Trip planning
 
 ### 2.10 Logo link, Google rating, flag colors (2026-12-03)
