@@ -1,6 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ApiError } from '../api/request';
-import { getTripPlaces, type Place } from '../api/trips';
+import {
+  getPlaceDescriptions,
+  getTripPlaces,
+  type Place,
+  type PlaceDescription,
+} from '../api/trips';
+import { chunk, DESCRIPTIONS_PER_REQUEST, idsNeedingDescription } from '../utils/descriptions';
 import { useAuth } from '../auth/useAuth';
 import {
   interestGroups,
@@ -101,6 +107,30 @@ function mapsUrl(place: Place): string {
   return `https://www.google.com/maps/search/?${params.toString()}`;
 }
 
+/**
+ * The short description under the name: the server's AI wording when it arrived, else
+ * the template text from the places list. Two lines are reserved, so the swap does
+ * not move the card; the new text fades in.
+ */
+function PlaceDescriptionLine({ place, answer }: { place: Place; answer?: PlaceDescription }) {
+  const ai = answer?.source === 'ai';
+  const text = ai ? answer.text : (place.description ?? answer?.text);
+  if (!text) return null;
+  return (
+    <p className="bank-place-desc">
+      <span key={ai ? 'ai' : 'template'} className={`bank-place-desc-text${ai ? ' is-ai' : ''}`}>
+        {text}
+      </span>
+      {ai && (
+        <BadgeTooltip className="bank-place-desc-ai" text={BADGE_TOOLTIPS.aiDescription}>
+          <SparkleIcon size={12} />
+          <span className="sr-only">תיאור אוטומטי</span>
+        </BadgeTooltip>
+      )}
+    </p>
+  );
+}
+
 type Props = { token: string; tripId: string };
 
 /** Places near the trip's hotel, with a radius select and client-side category chips. */
@@ -115,6 +145,10 @@ export function AttractionsBank({ token, tripId }: Props) {
   const [state, setState] = useState<PlacesState>({ status: 'loading' });
   const [cuisineStatus, setCuisineStatus] = useState<CuisineStatus>('idle');
   const cuisineAbortRef = useRef<AbortController | null>(null);
+  /** Checked descriptions from the server, by place id (AI wording or the template). */
+  const [descriptions, setDescriptions] = useState<Record<string, PlaceDescription>>({});
+  /** Ids already asked for (answered, in flight or failed): never asked twice. */
+  const requestedRef = useRef(new Set<string>());
 
   // Stop a cuisine request when the bank goes away.
   useEffect(() => () => cuisineAbortRef.current?.abort(), []);
@@ -215,6 +249,29 @@ export function AttractionsBank({ token, tripId }: Props) {
   const hasRatings = places.some((place) => place.rating !== undefined);
   const ratingSortActive = hasRatings && sortByRating;
   const visible = ratingSortActive ? [...filtered].sort(byRating) : filtered;
+
+  // After the cards render: ask for AI wording for the visible places that have none yet
+  // (chips, radius or "הצג עוד" bring new ones). Failures keep the template text.
+  const visibleIds = visible
+    .slice(0, shown)
+    .map((place) => place.id)
+    .join('|');
+  useEffect(() => {
+    if (!visibleIds) return;
+    const ids = idsNeedingDescription(visibleIds.split('|'), new Set(), requestedRef.current);
+    if (ids.length === 0) return;
+    ids.forEach((id) => requestedRef.current.add(id));
+    // Every answer is kept, even after the visible list changed: these ids are not asked again.
+    for (const batch of chunk(ids, DESCRIPTIONS_PER_REQUEST)) {
+      getPlaceDescriptions(token, tripId, batch)
+        .then(({ descriptions: answered }) => {
+          setDescriptions((current) => ({ ...current, ...answered }));
+        })
+        .catch(() => {
+          // Silent: the template text stays.
+        });
+    }
+  }, [visibleIds, token, tripId]);
   const restaurantCount = categories.find(([key]) => key === RESTAURANTS)?.[1] ?? 0;
   const showsGoogleContent = places.some((place) => place.source === 'google');
 
@@ -390,6 +447,7 @@ export function AttractionsBank({ token, tripId }: Props) {
                     </BadgeTooltip>
                   )}
                 </div>
+                <PlaceDescriptionLine place={place} answer={descriptions[place.id]} />
                 {place.personalized && (
                   <BadgeTooltip className="bank-personalized" text={BADGE_TOOLTIPS.personalized}>
                     <SparkleIcon size={13} />

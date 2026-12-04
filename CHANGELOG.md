@@ -21,6 +21,13 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 3: Trip planning with an LLM
 
+### 3.4 Short descriptions (2026-12-04)
+
+1. Added a short Hebrew description to every attraction, built only from what Google already told us: what the place is (and the cuisine for restaurants) and its distance from the hotel, for example "בית קפה במרחק 362 מ' מהמלון". The places answer now includes it for every place, so nothing breaks for older clients.
+2. Added `POST /trips/:id/places/descriptions` (trip owner only, 10 requests a minute per user, up to 40 places per request): one LLM call writes a short sentence for each place, using only those same fields and only for places the server itself just sent for the trip. Every sentence is checked automatically: length, one sentence, no links, no numbers except the place's own distance, no claims or marketing words (ratings, prices, hours, "best", "famous" and similar), and mostly Hebrew. Anything that fails, or any LLM problem, falls back to the plain description. Accepted sentences are kept in memory for an hour and are never stored.
+3. Showed the description under each place name on the cards. The plain description appears first, and the checked wording fades in when it arrives, with a small sparkle that explains it was written automatically from Google Maps data only.
+4. Added `npm run description:check -w @trip-planner/api`, a manual check that sends 12 sample places to the real LLM and prints every answer, whether it was accepted, and why.
+
 ### 3.3 Verification layers (2026-12-04)
 
 1. Showed only verified places: a place must have a Google place id, a name and a location, and Google must say it is open for business (OPERATIONAL). Places that are permanently or temporarily closed, have no or an unknown status (including "opening soon"), or are missing data are removed from the attractions list, from both the regular search and the personalized searches, before duplicates are merged and before the 200-place limit. To know this, the searches now also ask Google for the business status, a field in the same price tier as the ones already requested.

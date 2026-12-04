@@ -19,6 +19,10 @@ import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { ParsePlaceIdPipe } from '../common/pipes/parse-place-id.pipe';
 import { PlaceHoursService, type PlaceHoursResponse } from '../places/place-hours.service';
+import { DescriptionService, type DescriptionsResponse } from '../descriptions/description.service';
+import { DescribePlacesDto } from '../descriptions/dto/describe-places.dto';
+import { templateDescription } from '../descriptions/template-description';
+import { TripPlacesMemory } from '../descriptions/trip-places.memory';
 import {
   PersonalizedPlacesService,
   type TripPlacesResponse,
@@ -39,7 +43,28 @@ export class TripsController {
     private readonly personalizedPlaces: PersonalizedPlacesService,
     private readonly locationService: LocationService,
     private readonly placeHours: PlaceHoursService,
+    private readonly descriptions: DescriptionService,
+    private readonly tripPlaces: TripPlacesMemory,
   ) {}
+
+  /**
+   * Short Hebrew descriptions for up to 40 of the trip's places (by id). The places are
+   * looked up in what GET /places last sent for this trip (unknown ids are skipped), so
+   * no place data from the browser is used. One checked LLM call per request; the
+   * template for anything rejected or when the LLM is unavailable. Owner only.
+   */
+  @Post(':id/places/descriptions')
+  @HttpCode(200)
+  @UseGuards(UserThrottlerGuard)
+  @SkipThrottle({ auth: true, destinations: true, hours: true })
+  async placeDescriptions(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: DescribePlacesDto,
+  ): Promise<DescriptionsResponse> {
+    await this.tripsService.findOneForUser(user.id, id);
+    return this.descriptions.describe(id, dto.placeIds);
+  }
 
   /**
    * Opening hours of one place, for the future schedule screen (not used by the web yet).
@@ -49,7 +74,7 @@ export class TripsController {
    */
   @Get(':id/places/:placeId/hours')
   @UseGuards(UserThrottlerGuard)
-  @SkipThrottle({ auth: true, destinations: true })
+  @SkipThrottle({ auth: true, destinations: true, descriptions: true })
   async placeOpeningHours(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
@@ -121,12 +146,22 @@ export class TripsController {
       throw new BadRequestException('Trip has no coordinates yet');
     }
 
-    return this.personalizedPlaces.findPlaces(trip, {
+    const result = await this.personalizedPlaces.findPlaces(trip, {
       lat: location.lat,
       lng: location.lng,
       radiusMeters: query.radiusMeters,
       limit: query.limit,
       cuisines: query.cuisines,
     });
+    // Remembered for the descriptions endpoint (memory only), with the template text.
+    this.tripPlaces.remember(id, result.places);
+    return {
+      ...result,
+      places: result.places.map((place) => ({
+        ...place,
+        description: templateDescription(place),
+        descriptionSource: 'template' as const,
+      })),
+    };
   }
 }

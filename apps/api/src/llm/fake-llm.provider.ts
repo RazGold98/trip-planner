@@ -26,7 +26,7 @@ export class FakeLlmProvider extends LlmProvider {
     // Default mode + a search-plan request: answer with a deterministic, valid plan.
     const mode =
       this.mode.kind === 'text' && this.mode.isDefault
-        ? (searchPlanAnswer(request) ?? this.mode)
+        ? (searchPlanAnswer(request) ?? descriptionsAnswer(request) ?? this.mode)
         : this.mode;
     if (mode.kind === 'error') throw mode.error;
     if (mode.kind === 'timeout') throw new GatewayTimeoutException(LLM_TIMEOUT_MESSAGE);
@@ -122,4 +122,27 @@ function searchPlanAnswer(request: ResolvedLlmRequest): FakeMode | undefined {
 
 function countWords(...texts: string[]): number {
   return texts.reduce((sum, text) => sum + (text.match(/\S+/g)?.length ?? 0), 0);
+}
+
+/**
+ * A descriptions request (user message JSON with task "place_descriptions"): one valid
+ * sentence per place from its type and distance, e.g. "מסעדת פיצה, 247 מ' מהמלון.".
+ */
+function descriptionsAnswer(request: ResolvedLlmRequest): FakeMode | undefined {
+  const last = request.messages[request.messages.length - 1]?.content;
+  let input: { task?: unknown; places?: unknown };
+  try {
+    input = JSON.parse(last ?? '');
+  } catch {
+    return undefined;
+  }
+  if (input?.task !== 'place_descriptions' || !Array.isArray(input.places)) return undefined;
+  const descriptions = input.places.flatMap((place: unknown) => {
+    const { id, type, distance } = (place ?? {}) as Record<string, unknown>;
+    if (typeof id !== 'string' || typeof type !== 'string' || typeof distance !== 'string') {
+      return [];
+    }
+    return [{ id, description: `${type}, ${distance} מהמלון.` }];
+  });
+  return { kind: 'text', text: JSON.stringify({ descriptions }), finishReason: 'stop' };
 }

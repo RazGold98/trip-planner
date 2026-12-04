@@ -10,7 +10,7 @@ import { DestinationImageQuery } from './dto/destination-image.query';
 @Controller('destinations')
 // JwtAuthGuard first, so the rate limit can count per user (30 per minute).
 @UseGuards(JwtAuthGuard, UserThrottlerGuard)
-@SkipThrottle({ auth: true, hours: true })
+@SkipThrottle({ auth: true, hours: true, descriptions: true })
 export class DestinationsController {
   constructor(private readonly images: DestinationImagesService) {}
 

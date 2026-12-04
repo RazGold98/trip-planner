@@ -235,6 +235,54 @@
   overflow-wrap: anywhere;
 }
 
+/* Short description under the name: two lines reserved (no jump), clamped to two. */
+.bank-place-desc {
+  --desc-line: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: calc(2 * var(--desc-line) * var(--font-size-sm));
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--desc-line);
+  color: var(--color-text-muted);
+}
+
+.bank-place-desc-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.bank-place-desc-text.is-ai {
+  animation: bank-desc-in 300ms var(--ease-out) both;
+}
+
+.bank-place-desc-ai {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  margin-top: 3px;
+  color: var(--color-accent);
+}
+
+@keyframes bank-desc-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bank-place-desc-text.is-ai {
+    animation: none;
+  }
+}
+
 /* Quiet note: how many unverified places were hidden (with an explanation tooltip). */
 .bank-hidden {
   margin: 0 0 var(--space-3);

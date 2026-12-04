@@ -38,6 +38,8 @@ import { UsersModule } from './users/users.module';
           { name: 'destinations', ttl: 60_000, limit: DESTINATION_IMAGES_RATE_LIMIT_PER_MINUTE },
           // Opening hours (Place Details Enterprise): per user, on top of the daily cap.
           { name: 'hours', ttl: 60_000, limit: 20 },
+          // AI place descriptions: one LLM call per request, so a small per-user limit.
+          { name: 'descriptions', ttl: 60_000, limit: 10 },
         ],
         errorMessage: 'Too many attempts, try again in a minute',
       }),

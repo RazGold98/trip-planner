@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import request from 'supertest';
+import { templateDescription } from '../src/descriptions/template-description';
 import { FAKE_CENTER } from '../src/places/fake-places.provider';
 import type { FilteredPlace } from '../src/places/place-verification';
 import type { Place, PlaceSearchResult, SearchTextParams } from '../src/places/place.types';
@@ -105,7 +106,14 @@ describe('Personalized places (e2e)', () => {
       interests: ['restaurants', 'museums'],
       limit: 200,
     });
-    expect(res.body.places).toEqual(standard);
+    // The same places, plus the template description the endpoint adds (stage 3.4).
+    expect(res.body.places).toEqual(
+      standard.map((place) => ({
+        ...place,
+        description: templateDescription(place),
+        descriptionSource: 'template',
+      })),
+    );
     expect((res.body.places as Place[]).some((p) => 'personalized' in p)).toBe(false);
   });
 

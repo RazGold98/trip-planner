@@ -29,6 +29,10 @@ export type Place = {
    * query found this place. Absent when no plan was used (the old behavior).
    */
   personalized?: boolean;
+  /** Short Hebrew description built from the fields above (added by GET /trips/:id/places). */
+  description?: string;
+  /** 'template': the always-true sentence; AI wording comes from the descriptions endpoint. */
+  descriptionSource?: 'template';
 };
 
 /**

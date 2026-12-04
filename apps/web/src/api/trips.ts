@@ -62,7 +62,13 @@ export type Place = {
   verified: boolean;
   /** true when the trip's personalized search plan found this place. */
   personalized?: boolean;
+  /** Short Hebrew description (the always-true template text from the server). */
+  description?: string;
+  descriptionSource?: 'template';
 };
+
+/** One description from POST /trips/:id/places/descriptions. */
+export type PlaceDescription = { text: string; source: 'ai' | 'template' };
 
 export type PlacesQuery = {
   radiusMeters?: number;
@@ -125,6 +131,24 @@ export function getTripPlaces(
   const query = params.size > 0 ? `?${params.toString()}` : '';
   return apiRequest<TripPlacesResponse>(`/trips/${encodeURIComponent(id)}/places${query}`, {
     token,
+    signal,
+  });
+}
+
+/**
+ * Checked AI descriptions for some of the trip's places (at most 40 ids). The server
+ * only describes places it just sent for this trip; others are skipped.
+ */
+export function getPlaceDescriptions(
+  token: string,
+  tripId: string,
+  placeIds: string[],
+  { signal }: Extra = {},
+): Promise<{ descriptions: Record<string, PlaceDescription> }> {
+  return apiRequest(`/trips/${encodeURIComponent(tripId)}/places/descriptions`, {
+    token,
+    method: 'POST',
+    body: { placeIds },
     signal,
   });
 }
