@@ -123,7 +123,7 @@ describe('Places (e2e)', () => {
     it('returns 200 with results sorted by distance ascending, within the default radius', async () => {
       const tripId = await createTrip(userA);
       const res = await getPlaces(userA, tripId).expect(200);
-      const places = res.body as Place[];
+      const places = res.body.places as Place[];
 
       expect(places.length).toBeGreaterThan(1);
       const d = distances(places);
@@ -135,7 +135,7 @@ describe('Places (e2e)', () => {
       const tripId = await createTrip(userA);
       const res = await getPlaces(userA, tripId, { radiusMeters: 20000, limit: 50 }).expect(200);
 
-      for (const place of res.body as Place[]) {
+      for (const place of res.body.places as Place[]) {
         expect(place).toMatchObject({
           id: expect.any(String),
           name: expect.any(String),
@@ -153,7 +153,7 @@ describe('Places (e2e)', () => {
       const interests = ['museums', 'street_food', 'nightlife'];
       const tripId = await createTrip(userA, { interests });
       const res = await getPlaces(userA, tripId, { radiusMeters: 20000 }).expect(200);
-      const places = res.body as Place[];
+      const places = res.body.places as Place[];
 
       expect(places.length).toBeGreaterThan(0);
       for (const place of places) {
@@ -164,7 +164,7 @@ describe('Places (e2e)', () => {
     it('returns restaurants for the "restaurants" interest', async () => {
       const tripId = await createTrip(userA, { interests: ['restaurants'] });
       const res = await getPlaces(userA, tripId, { radiusMeters: 20000 }).expect(200);
-      const places = res.body as Place[];
+      const places = res.body.places as Place[];
 
       expect(places.length).toBeGreaterThan(0);
       expect(places.every((p) => p.category === 'restaurants')).toBe(true);
@@ -176,31 +176,34 @@ describe('Places (e2e)', () => {
         radiusMeters: 20000,
         cuisines: 'true',
       }).expect(200);
-      const places = res.body as Place[];
+      const places = res.body.places as Place[];
       expect(places.length).toBeGreaterThan(0);
       expect(places.every((p) => p.category === 'restaurants')).toBe(true);
       expect(places.some((p) => p.subcategory)).toBe(true);
 
       const museumsOnly = await createTrip(userA, { interests: ['museums'] });
-      await getPlaces(userA, museumsOnly, { cuisines: 'true' }).expect(200).expect([]);
+      const none = await getPlaces(userA, museumsOnly, { cuisines: 'true' }).expect(200);
+      expect(none.body.places).toEqual([]);
     });
 
     it('returns all categories when the trip has no interests', async () => {
       const tripId = await createTrip(userA, { interests: [] });
       const res = await getPlaces(userA, tripId, { radiusMeters: 20000, limit: 50 }).expect(200);
-      const categories = new Set((res.body as Place[]).map((p) => p.category));
+      const categories = new Set((res.body.places as Place[]).map((p) => p.category));
       expect(categories.size).toBeGreaterThan(5);
     });
 
     it('applies limit', async () => {
       const tripId = await createTrip(userA);
       const res = await getPlaces(userA, tripId, { radiusMeters: 20000, limit: 3 }).expect(200);
-      const places = res.body as Place[];
+      const places = res.body.places as Place[];
 
       expect(places).toHaveLength(3);
       // The 3 nearest, i.e. the start of the full sorted list.
       const all = await getPlaces(userA, tripId, { radiusMeters: 20000, limit: 50 }).expect(200);
-      expect(places.map((p) => p.id)).toEqual((all.body as Place[]).slice(0, 3).map((p) => p.id));
+      expect(places.map((p) => p.id)).toEqual(
+        (all.body.places as Place[]).slice(0, 3).map((p) => p.id),
+      );
     });
 
     it('applies radius: a smaller radius returns fewer places, all within it', async () => {
@@ -208,17 +211,19 @@ describe('Places (e2e)', () => {
       const small = await getPlaces(userA, tripId, { radiusMeters: 500, limit: 50 }).expect(200);
       const large = await getPlaces(userA, tripId, { radiusMeters: 20000, limit: 50 }).expect(200);
 
-      expect((small.body as Place[]).length).toBeGreaterThan(0);
-      expect((small.body as Place[]).length).toBeLessThan((large.body as Place[]).length);
-      expect(Math.max(...distances(small.body as Place[]))).toBeLessThanOrEqual(500);
-      expect(Math.max(...distances(large.body as Place[]))).toBeLessThanOrEqual(20000);
+      expect((small.body.places as Place[]).length).toBeGreaterThan(0);
+      expect((small.body.places as Place[]).length).toBeLessThan(
+        (large.body.places as Place[]).length,
+      );
+      expect(Math.max(...distances(small.body.places as Place[]))).toBeLessThanOrEqual(500);
+      expect(Math.max(...distances(large.body.places as Place[]))).toBeLessThanOrEqual(20000);
     });
 
     it('measures distance from the trip location, not from a fixed point', async () => {
       // A trip ~10 km away from the fake data: nothing within 1 km.
       const tripId = await createTrip(userA, { lat: FAKE_CENTER.lat + 0.09, lng: FAKE_CENTER.lng });
       const res = await getPlaces(userA, tripId, { radiusMeters: 1000 }).expect(200);
-      expect(res.body).toEqual([]);
+      expect(res.body.places).toEqual([]);
     });
   });
 

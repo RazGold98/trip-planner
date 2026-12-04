@@ -4,7 +4,8 @@ import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import request from 'supertest';
 import { FAKE_CENTER } from '../src/places/fake-places.provider';
-import type { Place, SearchTextParams } from '../src/places/place.types';
+import type { FilteredPlace } from '../src/places/place-verification';
+import type { Place, PlaceSearchResult, SearchTextParams } from '../src/places/place.types';
 import { PlacesProvider } from '../src/places/places.provider';
 import { PersonalizedPlacesService } from '../src/search-plan/personalized-places.service';
 import type { SearchPlanService } from '../src/search-plan/search-plan.service';
@@ -64,15 +65,15 @@ describe('Personalized places (e2e)', () => {
   it('marks places found by the plan as personalized, the others not', async () => {
     const tripId = await createTrip(['restaurants', 'museums']);
     const res = await getPlaces(tripId).expect(200);
-    const places = res.body as Place[];
+    const places = res.body.places as Place[];
 
     expect(places.length).toBeGreaterThan(0);
     expect(places.every((p) => typeof p.personalized === 'boolean')).toBe(true);
     const personalized = places.filter((p) => p.personalized);
-    // Fake text search: the 3 nearest restaurants and the 1 museum.
+    // Fake text search: the 3 nearest restaurants and the 2 nearest museums, minus the
+    // hidden ones (a nameless restaurant, a permanently closed museum).
     expect(personalized.map((p) => p.category).sort()).toEqual([
       'museums',
-      'restaurants',
       'restaurants',
       'restaurants',
     ]);
@@ -104,21 +105,21 @@ describe('Personalized places (e2e)', () => {
       interests: ['restaurants', 'museums'],
       limit: 200,
     });
-    expect(res.body).toEqual(standard);
-    expect((res.body as Place[]).some((p) => 'personalized' in p)).toBe(false);
+    expect(res.body.places).toEqual(standard);
+    expect((res.body.places as Place[]).some((p) => 'personalized' in p)).toBe(false);
   });
 
   it('returns the old result when the model answer is invalid', async () => {
     const tripId = await createTrip(['museums']);
     t.llm.respondWithText('I recommend the Colosseum.');
     const res = await getPlaces(tripId).expect(200);
-    expect((res.body as Place[]).some((p) => 'personalized' in p)).toBe(false);
+    expect((res.body.places as Place[]).some((p) => 'personalized' in p)).toBe(false);
   });
 
   it('leaves the cuisine searches (restaurants chip) unchanged and asks no LLM', async () => {
     const tripId = await createTrip(['restaurants']);
     const res = await getPlaces(tripId, { cuisines: 'true' }).expect(200);
-    expect((res.body as Place[]).some((p) => 'personalized' in p)).toBe(false);
+    expect((res.body.places as Place[]).some((p) => 'personalized' in p)).toBe(false);
     expect(t.llm.requests).toHaveLength(0);
   });
 
@@ -150,15 +151,18 @@ describe('PersonalizedPlacesService merge (unit, stubs)', () => {
     purposes: [],
   };
 
+  const filteredItem = (id: string | undefined, reason: FilteredPlace['reason']): FilteredPlace =>
+    id ? { id, reason } : { reason };
+
   function build(
-    nearby: Place[],
-    planned: Place[] | Error,
+    nearby: PlaceSearchResult,
+    planned: PlaceSearchResult | Error,
     plan: unknown = [{ interest: 'museums', query: 'q' }],
   ) {
     const textCalls: SearchTextParams[] = [];
     const places = {
-      searchNearby: async () => nearby,
-      searchText: async (p: SearchTextParams) => {
+      searchNearbyReport: async () => nearby,
+      searchTextReport: async (p: SearchTextParams) => {
         textCalls.push(p);
         if (planned instanceof Error) throw planned;
         return planned;
@@ -173,26 +177,66 @@ describe('PersonalizedPlacesService merge (unit, stubs)', () => {
 
   it('adds plan-only places, marks shared ones personalized, dedupes by id, sorts and keeps the limit', async () => {
     const { service } = build(
-      [place('a', 100), place('b', 300)],
-      [place('b', 300), place('c', 200)],
+      { places: [place('a', 100), place('b', 300)], filtered: [] },
+      { places: [place('b', 300), place('c', 200)], filtered: [] },
     );
     const result = await service.findPlaces(trip, { lat: 0, lng: 0, radiusMeters: 3000, limit: 2 });
-    expect(result.map((p) => [p.id, p.personalized])).toEqual([
+    expect(result.places.map((p) => [p.id, p.personalized])).toEqual([
       ['a', false],
       ['c', true],
     ]);
   });
 
-  it('returns the Nearby Search result untouched when Text Search fails or there is no plan', async () => {
-    const nearby = [place('a', 100)];
+  it('counts hidden places from both searches once each, by reason', async () => {
+    const { service } = build(
+      {
+        places: [place('a', 100)],
+        filtered: [
+          filteredItem('closed', 'CLOSED_PERMANENTLY'),
+          filteredItem('reno', 'CLOSED_TEMPORARILY'),
+          filteredItem(undefined, 'MISSING_DATA'),
+        ],
+      },
+      {
+        places: [],
+        filtered: [
+          filteredItem('closed', 'CLOSED_PERMANENTLY'),
+          filteredItem('new', 'STATUS_UNKNOWN'),
+        ],
+      },
+    );
+    const result = await service.findPlaces(trip, {
+      lat: 0,
+      lng: 0,
+      radiusMeters: 3000,
+      limit: 200,
+    });
+    expect(result.filteredOut).toEqual({
+      total: 4,
+      byReason: { closedPermanently: 1, closedTemporarily: 1, unknown: 1, missingData: 1 },
+    });
+  });
+
+  it('returns the Nearby Search result (still filtered) when Text Search fails or there is no plan', async () => {
+    const nearby: PlaceSearchResult = {
+      places: [place('a', 100)],
+      filtered: [filteredItem('closed', 'CLOSED_PERMANENTLY')],
+    };
+    const expected = {
+      places: nearby.places,
+      filteredOut: {
+        total: 1,
+        byReason: { closedPermanently: 1, closedTemporarily: 0, unknown: 0, missingData: 0 },
+      },
+    };
     const failing = build(nearby, new Error('boom'));
     await expect(
       failing.service.findPlaces(trip, { lat: 0, lng: 0, radiusMeters: 3000, limit: 200 }),
-    ).resolves.toBe(nearby);
-    const noPlan = build(nearby, [], null);
+    ).resolves.toEqual(expected);
+    const noPlan = build(nearby, { places: [], filtered: [] }, null);
     await expect(
       noPlan.service.findPlaces(trip, { lat: 0, lng: 0, radiusMeters: 3000, limit: 200 }),
-    ).resolves.toBe(nearby);
+    ).resolves.toEqual(expected);
     expect(noPlan.textCalls).toHaveLength(0);
   });
 });

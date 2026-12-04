@@ -235,6 +235,24 @@
   overflow-wrap: anywhere;
 }
 
+/* Quiet note: how many unverified places were hidden (with an explanation tooltip). */
+.bank-hidden {
+  margin: 0 0 var(--space-3);
+}
+
+.bank-hidden-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.bank-hidden-note svg {
+  flex: none;
+  color: var(--color-accent);
+}
+
 /* "מותאם לטיול שלך": found by the trip's personalized search plan. */
 .bank-personalized {
   align-self: flex-start;

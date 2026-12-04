@@ -36,6 +36,8 @@ import { UsersModule } from './users/users.module';
         throttlers: [
           { name: 'auth', ttl: 60_000, limit: readAppConfig(config).authRateLimitPerMinute },
           { name: 'destinations', ttl: 60_000, limit: DESTINATION_IMAGES_RATE_LIMIT_PER_MINUTE },
+          // Opening hours (Place Details Enterprise): per user, on top of the daily cap.
+          { name: 'hours', ttl: 60_000, limit: 20 },
         ],
         errorMessage: 'Too many attempts, try again in a minute',
       }),

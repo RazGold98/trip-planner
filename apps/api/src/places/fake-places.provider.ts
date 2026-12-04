@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { TripInterest } from '../trips/trip-options';
 import { haversineMeters, offsetMeters, type LatLng } from './geo';
-import type { Place, SearchNearbyParams, SearchTextParams } from './place.types';
+import { type FilteredPlace, verifyPlace } from './place-verification';
+import type { Place, PlaceSearchResult, SearchNearbyParams, SearchTextParams } from './place.types';
 import { PlacesProvider } from './places.provider';
 
 /** Fixed center for the invented data (central Rome). */
@@ -18,6 +19,8 @@ type FakeSeed = {
   address?: string;
   rating?: number;
   openingHours?: string[];
+  /** Google-style business status; normal seeds are OPERATIONAL. */
+  businessStatus?: string;
 };
 
 /** Invented places for development and tests. Not real businesses. */
@@ -146,60 +149,123 @@ const SEEDS: FakeSeed[] = [
   },
 ];
 
-const FAKE_PLACES = SEEDS.map(({ north, east, ...rest }) => ({
+/**
+ * Places that fail the verification rule, near the center so every search sees them:
+ * hidden from results and counted in filteredOut (one per reason).
+ */
+export const FAKE_HIDDEN_SEEDS: FakeSeed[] = [
+  {
+    id: 'fake-closed-1',
+    name: 'Fake Closed Museum',
+    category: 'museums',
+    north: 300,
+    east: 300,
+    businessStatus: 'CLOSED_PERMANENTLY',
+  },
+  {
+    id: 'fake-closed-2',
+    name: 'Fake Renovating Cafe',
+    category: 'coffee_and_cafes',
+    north: -200,
+    east: 100,
+    businessStatus: 'CLOSED_TEMPORARILY',
+  },
+  {
+    id: 'fake-unknown-1',
+    name: 'Fake Mystery Bar',
+    category: 'bars_and_cocktails',
+    north: 150,
+    east: -150,
+  },
+  {
+    id: 'fake-nameless-1',
+    name: '',
+    category: 'restaurants',
+    north: 100,
+    east: 600,
+    businessStatus: 'OPERATIONAL',
+  },
+];
+
+const FAKE_PLACES = [
+  ...SEEDS.map((seed) => ({ businessStatus: 'OPERATIONAL', ...seed })),
+  ...FAKE_HIDDEN_SEEDS,
+].map(({ north, east, ...rest }) => ({
   ...rest,
   ...offsetMeters(FAKE_CENTER, north, east),
 }));
 
+type FakePlace = (typeof FAKE_PLACES)[number];
+
+/** Splits fake places into verified (as Place) and hidden (id + reason), like Google. */
+function partition(places: FakePlace[], origin: { lat: number; lng: number }): PlaceSearchResult {
+  const shown: Place[] = [];
+  const filtered: FilteredPlace[] = [];
+  for (const { businessStatus, ...place } of places) {
+    const check = verifyPlace({ ...place, businessStatus });
+    if (!check.verified) {
+      filtered.push({ id: place.id, reason: check.reason });
+      continue;
+    }
+    shown.push({
+      ...place,
+      distanceMeters: Math.round(haversineMeters(origin, place)),
+      source: 'fake',
+      verified: false,
+    });
+  }
+  shown.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  return { places: shown, filtered };
+}
+
 @Injectable()
 export class FakePlacesProvider extends PlacesProvider {
-  async searchNearby({
+  async searchNearbyReport({
     lat,
     lng,
     radiusMeters,
     interests,
     limit,
     cuisines = false,
-  }: SearchNearbyParams): Promise<Place[]> {
+  }: SearchNearbyParams): Promise<PlaceSearchResult> {
     const wanted = new Set<TripInterest>(interests);
     // The cuisine searches only find restaurants (and only for a trip that has them).
     if (cuisines) {
-      if (wanted.size > 0 && !wanted.has('restaurants')) return [];
+      if (wanted.size > 0 && !wanted.has('restaurants')) return { places: [], filtered: [] };
       wanted.clear();
       wanted.add('restaurants');
     }
 
-    return FAKE_PLACES.filter((place) => wanted.size === 0 || wanted.has(place.category))
-      .map((place): Place => ({
-        ...place,
-        distanceMeters: Math.round(haversineMeters({ lat, lng }, place)),
-        source: 'fake',
-        verified: false,
-      }))
-      .filter((place) => place.distanceMeters <= radiusMeters)
-      .sort((a, b) => a.distanceMeters - b.distanceMeters)
-      .slice(0, limit);
+    const origin = { lat, lng };
+    const result = partition(
+      FAKE_PLACES.filter((place) => wanted.size === 0 || wanted.has(place.category)).filter(
+        (place) => haversineMeters(origin, place) <= radiusMeters,
+      ),
+      origin,
+    );
+    return { places: result.places.slice(0, limit), filtered: result.filtered };
   }
 
   /**
    * Deterministic stand-in for Text Search: for each query, the up to 3 nearest fake
-   * places in the query's interest (within the radius). No network.
+   * places in the query's interest (within the radius), verified or not. No network.
    */
-  async searchText({ lat, lng, radiusMeters, queries }: SearchTextParams): Promise<Place[]> {
-    const byId = new Map<string, Place>();
+  async searchTextReport({
+    lat,
+    lng,
+    radiusMeters,
+    queries,
+  }: SearchTextParams): Promise<PlaceSearchResult> {
+    const origin = { lat, lng };
+    const byId = new Map<string, FakePlace>();
     for (const query of queries) {
       FAKE_PLACES.filter((place) => place.category === query.interest)
-        .map((place): Place => ({
-          ...place,
-          distanceMeters: Math.round(haversineMeters({ lat, lng }, place)),
-          source: 'fake',
-          verified: false,
-        }))
-        .filter((place) => place.distanceMeters <= radiusMeters)
-        .sort((a, b) => a.distanceMeters - b.distanceMeters)
+        .map((place) => ({ place, distance: haversineMeters(origin, place) }))
+        .filter(({ distance }) => distance <= radiusMeters)
+        .sort((a, b) => a.distance - b.distance)
         .slice(0, 3)
-        .forEach((place) => byId.set(place.id, place));
+        .forEach(({ place }) => byId.set(place.id, place));
     }
-    return [...byId.values()].sort((a, b) => a.distanceMeters - b.distanceMeters);
+    return partition([...byId.values()], origin);
   }
 }

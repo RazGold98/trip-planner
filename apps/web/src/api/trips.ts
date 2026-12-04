@@ -98,16 +98,33 @@ export function getTripOptions(token: string, { signal }: Extra = {}): Promise<T
   return apiRequest<TripOptions>('/trips/options', { token, signal });
 }
 
+/** How many places the server hid because they failed verification (numbers only). */
+export type FilteredOutSummary = {
+  total: number;
+  byReason: {
+    closedPermanently: number;
+    closedTemporarily: number;
+    unknown: number;
+    missingData: number;
+  };
+};
+
+/** GET /trips/:id/places: verified places only, and the count of hidden ones. */
+export type TripPlacesResponse = { places: Place[]; filteredOut: FilteredOutSummary };
+
 export function getTripPlaces(
   token: string,
   id: string,
   { radiusMeters, limit, cuisines }: PlacesQuery = {},
   { signal }: Extra = {},
-): Promise<Place[]> {
+): Promise<TripPlacesResponse> {
   const params = new URLSearchParams();
   if (radiusMeters !== undefined) params.set('radiusMeters', String(radiusMeters));
   if (limit !== undefined) params.set('limit', String(limit));
   if (cuisines) params.set('cuisines', 'true');
   const query = params.size > 0 ? `?${params.toString()}` : '';
-  return apiRequest<Place[]>(`/trips/${encodeURIComponent(id)}/places${query}`, { token, signal });
+  return apiRequest<TripPlacesResponse>(`/trips/${encodeURIComponent(id)}/places${query}`, {
+    token,
+    signal,
+  });
 }

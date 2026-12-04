@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Place } from '../places/place.types';
+import { type FilteredOutSummary, summarizeFiltered } from '../places/place-verification';
+import type { Place, PlaceSearchResult } from '../places/place.types';
 import { PlacesProvider } from '../places/places.provider';
 import { type SearchPlanTrip, SearchPlanService } from './search-plan.service';
+
+/** GET /trips/:id/places: verified places, and how many were hidden (numbers only). */
+export type TripPlacesResponse = { places: Place[]; filteredOut: FilteredOutSummary };
 
 export type PlacesRequest = {
   lat: number;
@@ -25,8 +29,8 @@ export class PersonalizedPlacesService {
     private readonly searchPlans: SearchPlanService,
   ) {}
 
-  async findPlaces(trip: SearchPlanTrip, request: PlacesRequest): Promise<Place[]> {
-    const nearbyPromise = this.places.searchNearby({
+  async findPlaces(trip: SearchPlanTrip, request: PlacesRequest): Promise<TripPlacesResponse> {
+    const nearbyPromise = this.places.searchNearbyReport({
       lat: request.lat,
       lng: request.lng,
       radiusMeters: request.radiusMeters,
@@ -34,34 +38,41 @@ export class PersonalizedPlacesService {
       limit: request.limit,
       cuisines: request.cuisines,
     });
-    // The cuisine searches (restaurants chip) stay exactly as before.
-    if (request.cuisines) return nearbyPromise;
+    // The cuisine searches (restaurants chip) stay as before (no plan), filtered too.
+    if (request.cuisines) return toResponse(await nearbyPromise);
 
     // Plan and Nearby Search in parallel; the plan never fails the request.
     const plannedPromise = this.planned(trip, request);
     const nearby = await nearbyPromise;
     const planned = await plannedPromise;
-    if (!planned) return nearby;
+    if (!planned) return toResponse(nearby);
 
-    const plannedIds = new Set(planned.map((place) => place.id));
+    const plannedIds = new Set(planned.places.map((place) => place.id));
     const byId = new Map<string, Place>();
-    for (const place of nearby) {
+    for (const place of nearby.places) {
       byId.set(place.id, { ...place, personalized: plannedIds.has(place.id) });
     }
-    for (const place of planned) {
+    for (const place of planned.places) {
       if (!byId.has(place.id)) byId.set(place.id, { ...place, personalized: true });
     }
-    return [...byId.values()]
-      .sort((a, b) => a.distanceMeters - b.distanceMeters)
-      .slice(0, request.limit);
+    return {
+      places: [...byId.values()]
+        .sort((a, b) => a.distanceMeters - b.distanceMeters)
+        .slice(0, request.limit),
+      // A hidden place found by both searches counts once.
+      filteredOut: summarizeFiltered([...nearby.filtered, ...planned.filtered]),
+    };
   }
 
   /** Places from the plan's queries, or null (no plan, or any failure). */
-  private async planned(trip: SearchPlanTrip, request: PlacesRequest): Promise<Place[] | null> {
+  private async planned(
+    trip: SearchPlanTrip,
+    request: PlacesRequest,
+  ): Promise<PlaceSearchResult | null> {
     try {
       const queries = await this.searchPlans.getPlan(trip);
       if (!queries) return null;
-      return await this.places.searchText({
+      return await this.places.searchTextReport({
         lat: request.lat,
         lng: request.lng,
         radiusMeters: request.radiusMeters,
@@ -76,4 +87,8 @@ export class PersonalizedPlacesService {
       return null;
     }
   }
+}
+
+function toResponse(result: PlaceSearchResult): TripPlacesResponse {
+  return { places: result.places, filteredOut: summarizeFiltered(result.filtered) };
 }

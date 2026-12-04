@@ -11,7 +11,14 @@ import {
   restaurantSubcategoryFor,
   searchPlanFor,
 } from './google-type-map';
-import type { Place, PlanQuery, SearchNearbyParams, SearchTextParams } from './place.types';
+import { type FilteredPlace, verifyPlace } from './place-verification';
+import type {
+  Place,
+  PlaceSearchResult,
+  PlanQuery,
+  SearchNearbyParams,
+  SearchTextParams,
+} from './place.types';
 import { readPlacesConfig } from './places.config';
 import { PlacesProvider } from './places.provider';
 
@@ -55,6 +62,9 @@ export const BASIC_FIELD_MASK = [
   'places.formattedAddress',
   'places.types',
   'places.primaryType',
+  // Pro SKU like the fields above (Nearby and Text Search docs, checked 2026-12-04):
+  // needed for the verification rule (OPERATIONAL only), no change in cost.
+  'places.businessStatus',
 ].join(',');
 
 /**
@@ -74,19 +84,30 @@ type GooglePlace = {
   types?: string[];
   /** Google's main type for the place, e.g. 'cafe' or 'hotel'. Can be missing. */
   primaryType?: string;
+  /** OPERATIONAL, CLOSED_TEMPORARILY, CLOSED_PERMANENTLY, FUTURE_OPENING, ... */
+  businessStatus?: string;
   rating?: number;
   userRatingCount?: number;
 };
 
+/**
+ * A hidden place in the memory cache: id, reason and (when known) its position, so the
+ * counts can be redone for another radius. Never sent to the client or stored.
+ */
+type CachedFiltered = FilteredPlace & { lat?: number; lng?: number };
+
+/** One cached search: verified places (deduped, capped) and the hidden ones. */
+type CacheEntry = { expiresAt: number; places: Place[]; filtered: CachedFiltered[] };
+
 type SearchNearbyResponse = { places?: GooglePlace[] };
 
 export type DropReason =
-  | 'missing fields'
   | 'primaryType not in interests'
   | 'no matching type'
   | 'outside radius'
   | 'duplicate'
-  | 'over limit';
+  | 'over limit'
+  | 'not verified';
 
 /** A Google result that searchNearby did not return. Debug only. */
 export type DroppedPlace = { name: string; primaryType?: string; reason: DropReason };
@@ -106,7 +127,7 @@ export type DroppedPlace = { name: string; primaryType?: string; reason: DropRea
 export class GooglePlacesProvider extends PlacesProvider {
   private readonly logger = new Logger(GooglePlacesProvider.name);
   private readonly includeDetails: boolean;
-  private readonly cache = new Map<string, { expiresAt: number; places: Place[] }>();
+  private readonly cache = new Map<string, CacheEntry>();
 
   /**
    * DEBUG ONLY (used by scripts/places-experiment.ts). Called after each
@@ -124,7 +145,7 @@ export class GooglePlacesProvider extends PlacesProvider {
     this.includeDetails = readPlacesConfig(config).googleIncludeRatingAndHours;
   }
 
-  async searchNearby({
+  async searchNearbyReport({
     lat,
     lng,
     radiusMeters,
@@ -132,7 +153,7 @@ export class GooglePlacesProvider extends PlacesProvider {
     limit,
     languageCode = DEFAULT_LANGUAGE_CODE,
     cuisines = false,
-  }: SearchNearbyParams): Promise<Place[]> {
+  }: SearchNearbyParams): Promise<PlaceSearchResult> {
     const origin = { lat, lng };
     const max = Math.min(Math.max(limit, 1), MAX_TOTAL_RESULTS);
 
@@ -147,7 +168,7 @@ export class GooglePlacesProvider extends PlacesProvider {
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > Date.now()) {
       this.onDropped?.([]);
-      return withDistances(cached.places, origin, radiusMeters).slice(0, max);
+      return fromCache(cached, origin, radiusMeters, max);
     }
 
     // Empty interests = a default mix of searches, and any of our interests may match.
@@ -156,7 +177,7 @@ export class GooglePlacesProvider extends PlacesProvider {
     if (plan.length === 0) {
       // Nothing to search for (no Google type, or cuisines without restaurants): no request.
       this.onDropped?.([]);
-      return [];
+      return { places: [], filtered: [] };
     }
 
     const results = await runWithConcurrency(plan, SEARCH_CONCURRENCY, (includedTypes) =>
@@ -183,13 +204,19 @@ export class GooglePlacesProvider extends PlacesProvider {
       dropped.set(`${gp.id ?? entry.name}|${reason}`, entry);
     };
 
-    // Merge: the same place id from several requests counts once.
+    // Category first, then the verification rule, then merge (the same place id from
+    // several requests counts once), dedupe and cap on the verified places only.
     const byId = new Map<string, { place: Place; gp: GooglePlace }>();
+    const filtered = new Map<string, CachedFiltered>();
+    let anonymous = 0;
     for (const gp of responses.flatMap((data) => data.places ?? [])) {
-      if (gp.id && byId.has(gp.id)) continue;
-      const result = this.toPlace(gp, origin, wanted);
+      if (gp.id && (byId.has(gp.id) || filtered.has(gp.id))) continue;
+      const result = this.classify(gp, origin, wanted);
       if (typeof result === 'string') drop(gp, result);
-      else if (result.distanceMeters > radiusMeters) drop(gp, 'outside radius');
+      else if ('reason' in result) {
+        drop(gp, 'not verified');
+        filtered.set(gp.id ?? `anonymous-${anonymous++}`, result);
+      } else if (result.distanceMeters > radiusMeters) drop(gp, 'outside radius');
       else byId.set(result.id, { place: result, gp });
     }
     const candidates = [...byId.values()].sort(
@@ -205,15 +232,16 @@ export class GooglePlacesProvider extends PlacesProvider {
       else merged.push(place);
     }
 
+    const entry = { expiresAt: 0, places: merged, filtered: [...filtered.values()] };
     // Only a complete answer is cached, so a failed request is retried next time.
-    if (failures === 0) this.remember(key, merged);
+    if (failures === 0) this.remember(key, entry);
 
     for (const place of merged.slice(max)) {
-      const entry = byId.get(place.id);
-      if (entry) drop(entry.gp, 'over limit');
+      const kept = byId.get(place.id);
+      if (kept) drop(kept.gp, 'over limit');
     }
     this.onDropped?.([...dropped.values()]);
-    return merged.slice(0, max);
+    return fromCache(entry, origin, radiusMeters, max);
   }
 
   /**
@@ -221,23 +249,23 @@ export class GooglePlacesProvider extends PlacesProvider {
    * the hotel, same field mask (and rating flag) as Nearby Search, same quota and
    * 10-minute memory cache. The category comes from the place's Google type,
    * preferring the query's own interest; a place matching none of the trip's
-   * interests is dropped, exactly like Nearby Search.
+   * interests is dropped, exactly like Nearby Search, and so is an unverified one.
    */
-  async searchText({
+  async searchTextReport({
     lat,
     lng,
     radiusMeters,
     queries,
     interests,
     languageCode = DEFAULT_LANGUAGE_CODE,
-  }: SearchTextParams): Promise<Place[]> {
+  }: SearchTextParams): Promise<PlaceSearchResult> {
     const origin = { lat, lng };
-    if (queries.length === 0) return [];
+    if (queries.length === 0) return { places: [], filtered: [] };
 
     const key = textCacheKey(origin, queries, interests, languageCode, this.includeDetails);
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > Date.now()) {
-      return withDistances(cached.places, origin, radiusMeters);
+      return fromCache(cached, origin, radiusMeters, MAX_TOTAL_RESULTS);
     }
 
     const results = await runWithConcurrency(queries, SEARCH_CONCURRENCY, (q) =>
@@ -256,21 +284,26 @@ export class GooglePlacesProvider extends PlacesProvider {
 
     const wanted: readonly TripInterest[] = interests.length > 0 ? interests : TRIP_INTERESTS;
     const byId = new Map<string, Place>();
+    const filtered = new Map<string, CachedFiltered>();
+    let anonymous = 0;
     for (const { query, data } of fulfilled) {
       // The query's interest first, so a match there decides the chip.
       const preferred = [query.interest, ...wanted.filter((i) => i !== query.interest)];
       for (const gp of data.places ?? []) {
-        if (gp.id && byId.has(gp.id)) continue;
-        const place = this.toPlace(gp, origin, preferred);
-        if (typeof place !== 'string') byId.set(place.id, place);
+        if (gp.id && (byId.has(gp.id) || filtered.has(gp.id))) continue;
+        const result = this.classify(gp, origin, preferred);
+        if (typeof result === 'string') continue;
+        if ('reason' in result) filtered.set(gp.id ?? `anonymous-${anonymous++}`, result);
+        else byId.set(result.id, result);
       }
     }
     const merged = dedupePlaces(
       [...byId.values()].sort((a, b) => a.distanceMeters - b.distanceMeters),
     ).slice(0, MAX_TOTAL_RESULTS);
 
-    if (failures === 0) this.remember(key, merged);
-    return withDistances(merged, origin, radiusMeters);
+    const entry = { expiresAt: 0, places: merged, filtered: [...filtered.values()] };
+    if (failures === 0) this.remember(key, entry);
+    return fromCache(entry, origin, radiusMeters, MAX_TOTAL_RESULTS);
   }
 
   private requestText(
@@ -325,10 +358,10 @@ export class GooglePlacesProvider extends PlacesProvider {
     });
   }
 
-  private remember(key: string, places: Place[]): void {
+  private remember(key: string, entry: CacheEntry): void {
     const now = Date.now();
-    for (const [k, entry] of this.cache) {
-      if (entry.expiresAt <= now) this.cache.delete(k);
+    for (const [k, cached] of this.cache) {
+      if (cached.expiresAt <= now) this.cache.delete(k);
     }
     // Map keeps insertion order: drop the oldest when full.
     while (this.cache.size >= SEARCH_CACHE_MAX_ENTRIES) {
@@ -336,21 +369,18 @@ export class GooglePlacesProvider extends PlacesProvider {
       if (oldest === undefined) break;
       this.cache.delete(oldest);
     }
-    this.cache.set(key, { expiresAt: now + SEARCH_CACHE_TTL_MS, places });
+    this.cache.set(key, { ...entry, expiresAt: now + SEARCH_CACHE_TTL_MS });
   }
 
-  private toPlace(
+  /**
+   * A Google result as a verified Place, a hidden one (failed the verification rule),
+   * or a drop reason when it fits none of the wanted interests (not counted).
+   */
+  private classify(
     gp: GooglePlace,
     origin: { lat: number; lng: number },
     wanted: readonly TripInterest[],
-  ): Place | DropReason {
-    const placeLat = gp.location?.latitude;
-    const placeLng = gp.location?.longitude;
-    const name = gp.displayName?.text;
-    if (!gp.id || !name || typeof placeLat !== 'number' || typeof placeLng !== 'number') {
-      return 'missing fields';
-    }
-
+  ): Place | CachedFiltered | DropReason {
     // primaryType decides the category. `types` is a loose list (a hotel can
     // list 'bar' and 'cafe'), so it is only used when primaryType is missing.
     // A primaryType that maps to none of the wanted interests drops the place.
@@ -359,15 +389,35 @@ export class GooglePlacesProvider extends PlacesProvider {
       : categoryFor(gp.types ?? [], wanted);
     if (!category) return gp.primaryType ? 'primaryType not in interests' : 'no matching type';
 
-    const position = { lat: placeLat, lng: placeLng };
-    const place: Place = {
+    const placeLat = gp.location?.latitude;
+    const placeLng = gp.location?.longitude;
+    const name = gp.displayName?.text;
+    const check = verifyPlace({
       id: gp.id,
       name,
+      lat: placeLat,
+      lng: placeLng,
+      businessStatus: gp.businessStatus,
+    });
+    if (!check.verified) {
+      return {
+        id: gp.id,
+        reason: check.reason,
+        ...(typeof placeLat === 'number' && typeof placeLng === 'number'
+          ? { lat: placeLat, lng: placeLng }
+          : {}),
+      };
+    }
+
+    const position = { lat: placeLat as number, lng: placeLng as number };
+    const place: Place = {
+      id: gp.id as string,
+      name: name as string,
       category,
       ...position,
       distanceMeters: Math.round(haversineMeters(origin, position)),
       source: 'google',
-      // Existence and location come from Google.
+      // Exists on Google, with a name and location, and is OPERATIONAL (place-verification.ts).
       verified: true,
     };
     if (category === 'restaurants') {
@@ -425,6 +475,28 @@ function textCacheKey(
     languageCode,
     includeDetails ? 'details' : 'basic',
   ].join('|');
+}
+
+/**
+ * The answer for this origin and radius: verified places measured again (the origin may
+ * differ by a few meters) within the radius, and the hidden places in the same circle
+ * (a hidden place without a position always counts).
+ */
+function fromCache(
+  entry: Pick<CacheEntry, 'places' | 'filtered'>,
+  origin: { lat: number; lng: number },
+  radiusMeters: number,
+  max: number,
+): PlaceSearchResult {
+  const filtered = entry.filtered
+    .filter(
+      (item) =>
+        typeof item.lat !== 'number' ||
+        typeof item.lng !== 'number' ||
+        haversineMeters(origin, { lat: item.lat, lng: item.lng }) <= radiusMeters,
+    )
+    .map(({ id, reason }) => (id ? { id, reason } : { reason }));
+  return { places: withDistances(entry.places, origin, radiusMeters).slice(0, max), filtered };
 }
 
 /** Cached places measured again from this origin (it may differ by a few meters). */

@@ -3,6 +3,7 @@ export const BADGE_TOOLTIPS = {
   personalized:
     'המקום הזה נמצא בחיפוש שהותאם במיוחד לטיול שלך: לפי היעד, המלון, תחומי העניין, מטרות הטיול וההערות החופשיות שכתבת.',
   verified: 'המקום נמצא ב-Google Maps ופרטיו אומתו מול Google.',
-  /** No "לא מאומת" badge is shown today; kept here for when one is added. */
-  unverified: 'לא הצלחנו לאמת את המקום מול Google. כדאי לבדוק אותו לפני שמתכננים סביבו.',
+  /** The "hidden places" note above the attractions list. */
+  hiddenPlaces:
+    'מקומות שסגורים לצמיתות או זמנית, או שאין עליהם מידע אמין מספיק מ-Google, לא מוצגים כדי שתתכנן רק מקומות אמיתיים ופעילים.',
 } as const;

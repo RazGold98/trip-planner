@@ -14,9 +14,15 @@ import {
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SkipThrottle } from '@nestjs/throttler';
+import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
-import type { Place } from '../places/place.types';
-import { PersonalizedPlacesService } from '../search-plan/personalized-places.service';
+import { ParsePlaceIdPipe } from '../common/pipes/parse-place-id.pipe';
+import { PlaceHoursService, type PlaceHoursResponse } from '../places/place-hours.service';
+import {
+  PersonalizedPlacesService,
+  type TripPlacesResponse,
+} from '../search-plan/personalized-places.service';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
 import { LocationService } from './location.service';
@@ -32,7 +38,26 @@ export class TripsController {
     private readonly tripsService: TripsService,
     private readonly personalizedPlaces: PersonalizedPlacesService,
     private readonly locationService: LocationService,
+    private readonly placeHours: PlaceHoursService,
   ) {}
+
+  /**
+   * Opening hours of one place, for the future schedule screen (not used by the web yet).
+   * Owner of the trip only (404 otherwise). One place per call, never in bulk; rate
+   * limited per user and capped per day (GOOGLE_HOURS_MAX_REQUESTS_PER_DAY). Without
+   * hours, or when a cap is reached: { available: false, message: "אין שעות פתיחה זמינות" }.
+   */
+  @Get(':id/places/:placeId/hours')
+  @UseGuards(UserThrottlerGuard)
+  @SkipThrottle({ auth: true, destinations: true })
+  async placeOpeningHours(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('placeId', ParsePlaceIdPipe) placeId: string,
+  ): Promise<PlaceHoursResponse> {
+    await this.tripsService.findOneForUser(user.id, id);
+    return this.placeHours.getHours(placeId);
+  }
 
   /** Lists for the website form. Must stay ABOVE @Get(':id'). */
   @Get('options')
@@ -87,7 +112,7 @@ export class TripsController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
     @Query() query: SearchPlacesQuery,
-  ): Promise<Place[]> {
+  ): Promise<TripPlacesResponse> {
     // Throws 404 if the trip doesn't exist or belongs to someone else.
     const trip = await this.tripsService.findOneForUser(user.id, id);
 

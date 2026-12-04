@@ -40,6 +40,8 @@ const googlePlace = (id: string, name: string, types: string[], north: number, e
     location: { latitude: p.lat, longitude: p.lng },
     formattedAddress: `${name} street 1`,
     types,
+    // An open place: passes the verification rule (place-verification.ts).
+    businessStatus: 'OPERATIONAL',
   };
 };
 
@@ -83,7 +85,7 @@ describe('GooglePlacesProvider (unit, mocked fetch)', () => {
       const headers = init.headers as Record<string, string>;
       expect(headers['X-Goog-Api-Key']).toBe(TEST_GOOGLE_KEY);
       expect(headers['X-Goog-FieldMask']).toBe(
-        'places.id,places.displayName,places.location,places.formattedAddress,places.types,places.primaryType',
+        'places.id,places.displayName,places.location,places.formattedAddress,places.types,places.primaryType,places.businessStatus',
       );
       expect(headers['X-Goog-FieldMask']).not.toMatch(/rating|OpeningHours/i);
     });
@@ -670,6 +672,7 @@ describe('GooglePlacesProvider onDropped debug hook (unit, mocked fetch)', () =>
       location: { latitude: p.lat, longitude: p.lng },
       types,
       primaryType,
+      businessStatus: 'OPERATIONAL',
     };
   };
 
@@ -711,7 +714,8 @@ describe('GooglePlacesProvider onDropped debug hook (unit, mocked fetch)', () =>
         { name: 'Far Bar', primaryType: 'bar', reason: 'outside radius' },
         { name: 'real bar', primaryType: 'bar', reason: 'duplicate' },
         { name: 'Second Bar', primaryType: 'bar', reason: 'over limit' },
-        { name: '(no name)', primaryType: 'bar', reason: 'missing fields' },
+        // No name or location: fails the verification rule (hidden and counted).
+        { name: '(no name)', primaryType: 'bar', reason: 'not verified' },
       ]),
     );
     expect(onDropped.mock.calls[0][0]).toHaveLength(7);

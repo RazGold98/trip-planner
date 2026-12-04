@@ -1,4 +1,5 @@
 import type { TripInterest } from '../trips/trip-options';
+import type { FilteredPlace } from './place-verification';
 import type { RestaurantSubcategory } from './google-type-map';
 
 export type PlaceSource = 'fake' | 'geoapify' | 'google';
@@ -29,6 +30,12 @@ export type Place = {
    */
   personalized?: boolean;
 };
+
+/**
+ * A search with what it hid: `places` are verified only; `filtered` lists the places
+ * that failed the verification rule (id and reason only, never sent to the client).
+ */
+export type PlaceSearchResult = { places: Place[]; filtered: FilteredPlace[] };
 
 /** One search-plan query: free text for Google, and the interest (chip) it belongs to. */
 export type PlanQuery = { interest: TripInterest; query: string };

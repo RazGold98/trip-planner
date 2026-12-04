@@ -29,6 +29,7 @@ function gp(id: string, name: string, primaryType: string, north = 100) {
     formattedAddress: `${name} street 1`,
     types: [primaryType],
     primaryType,
+    businessStatus: 'OPERATIONAL',
   };
 }
 

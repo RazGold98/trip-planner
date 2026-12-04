@@ -12,7 +12,14 @@ import { formatDistance, formatRating, formatRatingCount } from '../utils/format
 import { filterPlaces } from '../utils/places';
 import { BADGE_TOOLTIPS } from '../i18n/badge-tooltips';
 import { BadgeTooltip } from './BadgeTooltip';
-import { CheckBadgeIcon, ExternalLinkIcon, SparkleIcon, StarIcon } from './icons/Icons';
+import {
+  CheckBadgeIcon,
+  ExternalLinkIcon,
+  HelpCircleIcon,
+  SparkleIcon,
+  StarIcon,
+} from './icons/Icons';
+import { hiddenPlacesText } from '../utils/hidden-places';
 import './AttractionsBank.css';
 
 const RADIUS_OPTIONS_KM = [1, 2, 3, 5, 10] as const;
@@ -46,7 +53,8 @@ function byRating(a: Place, b: Place): number {
 
 type PlacesState =
   | { status: 'loading' }
-  | { status: 'ready'; places: Place[] }
+  /** hidden: how many places the server left out because they failed verification. */
+  | { status: 'ready'; places: Place[]; hidden: number }
   | { status: 'error'; message: string };
 
 /** Interest order from the form groups; categories we don't know go last. */
@@ -128,7 +136,11 @@ export function AttractionsBank({ token, tripId }: Props) {
         if (controller.signal.aborted) return;
         setState((current) =>
           current.status === 'ready'
-            ? { status: 'ready', places: mergePlaces(current.places, extra) }
+            ? {
+                status: 'ready',
+                places: mergePlaces(current.places, extra.places),
+                hidden: current.hidden + extra.filteredOut.total,
+              }
             : current,
         );
         setCuisineStatus('loaded');
@@ -152,9 +164,11 @@ export function AttractionsBank({ token, tripId }: Props) {
       { radiusMeters: radiusKm * 1000, limit: PLACES_LIMIT },
       { signal: controller.signal },
     )
-      .then((places) => {
+      .then(({ places, filteredOut }) => {
         // Only the latest request may update the state.
-        if (!controller.signal.aborted) setState({ status: 'ready', places });
+        if (!controller.signal.aborted) {
+          setState({ status: 'ready', places, hidden: filteredOut.total });
+        }
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -328,6 +342,14 @@ export function AttractionsBank({ token, tripId }: Props) {
       )}
 
       <div className="bank-results" aria-live="polite" aria-busy={state.status === 'loading'}>
+        {state.status === 'ready' && hiddenPlacesText(state.hidden) && (
+          <p className="bank-hidden">
+            <BadgeTooltip className="bank-hidden-note" text={BADGE_TOOLTIPS.hiddenPlaces}>
+              <HelpCircleIcon size={14} />
+              {hiddenPlacesText(state.hidden)}
+            </BadgeTooltip>
+          </p>
+        )}
         {state.status === 'loading' && (
           <div role="status">
             <span className="sr-only">טוען מקומות…</span>

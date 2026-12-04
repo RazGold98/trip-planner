@@ -96,8 +96,8 @@ describe('Stray "path" query parameter from a proxy (e2e)', () => {
         .get(`/trips/${tripId}/places?radiusMeters=2000&limit=5&path=trips%2F${tripId}%2Fplaces`)
         .set('Authorization', auth)
         .expect(200);
-      expect(Array.isArray(res.body)).toBe(true);
-      expect(res.body.length).toBeLessThanOrEqual(5);
+      expect(Array.isArray(res.body.places)).toBe(true);
+      expect(res.body.places.length).toBeLessThanOrEqual(5);
     });
 
     it('still rejects another unknown parameter', async () => {

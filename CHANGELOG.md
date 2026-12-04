@@ -21,6 +21,13 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 3: Trip planning with an LLM
 
+### 3.3 Verification layers (2026-12-04)
+
+1. Showed only verified places: a place must have a Google place id, a name and a location, and Google must say it is open for business (OPERATIONAL). Places that are permanently or temporarily closed, have no or an unknown status (including "opening soon"), or are missing data are removed from the attractions list, from both the regular search and the personalized searches, before duplicates are merged and before the 200-place limit. To know this, the searches now also ask Google for the business status, a field in the same price tier as the ones already requested.
+2. Changed the attractions answer to `{ places, filteredOut }`, where `filteredOut` only has numbers: how many places were hidden, and why. The category chips count only the places shown.
+3. Added a quiet line above the attractions, "הוסתרו X מקומות שלא עברו אימות", with an explanation on hover, focus or tap.
+4. Prepared opening hours for the coming schedule screen: `GET /trips/:tripId/places/:placeId/hours` returns the hours of one place, for the trip owner only, rate limited per user. Opening hours are a more expensive Google tier, so they have their own daily cap (`GOOGLE_HOURS_MAX_REQUESTS_PER_DAY`, default 30), are kept in memory for 10 minutes only, and are never stored. When there are no hours or the cap is reached, the answer says "אין שעות פתיחה זמינות". The website does not use it yet.
+
 ### 3.2b Landing page: smooth blend and step-by-step rows (2026-12-03)
 
 1. Ended the blue top of the login page with a soft, shallow curve into the white page, kept the glow, dots and globe halo inside the blue area, and brought the first section closer to it.

@@ -53,9 +53,11 @@ function validatePlacesEnv(config: Record<string, unknown>): void {
     );
   }
 
-  const cap = config.GOOGLE_MAX_REQUESTS_PER_DAY;
-  if (!isBlank(cap) && !/^[1-9]\d*$/.test(String(cap).trim())) {
-    throw new Error('GOOGLE_MAX_REQUESTS_PER_DAY must be a positive whole number.');
+  for (const key of ['GOOGLE_MAX_REQUESTS_PER_DAY', 'GOOGLE_HOURS_MAX_REQUESTS_PER_DAY']) {
+    const cap = config[key];
+    if (!isBlank(cap) && !/^[1-9]\d*$/.test(String(cap).trim())) {
+      throw new Error(`${key} must be a positive whole number.`);
+    }
   }
 
   const details = config.GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS;
