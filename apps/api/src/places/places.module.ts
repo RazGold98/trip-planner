@@ -7,11 +7,11 @@ import { GooglePlacesProvider } from './google-places.provider';
 import { GoogleQuotaService } from './google-quota.service';
 import { HotelAutocompleteService } from './hotel-autocomplete.service';
 import {
-  FakePlaceHoursSource,
-  GooglePlaceHoursSource,
-  PlaceHoursService,
-  PlaceHoursSource,
-} from './place-hours.service';
+  FakePlaceDetailsSource,
+  GooglePlaceDetailsSource,
+  PlaceDetailsService,
+  PlaceDetailsSource,
+} from './place-details.service';
 import { readPlacesConfig } from './places.config';
 import { PlacesController } from './places.controller';
 import { PlacesProvider } from './places.provider';
@@ -33,17 +33,17 @@ import { PlacesProvider } from './places.provider';
           ? new GooglePlacesProvider(google, config)
           : new FakePlacesProvider(),
     },
-    // Opening hours of one place on demand (fake sample hours with PLACES_PROVIDER=fake).
+    // Details and photos of one place on demand (fake sample data with PLACES_PROVIDER=fake).
     {
-      provide: PlaceHoursSource,
+      provide: PlaceDetailsSource,
       inject: [ConfigService, GoogleApiClient],
-      useFactory: (config: ConfigService, google: GoogleApiClient): PlaceHoursSource =>
+      useFactory: (config: ConfigService, google: GoogleApiClient): PlaceDetailsSource =>
         readPlacesConfig(config).provider === 'google'
-          ? new GooglePlaceHoursSource(google, config)
-          : new FakePlaceHoursSource(),
+          ? new GooglePlaceDetailsSource(google, config)
+          : new FakePlaceDetailsSource(),
     },
-    PlaceHoursService,
+    PlaceDetailsService,
   ],
-  exports: [PlacesProvider, GeocodingService, HotelAutocompleteService, PlaceHoursService],
+  exports: [PlacesProvider, GeocodingService, HotelAutocompleteService, PlaceDetailsService],
 })
 export class PlacesModule {}

@@ -36,8 +36,9 @@ import { UsersModule } from './users/users.module';
         throttlers: [
           { name: 'auth', ttl: 60_000, limit: readAppConfig(config).authRateLimitPerMinute },
           { name: 'destinations', ttl: 60_000, limit: DESTINATION_IMAGES_RATE_LIMIT_PER_MINUTE },
-          // Opening hours (Place Details Enterprise): per user, on top of the daily cap.
-          { name: 'hours', ttl: 60_000, limit: 20 },
+          // Place details and photos (expensive Google tiers): per user, on top of the daily caps.
+          { name: 'details', ttl: 60_000, limit: 20 },
+          { name: 'photos', ttl: 60_000, limit: 60 },
           // AI place descriptions: one LLM call per request, so a small per-user limit.
           { name: 'descriptions', ttl: 60_000, limit: 10 },
         ],

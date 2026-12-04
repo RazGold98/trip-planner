@@ -10,7 +10,6 @@ import { createTestApp, TestApp } from './utils/test-app';
 describe('Verification layers (e2e)', () => {
   let t: TestApp;
   let authA: string;
-  let authB: string;
   const http = () => request(t.app.getHttpServer());
   const HIDDEN_IDS = FAKE_HIDDEN_SEEDS.map((seed) => seed.id);
   const ALL_REASONS = {
@@ -44,7 +43,6 @@ describe('Verification layers (e2e)', () => {
   beforeAll(async () => {
     t = await createTestApp();
     authA = await userAuth('a@example.com');
-    authB = await userAuth('b@example.com');
   });
 
   beforeEach(() => {
@@ -108,54 +106,6 @@ describe('Verification layers (e2e)', () => {
         .set('Authorization', authA)
         .expect(200);
       expect(res.body.filteredOut.total).toBe(0);
-    });
-  });
-
-  describe('GET /trips/:id/places/:placeId/hours', () => {
-    it('returns hours for the trip owner (fake sample hours)', async () => {
-      const tripId = await createTrip(authA, ['museums']);
-      const res = await http()
-        .get(`/trips/${tripId}/places/ChIJ_sample-1/hours`)
-        .set('Authorization', authA)
-        .expect(200);
-      expect(res.body).toMatchObject({ placeId: 'ChIJ_sample-1', available: true });
-      expect(res.body.weekdayDescriptions).toHaveLength(7);
-    });
-
-    it('says "אין שעות פתיחה זמינות" when there are no hours', async () => {
-      const tripId = await createTrip(authA, ['museums']);
-      const res = await http()
-        .get(`/trips/${tripId}/places/fake-no-hours-1/hours`)
-        .set('Authorization', authA)
-        .expect(200);
-      expect(res.body).toEqual({
-        placeId: 'fake-no-hours-1',
-        available: false,
-        reason: 'NOT_AVAILABLE',
-        message: 'אין שעות פתיחה זמינות',
-      });
-    });
-
-    it("is 404 for someone else's trip and 401 without a token", async () => {
-      const tripId = await createTrip(authA, ['museums']);
-      await http()
-        .get(`/trips/${tripId}/places/ChIJ1/hours`)
-        .set('Authorization', authB)
-        .expect(404);
-      await http().get(`/trips/${tripId}/places/ChIJ1/hours`).expect(401);
-    });
-
-    it('rejects an invalid placeId or trip id with 400', async () => {
-      const tripId = await createTrip(authA, ['museums']);
-      const bad = await http()
-        .get(`/trips/${tripId}/places/${encodeURIComponent('bad id!')}/hours`)
-        .set('Authorization', authA)
-        .expect(400);
-      expect(bad.body.message).toBe('placeId is not a valid place id');
-      await http()
-        .get('/trips/not-an-id/places/ChIJ1/hours')
-        .set('Authorization', authA)
-        .expect(400);
     });
   });
 });

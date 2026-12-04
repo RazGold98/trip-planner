@@ -20,7 +20,7 @@ export const REGISTRATION_CLOSED_MESSAGE = 'Registration is closed';
 /** Login and register are rate limited per IP (AUTH_RATE_LIMIT_PER_MINUTE, default 10). */
 @Controller('auth')
 @UseGuards(ThrottlerGuard)
-@SkipThrottle({ destinations: true, hours: true, descriptions: true })
+@SkipThrottle({ destinations: true, descriptions: true, details: true, photos: true })
 export class AuthController {
   private readonly allowRegistration: boolean;
 

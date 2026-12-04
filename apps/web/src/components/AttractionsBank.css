@@ -235,52 +235,67 @@
   overflow-wrap: anywhere;
 }
 
-/* Short description under the name: two lines reserved (no jump), clamped to two. */
-.bank-place-desc {
-  --desc-line: 1.45;
+/* The whole card opens the details window: the name button is stretched over it. */
+.bank-place {
+  position: relative;
+  cursor: pointer;
+}
+
+.bank-place-open {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.bank-place-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+}
+
+.bank-place-open:focus-visible {
+  outline: none;
+}
+
+.bank-place:has(.bank-place-open:focus-visible) {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* Badges (tooltips) and the map link stay clickable above the card button. */
+.bank-place .badge-tooltip-anchor,
+.bank-place .bank-place-link {
+  position: relative;
+  z-index: 1;
+}
+
+.bank-place-footer {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-1);
-  min-height: calc(2 * var(--desc-line) * var(--font-size-sm));
-  margin: 0;
-  font-size: var(--font-size-sm);
-  line-height: var(--desc-line);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.bank-place-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
   color: var(--color-text-muted);
+  transition: color var(--duration-fast) var(--ease-out);
 }
 
-.bank-place-desc-text {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.bank-place-desc-text.is-ai {
-  animation: bank-desc-in 300ms var(--ease-out) both;
-}
-
-.bank-place-desc-ai {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  margin-top: 3px;
+.bank-place:hover .bank-place-more {
   color: var(--color-accent);
-}
-
-@keyframes bank-desc-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bank-place-desc-text.is-ai {
-    animation: none;
-  }
 }
 
 /* Quiet note: how many unverified places were hidden (with an explanation tooltip). */

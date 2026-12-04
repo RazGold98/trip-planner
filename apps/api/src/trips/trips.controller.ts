@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  NotFoundException,
+  ServiceUnavailableException,
   Body,
   Controller,
   Delete,
@@ -18,7 +20,12 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { ParsePlaceIdPipe } from '../common/pipes/parse-place-id.pipe';
-import { PlaceHoursService, type PlaceHoursResponse } from '../places/place-hours.service';
+import { ParsePhotoIndexPipe } from '../common/pipes/parse-photo-index.pipe';
+import {
+  NO_DETAILS_MESSAGE,
+  PlaceDetailsService,
+  type PlaceDetailsResponse,
+} from '../places/place-details.service';
 import { DescriptionService, type DescriptionsResponse } from '../descriptions/description.service';
 import { DescribePlacesDto } from '../descriptions/dto/describe-places.dto';
 import { templateDescription } from '../descriptions/template-description';
@@ -42,7 +49,7 @@ export class TripsController {
     private readonly tripsService: TripsService,
     private readonly personalizedPlaces: PersonalizedPlacesService,
     private readonly locationService: LocationService,
-    private readonly placeHours: PlaceHoursService,
+    private readonly placeDetails: PlaceDetailsService,
     private readonly descriptions: DescriptionService,
     private readonly tripPlaces: TripPlacesMemory,
   ) {}
@@ -56,7 +63,7 @@ export class TripsController {
   @Post(':id/places/descriptions')
   @HttpCode(200)
   @UseGuards(UserThrottlerGuard)
-  @SkipThrottle({ auth: true, destinations: true, hours: true })
+  @SkipThrottle({ auth: true, destinations: true, details: true, photos: true })
   async placeDescriptions(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
@@ -67,21 +74,52 @@ export class TripsController {
   }
 
   /**
-   * Opening hours of one place, for the future schedule screen (not used by the web yet).
-   * Owner of the trip only (404 otherwise). One place per call, never in bulk; rate
-   * limited per user and capped per day (GOOGLE_HOURS_MAX_REQUESTS_PER_DAY). Without
-   * hours, or when a cap is reached: { available: false, message: "אין שעות פתיחה זמינות" }.
+   * Details of ONE place (after the user clicks its card): Google's summary, hours,
+   * contact, rating, Maps link and photo list. Only for a place the server sent for
+   * this trip in the last minutes (else NOT_AVAILABLE, no Google call). Owner only
+   * (404 otherwise), 20 a minute per user, capped per day
+   * (GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY). Never a 5xx because of Google.
    */
-  @Get(':id/places/:placeId/hours')
+  @Get(':id/places/:placeId/details')
   @UseGuards(UserThrottlerGuard)
-  @SkipThrottle({ auth: true, destinations: true, descriptions: true })
-  async placeOpeningHours(
+  @SkipThrottle({ auth: true, destinations: true, descriptions: true, photos: true })
+  async placeDetailsFor(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
     @Param('placeId', ParsePlaceIdPipe) placeId: string,
-  ): Promise<PlaceHoursResponse> {
+  ): Promise<PlaceDetailsResponse> {
     await this.tripsService.findOneForUser(user.id, id);
-    return this.placeHours.getHours(placeId);
+    if (this.tripPlaces.find(id, [placeId]).length === 0) {
+      return { available: false, reason: 'NOT_AVAILABLE', message: NO_DETAILS_MESSAGE };
+    }
+    return this.placeDetails.getDetails(placeId);
+  }
+
+  /**
+   * A temporary Google address for photo `index` (0 to 3) of a place whose details
+   * were just opened (else 404, no Google call). Answers JSON { url }; the image itself
+   * loads from Google and the API key never reaches the browser. Owner only, 60 a
+   * minute per user, capped per day (GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY).
+   */
+  @Get(':id/places/:placeId/photos/:index')
+  @UseGuards(UserThrottlerGuard)
+  @SkipThrottle({ auth: true, destinations: true, descriptions: true, details: true })
+  async placePhoto(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('placeId', ParsePlaceIdPipe) placeId: string,
+    @Param('index', ParsePhotoIndexPipe) index: number,
+  ): Promise<{ url: string }> {
+    await this.tripsService.findOneForUser(user.id, id);
+    if (this.tripPlaces.find(id, [placeId]).length === 0) {
+      throw new NotFoundException('Photo not available');
+    }
+    const result = await this.placeDetails.getPhotoUrl(placeId, index);
+    if (result.ok) return { url: result.url };
+    if (result.reason === 'DAILY_LIMIT') {
+      throw new ServiceUnavailableException('Daily photo limit reached');
+    }
+    throw new NotFoundException('Photo not available');
   }
 
   /** Lists for the website form. Must stay ABOVE @Get(':id'). */

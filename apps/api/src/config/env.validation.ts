@@ -53,7 +53,12 @@ function validatePlacesEnv(config: Record<string, unknown>): void {
     );
   }
 
-  for (const key of ['GOOGLE_MAX_REQUESTS_PER_DAY', 'GOOGLE_HOURS_MAX_REQUESTS_PER_DAY']) {
+  for (const key of [
+    'GOOGLE_MAX_REQUESTS_PER_DAY',
+    'GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY',
+    'GOOGLE_HOURS_MAX_REQUESTS_PER_DAY',
+    'GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY',
+  ]) {
     const cap = config[key];
     if (!isBlank(cap) && !/^[1-9]\d*$/.test(String(cap).trim())) {
       throw new Error(`${key} must be a positive whole number.`);

@@ -47,26 +47,27 @@ The server listens on `PORT` (Render sets it) on `0.0.0.0`.
 
 **Environment variables** (Render → _Environment_):
 
-| Name                                | Notes                                                                                                 |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                          | `production`                                                                                          |
-| `MONGODB_URI`                       | the Atlas string from step 1                                                                          |
-| `JWT_SECRET`                        | at least 32 characters, e.g. from `openssl rand -base64 48`                                           |
-| `ALLOW_REGISTRATION`                | `true` for the first deploy, then `false` (see step 4)                                                |
-| `PLACES_PROVIDER`                   | `google` (or `fake`)                                                                                  |
-| `GOOGLE_MAPS_SERVER_KEY`            | needed with `PLACES_PROVIDER=google`                                                                  |
-| `GOOGLE_MAX_REQUESTS_PER_DAY`       | optional, default 150                                                                                 |
-| `GOOGLE_HOURS_MAX_REQUESTS_PER_DAY` | optional, default 30: opening-hours lookups per day (Place Details Enterprise, a more expensive tier) |
-| `LLM_PROVIDER`                      | `openrouter` (or `fake`)                                                                              |
-| `OPENROUTER_API_KEY`                | needed with `LLM_PROVIDER=openrouter`                                                                 |
-| `OPENROUTER_MODEL`                  | needed with `LLM_PROVIDER=openrouter`                                                                 |
-| `LLM_MAX_REQUESTS_PER_DAY`          | optional, default 100                                                                                 |
-| `LLM_REASONING_EFFORT`              | optional, default `low`                                                                               |
-| `DESTINATION_IMAGES`                | `wikimedia` (destination photos) or `off`                                                             |
-| `DESTINATION_IMAGES_CONTACT`        | needed with `DESTINATION_IMAGES=wikimedia`: an email or URL for Wikimedia's User-Agent policy         |
-| `CORS_ORIGINS`                      | leave unset (the Vercel rewrite is same-origin)                                                       |
-| `AUTH_RATE_LIMIT_PER_MINUTE`        | optional, default 10                                                                                  |
-| `TRUST_PROXY_HOPS`                  | `2` (Vercel's rewrite + Render's proxy); see Notes                                                    |
+| Name                                  | Notes                                                                                                                                                                             |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                            | `production`                                                                                                                                                                      |
+| `MONGODB_URI`                         | the Atlas string from step 1                                                                                                                                                      |
+| `JWT_SECRET`                          | at least 32 characters, e.g. from `openssl rand -base64 48`                                                                                                                       |
+| `ALLOW_REGISTRATION`                  | `true` for the first deploy, then `false` (see step 4)                                                                                                                            |
+| `PLACES_PROVIDER`                     | `google` (or `fake`)                                                                                                                                                              |
+| `GOOGLE_MAPS_SERVER_KEY`              | needed with `PLACES_PROVIDER=google`                                                                                                                                              |
+| `GOOGLE_MAX_REQUESTS_PER_DAY`         | optional, default 150                                                                                                                                                             |
+| `GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY` | optional, default 30: place details per day (opened cards; the most expensive Google tier, Enterprise + Atmosphere). The old name `GOOGLE_HOURS_MAX_REQUESTS_PER_DAY` still works |
+| `GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY`  | optional, default 80: place photos per day (billed separately as Place Details Photos)                                                                                            |
+| `LLM_PROVIDER`                        | `openrouter` (or `fake`)                                                                                                                                                          |
+| `OPENROUTER_API_KEY`                  | needed with `LLM_PROVIDER=openrouter`                                                                                                                                             |
+| `OPENROUTER_MODEL`                    | needed with `LLM_PROVIDER=openrouter`                                                                                                                                             |
+| `LLM_MAX_REQUESTS_PER_DAY`            | optional, default 100                                                                                                                                                             |
+| `LLM_REASONING_EFFORT`                | optional, default `low`                                                                                                                                                           |
+| `DESTINATION_IMAGES`                  | `wikimedia` (destination photos) or `off`                                                                                                                                         |
+| `DESTINATION_IMAGES_CONTACT`          | needed with `DESTINATION_IMAGES=wikimedia`: an email or URL for Wikimedia's User-Agent policy                                                                                     |
+| `CORS_ORIGINS`                        | leave unset (the Vercel rewrite is same-origin)                                                                                                                                   |
+| `AUTH_RATE_LIMIT_PER_MINUTE`          | optional, default 10                                                                                                                                                              |
+| `TRUST_PROXY_HOPS`                    | `2` (Vercel's rewrite + Render's proxy); see Notes                                                                                                                                |
 
 Do not set `PORT`: Render provides it.
 

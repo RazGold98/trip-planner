@@ -21,6 +21,13 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 3: Trip planning with an LLM
 
+### 3.5 Place details (2026-12-04)
+
+1. Clicking an attraction card (or pressing Enter or Space on it) now opens a details window: a centered window on computers and a sheet from the bottom on phones. It shows up to 4 photos from Google with the photographer's credit, Google's own short description of the place, the rating, the opening hours for the week with today highlighted (by the place's own time zone), and buttons for the website, the phone and Google Maps. Each part appears only when Google has it.
+2. Added `GET /trips/:id/places/:placeId/details` and `GET /trips/:id/places/:placeId/photos/:index` (trip owner only, rate limited per user). Details are fetched from Google only when a card is opened, one place at a time, and only for a place the server just showed for that trip. Photos are shown straight from Google's temporary address, so the API key never reaches the browser. Everything is kept in memory for a few minutes only and never stored. When Google is slow, down, or a daily limit is reached, the window says so calmly instead of failing.
+3. Details and photos are more expensive Google requests, so each has its own daily cap: `GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY` (default 30; it replaces `GOOGLE_HOURS_MAX_REQUESTS_PER_DAY`, which still works) and `GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY` (default 80). The unused opening-hours endpoint from 3.3 was removed; its data is part of the details now.
+4. Turned off the short description line on the cards (it repeated the category and distance), so the cards are compact again and no LLM calls are made for descriptions. The descriptions endpoint stays in the API, unused.
+
 ### 3.4 Short descriptions (2026-12-04)
 
 1. Added a short Hebrew description to every attraction, built only from what Google already told us: what the place is (and the cuisine for restaurants) and its distance from the hotel, for example "בית קפה במרחק 362 מ' מהמלון". The places answer now includes it for every place, so nothing breaks for older clients.
