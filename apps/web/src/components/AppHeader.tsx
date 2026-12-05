@@ -13,7 +13,6 @@ import {
   PlusIcon,
   UserIcon,
 } from './icons/Icons';
-import { LogoMark } from './illustrations/LogoMark';
 import './AppHeader.css';
 
 type Me = { id: string; email: string };
@@ -131,8 +130,9 @@ export function AppHeader() {
           <MenuIcon size={22} />
         </button>
         <Link to="/" className="app-topbar-brand" aria-label="Trip Planner – הטיולים שלי">
-          <LogoMark size={28} />
-          <span>Trip Planner</span>
+          <span className="app-wordmark" dir="ltr" translate="no">
+            Trip Planner
+          </span>
         </Link>
       </header>
 
@@ -153,8 +153,9 @@ export function AppHeader() {
             aria-label="Trip Planner – הטיולים שלי"
             onClick={close}
           >
-            <LogoMark size={36} />
-            <span className="app-sidebar-title">Trip Planner</span>
+            <span className="app-sidebar-title app-wordmark" dir="ltr" translate="no">
+              Trip Planner
+            </span>
           </Link>
           <button
             type="button"

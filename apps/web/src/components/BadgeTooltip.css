@@ -25,7 +25,7 @@
   color: #ffffff;
   background: var(--color-brand);
   border-radius: var(--radius-sm);
-  box-shadow: 0 6px 20px rgba(20, 26, 46, 0.22);
+  box-shadow: none;
   pointer-events: none;
   visibility: hidden;
   opacity: 0;

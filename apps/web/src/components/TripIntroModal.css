@@ -5,8 +5,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background: rgba(20, 26, 46, 0.48);
-  backdrop-filter: blur(4px);
+  background: rgba(10, 10, 10, 0.45);
   animation: intro-fade 200ms var(--ease-out) both;
 }
 
@@ -20,9 +19,7 @@
   overscroll-behavior: contain;
   background: var(--color-surface);
   border-radius: var(--radius-xl);
-  box-shadow:
-    var(--shadow-hero),
-    0 30px 80px rgba(42, 37, 117, 0.25);
+  border: 1px solid var(--color-border);
   animation: intro-pop 260ms var(--ease-out) both;
 }
 
@@ -67,7 +64,7 @@
   outline-offset: 2px;
 }
 
-/* One step: soft gradient header with the illustration, then the text. */
+/* One step: a quiet header with a line icon, then the text. */
 .intro-step-next {
   animation: intro-step-next 200ms var(--ease-out) both;
 }
@@ -81,15 +78,17 @@
   display: grid;
   place-items: center;
   padding: var(--space-6) var(--space-5) var(--space-4);
-  background:
-    radial-gradient(circle at 75% 20%, rgba(255, 255, 255, 0.9), transparent 45%),
-    linear-gradient(160deg, #e9ecff 0%, #dde9ff 55%, #f1f5ff 100%);
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  padding-top: var(--space-7);
 }
 
-.intro-illustration {
-  width: min(200px, 60vw);
-  height: auto;
+.intro-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  color: var(--color-ink);
+  background: var(--color-bg-tint);
+  border-radius: 50%;
 }
 
 .intro-soon {
@@ -99,9 +98,9 @@
   padding: 2px var(--space-3);
   font-size: var(--font-size-xs);
   font-weight: 700;
-  color: var(--color-warning);
-  background: var(--color-warning-soft);
-  border: 1px solid currentColor;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-ink);
   border-radius: var(--radius-pill);
 }
 
@@ -118,14 +117,16 @@
   font-size: var(--font-size-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: var(--color-accent);
+  color: var(--color-text-muted);
 }
 
 .intro-title {
   margin: 0;
-  font-size: var(--font-size-xl);
-  line-height: var(--line-height-heading);
-  color: var(--color-brand);
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: var(--letter-spacing-display);
+  color: var(--color-ink);
 }
 
 .intro-text {

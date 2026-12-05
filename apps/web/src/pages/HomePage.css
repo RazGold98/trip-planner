@@ -1,86 +1,38 @@
-/* Split layout: content on the start side (right in RTL), sticky globe panel on the other. */
-.home-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: var(--space-6);
-  max-width: var(--wide-width);
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-5) var(--space-7);
-  align-items: start;
-}
+/* My trips: a big black title, then large photo cards (flat neutral when there is no photo). */
 
 .home-main {
-  min-width: 0;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: var(--space-7) clamp(16px, 4vw, 48px) var(--space-8);
 }
 
-.home-visual {
-  position: sticky;
-  top: calc(var(--header-height) + var(--space-5));
-  height: calc(100vh - var(--header-height) - var(--space-6) - var(--space-5));
-  min-height: 420px;
-}
-
-.home-globe {
-  height: 100%;
-}
-
-/* Hero card */
-.home-hero {
-  position: relative;
-  overflow: hidden;
+.trips-section-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-7) var(--space-6);
-  margin-bottom: var(--space-6);
-  background: var(--gradient-hero);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-hero);
-}
-
-.home-hero::after {
-  /* Soft decorative circle in the corner */
-  content: '';
-  position: absolute;
-  inset-inline-end: -60px;
-  top: -80px;
-  width: 220px;
-  height: 220px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(79, 70, 229, 0.14), transparent 70%);
-  pointer-events: none;
+  margin-bottom: clamp(24px, 4vw, 48px);
 }
 
 .trips-heading {
   margin: 0;
-  font-size: var(--font-size-2xl);
-  color: var(--color-brand);
-}
-
-.trips-plan-button {
-  position: relative;
-  z-index: 1;
-  padding-inline: var(--space-6);
+  font-size: clamp(2.75rem, 6vw, 5.5rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
 }
 
 .trips-header-actions {
-  position: relative;
-  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
 }
 
-.trips-intro-link {
-  color: var(--color-accent);
-}
-
-.home-muted {
-  color: var(--color-text-muted);
+.trips-plan-button {
+  padding-inline: var(--space-6);
 }
 
 .home-error {
@@ -92,80 +44,67 @@
   border-radius: var(--radius-md);
 }
 
-/* Empty state */
+/* Empty state: a big black line and the button, nothing else. */
 .trips-empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: var(--space-4);
-  padding: var(--space-7) var(--space-5);
-  background: var(--color-surface);
-  border: 2px dashed var(--color-border-strong);
-  border-radius: var(--radius-xl);
+  align-items: flex-start;
+  gap: var(--space-5);
+  padding: clamp(32px, 6vw, 80px) 0;
 }
 
-.trips-empty p {
+.trips-empty-title {
   margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: 600;
-  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
 }
 
-/* Trip cards */
+/* ---------- Trip cards ---------- */
+
 .trips-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--space-5);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: clamp(16px, 2.4vw, 28px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.trips-list > li {
+.trip-card-item {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
 }
 
-.trips-list .trip-card {
-  flex: 1;
+/* The card plus its photo credit (the credit links cannot be inside the card link). */
+.trip-card-frame {
+  position: relative;
 }
 
 .trip-card {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  width: 100%;
+  justify-content: flex-end;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
-  padding: var(--space-6) var(--space-5) var(--space-5);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  padding: clamp(18px, 2.4vw, 28px);
+  color: var(--color-ink);
   text-decoration: none;
-  transition:
-    box-shadow var(--duration-base) var(--ease-out),
-    transform var(--duration-base) var(--ease-out),
-    border-color var(--duration-base) var(--ease-out);
-}
-
-/* Gradient accent strip on top of each card */
-.trip-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 5px;
-  background: var(--gradient-primary);
+  background: var(--color-bg-tint);
+  border-radius: var(--radius-xl);
+  transition: transform var(--duration-base) var(--ease-out);
 }
 
 .trip-card:hover {
-  color: var(--color-text);
-  border-color: var(--color-accent-soft-strong);
-  box-shadow: var(--shadow-card-hover);
-  transform: translateY(-3px);
+  color: var(--color-ink);
+  transform: translateY(-2px);
 }
 
 .trip-card:focus-visible {
@@ -173,58 +112,116 @@
   outline-offset: 3px;
 }
 
+.trip-card-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+
+/*
+ * With a photo: a flat 58% black overlay (no gradient). Even over a pure white pixel the
+ * white text then has at least 4.8:1.
+ */
+.has-photo .trip-card {
+  color: #ffffff;
+}
+
+.has-photo .trip-card:hover {
+  color: #ffffff;
+}
+
+.has-photo .trip-card-photo {
+  opacity: 1;
+}
+
+.has-photo .trip-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(10, 10, 10, 0.58);
+}
+
+.trip-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 .trip-card-destination {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
-  margin: 0 0 var(--space-1);
 }
 
 .trip-card-title {
   min-width: 0;
   margin: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--font-size-lg);
-  color: var(--color-brand);
+  overflow: hidden;
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.trip-card-hotel,
-.trip-card-dates {
+.trip-card-destination .flag-chip {
+  width: 32px;
+  height: 24px;
+}
+
+.trip-card-country {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.trip-card-meta {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   margin: 0;
   font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.trip-card-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trip-card-frame:not(.has-photo) .trip-card-meta {
   color: var(--color-text-muted);
 }
 
-.trip-card-hotel {
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.trip-card-hotel svg,
-.trip-card-dates svg {
-  color: var(--color-accent);
-}
-
-.trip-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trip-tag {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-brand);
-  background: var(--color-accent-soft);
+/* The photo credit: a tiny pill in the card's bottom corner (left in RTL). */
+.trip-card-frame .photo-credit {
+  bottom: var(--space-2);
+  inset-inline-end: var(--space-3);
+  max-width: calc(100% - 2 * var(--space-3));
+  font-size: 0.6875rem;
   border-radius: var(--radius-pill);
-  padding: 3px var(--space-3);
+}
+
+/* Only the author is shortened, so the license and source links always stay visible. */
+.trip-card-frame .photo-credit-author {
+  max-width: 12ch;
+}
+
+/* Room under the text for the credit line. */
+.has-photo .trip-card {
+  padding-bottom: calc(clamp(18px, 2.4vw, 28px) + 24px);
 }
 
 /* Delete sits under the card link (a button cannot be inside a link). */
@@ -234,83 +231,31 @@
 }
 
 .trip-card-actions .btn {
-  min-height: 34px;
-  padding: var(--space-1) var(--space-3);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
   font-size: var(--font-size-sm);
 }
 
-/* Loading skeleton cards */
+/* Loading: flat gray card shapes. */
 .trip-card-skeleton {
-  gap: var(--space-3);
-}
-
-.trip-card-skeleton::before {
-  background: var(--color-bg-tint);
-}
-
-.trip-card-skeleton-tags {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.trip-card-skeleton-tags .skeleton {
-  width: 56px;
-  height: 20px;
-}
-
-/* Tablet and phone: the globe becomes a short banner above the content. */
-@media (max-width: 900px) {
-  .home-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
-    padding: var(--space-5) var(--space-4) var(--space-6);
-  }
-
-  .home-visual {
-    position: static;
-    order: -1;
-    height: 160px;
-    min-height: 0;
-  }
-
-  .home-globe .globe {
-    width: 220px;
-  }
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-xl);
 }
 
 @media (max-width: 600px) {
-  .home-layout {
-    padding: var(--space-4) var(--space-3) var(--space-6);
+  .home-main {
+    padding-top: var(--space-5);
   }
 
-  .home-visual {
-    height: 120px;
+  .trips-section-header {
+    align-items: flex-start;
+    flex-direction: column;
   }
+}
 
-  .home-globe .globe {
-    width: 170px;
-  }
-
-  .home-hero {
-    padding: var(--space-5) var(--space-4);
-    margin-bottom: var(--space-5);
-  }
-
-  .trips-heading {
-    font-size: var(--font-size-xl);
-  }
-
-  .trips-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .trips-header-actions {
-    width: 100%;
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
-  .trips-plan-button {
-    width: 100%;
+@media (prefers-reduced-motion: reduce) {
+  .trip-card,
+  .trip-card-photo {
+    transition: none;
   }
 }

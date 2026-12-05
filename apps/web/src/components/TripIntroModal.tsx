@@ -1,35 +1,62 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { hasSeenIntro, setIntroSeen } from '../utils/intro-storage';
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from './icons/Icons';
 import {
-  IntroAttractionsArt,
-  IntroDestinationArt,
-  IntroPreferencesArt,
-  IntroScheduleArt,
-} from './illustrations/IntroIllustrations';
+  CalendarIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  MapPinIcon,
+  SendIcon,
+  StarIcon,
+} from './icons/Icons';
 import './TripIntroModal.css';
 
 type Step = { art: ReactNode; title: string; text: string; soon?: boolean };
 
+/** A thin line icon on a light gray circle (decorative: the title says it). */
+function StepIcon({ children }: { children: ReactNode }) {
+  return (
+    <span className="intro-icon" aria-hidden="true">
+      {children}
+    </span>
+  );
+}
+
 const STEPS: Step[] = [
   {
-    art: <IntroDestinationArt />,
+    art: (
+      <StepIcon>
+        <MapPinIcon size={44} strokeWidth={1.25} />
+      </StepIcon>
+    ),
     title: 'בוחרים יעד ומלון',
     text: 'מתחילים בהקלדת שם המלון ובוחרים אותו מהרשימה. כך נדע בדיוק איפה אתם מתארחים ונחפש אטרקציות סביבו.',
   },
   {
-    art: <IntroPreferencesArt />,
+    art: (
+      <StepIcon>
+        <CalendarIcon size={44} strokeWidth={1.25} />
+      </StepIcon>
+    ),
     title: 'מגדירים תאריכים והעדפות',
     text: 'בוחרים תאריכים, מטרת טיול ותחומי עניין, כמו מסעדות, חיי לילה, מוזיאונים או טבע.',
   },
   {
-    art: <IntroAttractionsArt />,
+    art: (
+      <StepIcon>
+        <StarIcon size={44} strokeWidth={1.25} />
+      </StepIcon>
+    ),
     title: 'מקבלים בנק אטרקציות',
     text: 'תראו מקומות אמיתיים מ-Google סביב המלון, עם מרחק ממנו. אפשר לסנן לפי קטגוריה ולשנות רדיוס.',
   },
   {
-    art: <IntroScheduleArt />,
+    art: (
+      <StepIcon>
+        <SendIcon size={44} strokeWidth={1.25} />
+      </StepIcon>
+    ),
     title: 'בונים לוח זמנים ושולחים לטלגרם',
     text: 'בקרוב: תסדרו את המקומות ליום-יום ותשלחו את הלו"ז לבוט הטלגרם שלנו.',
     soon: true,

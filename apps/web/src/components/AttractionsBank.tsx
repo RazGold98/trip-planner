@@ -22,7 +22,6 @@ import {
   ChevronLeftIcon,
   ExternalLinkIcon,
   HelpCircleIcon,
-  SparkleIcon,
   StarIcon,
 } from './icons/Icons';
 import { hiddenPlacesText } from '../utils/hidden-places';
@@ -402,7 +401,6 @@ export function AttractionsBank({ token, tripId }: Props) {
                 <ScheduledBadge placeId={place.id} />
                 {place.personalized && (
                   <BadgeTooltip className="bank-personalized" text={BADGE_TOOLTIPS.personalized}>
-                    <SparkleIcon size={13} />
                     מותאם לטיול שלך
                   </BadgeTooltip>
                 )}

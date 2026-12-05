@@ -324,9 +324,9 @@
   gap: var(--space-1);
   font-size: var(--font-size-xs);
   font-weight: 600;
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
-  border: 1px solid var(--color-accent-soft-strong);
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   padding: 1px var(--space-2);
 }
@@ -366,7 +366,7 @@
   margin-inline-end: var(--space-1);
   border-radius: 50%;
   background: var(--color-cat-other);
-  box-shadow: 0 0 0 3px rgba(20, 26, 46, 0.04);
+  box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.04);
 }
 
 .bank-dot-sights {

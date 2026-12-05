@@ -3,13 +3,16 @@
   margin: 0 auto;
   padding: var(--space-7) var(--space-6);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-hero);
+  box-shadow: none;
 }
 
 .trip-form-title {
   margin: 0 0 var(--space-6);
-  font-size: var(--font-size-2xl);
-  color: var(--color-brand);
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
 }
 
 .trip-form {
@@ -84,7 +87,7 @@
   padding: var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-surface-raised);
+  background: var(--color-surface);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -136,7 +139,7 @@
 }
 
 .trip-chip {
-  min-height: 36px;
+  min-height: 40px;
   font: inherit;
   font-size: var(--font-size-sm);
   font-weight: 600;
@@ -243,7 +246,7 @@
   }
 
   .trip-form-title {
-    font-size: var(--font-size-xl);
+    font-size: 2.25rem;
   }
 
   .trip-fieldset {

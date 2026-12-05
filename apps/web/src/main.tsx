@@ -10,6 +10,11 @@ import '@fontsource/heebo/400.css';
 import '@fontsource/heebo/500.css';
 import '@fontsource/heebo/600.css';
 import '@fontsource/heebo/700.css';
+// Display weights for page titles (Hebrew and Latin only).
+import '@fontsource/heebo/hebrew-800.css';
+import '@fontsource/heebo/latin-800.css';
+import '@fontsource/heebo/hebrew-900.css';
+import '@fontsource/heebo/latin-900.css';
 import './styles/tokens.css';
 import { App } from './App';
 import { AuthProvider } from './auth/AuthContext';

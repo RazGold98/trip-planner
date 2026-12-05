@@ -1,76 +1,85 @@
 /*
- * Design tokens: light travel-planner theme (2.7).
- * One accent (indigo) for every primary action, with an indigo -> blue gradient
- * for the main call-to-action. Use these variables instead of hard-coded values.
+ * Design tokens: editorial, almost monochrome theme (4.4a), matching the landing page.
+ * Near-black for every primary action and selected state, white surfaces, 1px lines,
+ * flat colors (the old gradient tokens now hold flat colors), quiet semantic colors.
+ * Use these variables instead of hard-coded values.
  */
 :root {
   color-scheme: light;
 
-  /* Surfaces and text */
-  --color-bg: #f5f6fb;
-  --color-bg-tint: #eef0fb;
-  --color-surface: #ffffff;
-  --color-surface-raised: #f8f9fd;
-  --color-text: #141a2e;
-  --color-text-muted: #556078;
-  --color-border: #e3e6f0;
-  --color-border-strong: #c9cee0;
+  /* Ink and neutrals */
+  --color-ink: #0a0a0a;
+  --color-ink-hover: #27272a;
+  --color-hover: #f4f4f5;
 
-  /* Brand: headings and dark accents */
-  --color-brand: #2a2575;
+  /* Surfaces and text */
+  --color-bg: #fafafa;
+  --color-bg-tint: #f4f4f5;
+  --color-surface: #ffffff;
+  --color-surface-raised: #fafafa;
+  --color-text: #0a0a0a;
+  --color-text-muted: #52525b;
+  --color-border: #e4e4e7;
+  /* Input and control outlines (>= 3:1 on white). */
+  --color-border-strong: #8e8e96;
+
+  /* Brand: headings and dark accents (near-black now) */
+  --color-brand: #0a0a0a;
   --color-brand-contrast: #ffffff;
 
-  /* Accent: every primary action */
-  --color-accent: #4f46e5;
-  --color-accent-hover: #4338ca;
-  --color-accent-active: #3730a3;
+  /* Accent: every primary action and selected state (solid black, white text) */
+  --color-accent: #0a0a0a;
+  --color-accent-hover: #27272a;
+  --color-accent-active: #000000;
   --color-accent-contrast: #ffffff;
-  --color-accent-soft: #eef0ff;
-  --color-accent-soft-strong: #dfe2ff;
-  --gradient-primary: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
-  --gradient-primary-hover: linear-gradient(135deg, #4338ca 0%, #1d4ed8 100%);
-  --gradient-hero: linear-gradient(135deg, #eef0ff 0%, #e8f1ff 55%, #f5f6fb 100%);
+  /* Soft neutral for hover and quiet selected backgrounds */
+  --color-accent-soft: #f4f4f5;
+  --color-accent-soft-strong: #e4e4e7;
+  /* Kept names, flat values: no gradients anywhere in the app. */
+  --gradient-primary: #0a0a0a;
+  --gradient-primary-hover: #27272a;
+  --gradient-hero: #ffffff;
 
   /* Highlight (sparingly) */
-  --color-highlight: #f5b301;
-  --color-highlight-contrast: #141a2e;
+  --color-highlight: #b8860b;
+  --color-highlight-contrast: #0a0a0a;
 
-  /* Status: text color, and a light background for boxes */
-  --color-success: #13795b;
-  --color-success-soft: #e7f6ef;
+  /* Status: quiet text colors; light boxes only where a box is needed */
+  --color-success: #166534;
+  --color-success-soft: transparent;
   --color-error: #b42318;
-  --color-error-soft: #fdecea;
-  --color-warning: #a15c07;
-  --color-warning-soft: #fdf4e3;
+  --color-error-soft: #fef3f2;
+  --color-warning: #92400e;
+  --color-warning-soft: #fef7ec;
 
-  /* Category dots in the attractions bank (one per interest group) */
-  --color-cat-sights: #7c3aed;
-  --color-cat-outdoors: #16a34a;
-  --color-cat-food: #ea580c;
-  --color-cat-nightlife: #db2777;
-  --color-cat-other: #0891b2;
+  /* Category dots in the attractions bank (one per interest group, desaturated) */
+  --color-cat-sights: #6d5ba8;
+  --color-cat-outdoors: #3f7d4e;
+  --color-cat-food: #b8612f;
+  --color-cat-nightlife: #a34a73;
+  --color-cat-other: #3a7c8c;
 
   /* Google Maps attribution text (one of the colors Google's attribution rules allow) */
   --color-google-attribution: #5e5e5e;
   --font-google-attribution: Roboto, Arial, sans-serif;
 
-  /* Focus */
-  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.35);
-  --focus-outline: 2px solid var(--color-accent);
+  /* Focus: 2px black with a 2px white gap */
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #0a0a0a;
+  --focus-outline: 2px solid #0a0a0a;
 
-  /* Radius */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  /* Radius: inputs 14px, cards 20px, big cards 24px, buttons and chips pills */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
 
-  /* Shadows: soft and layered */
-  --shadow-sm: 0 1px 2px rgba(20, 26, 46, 0.06);
-  --shadow-card: 0 1px 2px rgba(20, 26, 46, 0.05), 0 4px 16px rgba(20, 26, 46, 0.06);
-  --shadow-card-hover: 0 2px 4px rgba(20, 26, 46, 0.06), 0 12px 32px rgba(20, 26, 46, 0.1);
-  --shadow-hero: 0 2px 6px rgba(42, 37, 117, 0.05), 0 20px 48px rgba(42, 37, 117, 0.1);
-  --shadow-button: 0 4px 14px rgba(79, 70, 229, 0.28);
+  /* Shadows: almost none (a 1px line does the work) */
+  --shadow-sm: none;
+  --shadow-card: 0 1px 2px rgba(10, 10, 10, 0.04);
+  --shadow-card-hover: 0 4px 16px rgba(10, 10, 10, 0.06);
+  --shadow-hero: 0 1px 2px rgba(10, 10, 10, 0.04);
+  --shadow-button: none;
 
   /* Spacing (4px scale) */
   --space-1: 4px;
@@ -87,19 +96,21 @@
   --wide-width: 1240px;
   --header-height: 64px;
   --sidebar-width: 248px;
-  /* Sidebar: deeper than the brand indigo, with white text. */
-  --sidebar-bg: linear-gradient(180deg, #1b1846 0%, #24206a 55%, #2a2575 100%);
-  --sidebar-text-muted: rgba(255, 255, 255, 0.78);
+  /* Sidebar: near-black charcoal with white text. */
+  --sidebar-bg: #141414;
+  --sidebar-text-muted: rgba(255, 255, 255, 0.74);
 
   /* Typography */
-  --font-sans: 'Inter', 'Heebo', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-sans: 'Heebo', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
   --font-size-xl: 1.75rem;
   --font-size-2xl: 2.25rem;
-  --font-weight-heading: 700;
+  --font-weight-heading: 800;
+  --font-display: 'Heebo', 'Inter', system-ui, sans-serif;
+  --letter-spacing-display: -0.025em;
   --line-height-body: 1.6;
   --line-height-heading: 1.2;
 
@@ -108,37 +119,6 @@
   --duration-fast: 150ms;
   --duration-base: 220ms;
   --duration-slow: 300ms;
-
-  /* Dark auth screens (login / register): deep-blue page, light glass card */
-  --auth-bg-deep: #0b1230;
-  --auth-bg-mid: #1b1f6b;
-  --auth-bg-edge: #2b3fd6;
-  --auth-bg:
-    radial-gradient(
-      120% 90% at 50% 45%,
-      var(--auth-bg-deep) 0%,
-      var(--auth-bg-mid) 62%,
-      var(--auth-bg-edge) 115%
-    ),
-    var(--auth-bg-deep);
-  --auth-glow-indigo: rgba(99, 102, 241, 0.55);
-  --auth-glow-sky: rgba(56, 189, 248, 0.38);
-  --auth-glow-violet: rgba(168, 85, 247, 0.32);
-  --auth-dots: rgba(255, 255, 255, 0.09);
-  --auth-card-bg: rgba(255, 255, 255, 0.94);
-  --auth-card-border: rgba(255, 255, 255, 0.7);
-  --auth-card-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 64px rgba(5, 8, 30, 0.55),
-    0 0 90px rgba(99, 102, 241, 0.35);
-  --auth-glass: rgba(255, 255, 255, 0.08);
-  --auth-glass-border: rgba(255, 255, 255, 0.18);
-  --auth-globe-ocean-light: #7cc4ff;
-  --auth-globe-ocean: #2f6bf0;
-  --auth-globe-ocean-deep: #1a2f9e;
-  --auth-globe-land: #e6f4ff;
-  --auth-globe-line: rgba(224, 242, 254, 0.35);
-  --auth-globe-route: #7dd3fc;
-  --auth-globe-halo: rgba(56, 189, 248, 0.45);
 }
 
 *,
@@ -151,14 +131,7 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-/*
- * Auth screens are dark edge to edge: no light body showing around or under them.
- * index.html marks /login before the app has rendered, so the first paint is dark too.
- */
-html:has(.login-page),
-html:has(.login-page) body,
-html[data-auth-screen]:not(:has(#root > *)),
-html[data-auth-screen]:not(:has(#root > *)) body {
+body {
   background: var(--auth-bg-deep);
 }
 
@@ -178,9 +151,10 @@ body {
 h1,
 h2,
 h3 {
+  font-family: var(--font-display);
   font-weight: var(--font-weight-heading);
   line-height: var(--line-height-heading);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 a {
@@ -205,9 +179,9 @@ svg {
   gap: var(--space-2);
   min-height: 44px;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   border: 1px solid transparent;
   padding: var(--space-3) var(--space-5);
   text-decoration: none;
@@ -236,7 +210,7 @@ svg {
   box-shadow: none;
 }
 
-/* Primary: the gradient call-to-action */
+/* Primary: solid black pill */
 .btn-primary {
   color: var(--color-accent-contrast);
   background: var(--gradient-primary);
@@ -246,14 +220,13 @@ svg {
 .btn-primary:hover:not(:disabled) {
   color: var(--color-accent-contrast);
   background: var(--gradient-primary-hover);
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.34);
 }
 
 /* Secondary: outlined */
 .btn-secondary {
-  color: var(--color-accent);
+  color: var(--color-ink);
   background: var(--color-surface);
-  border-color: var(--color-accent-soft-strong);
+  border-color: var(--color-ink);
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -273,7 +246,7 @@ svg {
   color: var(--color-accent-hover);
 }
 
-/* Danger: outlined red, filled on hover (both pass AA) */
+/* Danger: calm red outline, a light red background on hover (used only for delete) */
 .btn-danger {
   color: var(--color-error);
   background: var(--color-surface);
@@ -281,15 +254,15 @@ svg {
 }
 
 .btn-danger:hover:not(:disabled) {
-  color: var(--color-surface);
-  background: var(--color-error);
+  color: var(--color-error);
+  background: var(--color-error-soft);
 }
 
 .btn-sm {
-  min-height: 36px;
-  padding: var(--space-2) var(--space-3);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
   font-size: var(--font-size-sm);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
 }
 
 /* ---------- Layout ---------- */
@@ -330,17 +303,13 @@ svg {
   border-radius: var(--radius-sm);
 }
 
+/* Flat light gray with a soft pulse (no gradient, no tint); still with reduced motion. */
 .skeleton::after {
   content: '';
   position: absolute;
   inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.7) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  background: #ffffff;
+  opacity: 0;
   animation: shimmer 1.4s ease-in-out infinite;
 }
 
@@ -356,8 +325,8 @@ svg {
 }
 
 @keyframes shimmer {
-  to {
-    transform: translateX(100%);
+  50% {
+    opacity: 0.45;
   }
 }
 
