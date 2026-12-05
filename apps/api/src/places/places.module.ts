@@ -44,6 +44,13 @@ import { PlacesProvider } from './places.provider';
     },
     PlaceDetailsService,
   ],
-  exports: [PlacesProvider, GeocodingService, HotelAutocompleteService, PlaceDetailsService],
+  exports: [
+    PlacesProvider,
+    GeocodingService,
+    HotelAutocompleteService,
+    PlaceDetailsService,
+    // For the schedule's place lookup (same quota and key handling).
+    GoogleApiClient,
+  ],
 })
 export class PlacesModule {}

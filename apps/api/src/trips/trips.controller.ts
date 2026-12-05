@@ -16,7 +16,7 @@ import {
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { SkipThrottle } from '@nestjs/throttler';
+import { OnlyThrottle } from '../common/guards/only-throttle';
 import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { ParsePlaceIdPipe } from '../common/pipes/parse-place-id.pipe';
@@ -63,7 +63,7 @@ export class TripsController {
   @Post(':id/places/descriptions')
   @HttpCode(200)
   @UseGuards(UserThrottlerGuard)
-  @SkipThrottle({ auth: true, destinations: true, details: true, photos: true })
+  @OnlyThrottle('descriptions')
   async placeDescriptions(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
@@ -82,7 +82,7 @@ export class TripsController {
    */
   @Get(':id/places/:placeId/details')
   @UseGuards(UserThrottlerGuard)
-  @SkipThrottle({ auth: true, destinations: true, descriptions: true, photos: true })
+  @OnlyThrottle('details')
   async placeDetailsFor(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
@@ -103,7 +103,7 @@ export class TripsController {
    */
   @Get(':id/places/:placeId/photos/:index')
   @UseGuards(UserThrottlerGuard)
-  @SkipThrottle({ auth: true, destinations: true, descriptions: true, details: true })
+  @OnlyThrottle('photos')
   async placePhoto(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,

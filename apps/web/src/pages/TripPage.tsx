@@ -5,6 +5,8 @@ import { getTrip, type Trip } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
 import { AttractionsBank } from '../components/AttractionsBank';
+import { ScheduleDock } from '../components/schedule/ScheduleDock';
+import { ScheduleProvider } from '../components/schedule/ScheduleProvider';
 import { DeleteTripButton } from '../components/DeleteTripButton';
 import { HeroPhoto, PhotoCredit } from '../components/destinations/DestinationPhoto';
 import { useDestinationImage } from '../components/destinations/useDestinationImage';
@@ -64,7 +66,10 @@ function TripView({ id }: { id: string }) {
   return (
     <>
       <AppHeader />
-      <main className="page trip-page" dir="rtl">
+      <main
+        className={`page trip-page${state.status === 'ready' ? ' has-schedule' : ''}`}
+        dir="rtl"
+      >
         {state.status === 'loading' && (
           <div className="trip-page-skeleton" role="status">
             <span className="sr-only">טוען טיול…</span>
@@ -103,11 +108,16 @@ function TripView({ id }: { id: string }) {
           </section>
         )}
 
-        {state.status === 'ready' && (
-          <>
-            <TripDetails trip={state.trip} />
-            {token && <AttractionsBank token={token} tripId={state.trip._id} />}
-          </>
+        {state.status === 'ready' && token && (
+          <ScheduleProvider token={token} trip={state.trip}>
+            <div className="trip-layout">
+              <div className="trip-main">
+                <TripDetails trip={state.trip} />
+                <AttractionsBank token={token} tripId={state.trip._id} />
+              </div>
+              <ScheduleDock tripId={state.trip._id} />
+            </div>
+          </ScheduleProvider>
         )}
       </main>
     </>

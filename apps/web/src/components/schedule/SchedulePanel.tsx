@@ -1,0 +1,435 @@
+import { useDroppable } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { type KeyboardEvent, useId, useRef, useState } from 'react';
+import type { Place } from '../../api/trips';
+import { BADGE_TOOLTIPS } from '../../i18n/badge-tooltips';
+import { formatDistance } from '../../utils/format';
+import { mapsUrl } from '../../utils/places';
+import { dayCounts, dayItems, MAX_NOTE_LENGTH, type ScheduleEntry } from '../../utils/schedule';
+import { BadgeTooltip } from '../BadgeTooltip';
+import { CategoryDot } from '../CategoryDot';
+import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
+import { CloseIcon, NoteIcon, SendIcon, TrashIcon } from '../icons/Icons';
+import { DayMenu } from './DayMenu';
+import { activitiesText } from './labels';
+import { type DragData, type DropData, useSchedule } from './schedule-context';
+
+type Props = {
+  tripId: string;
+  /** Collapse (desktop) or close (mobile drawer). */
+  onHide: () => void;
+  hideLabel: string;
+  titleId?: string;
+};
+
+/** The schedule: day tabs, the day's list (sortable), and the save status. */
+export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
+  const schedule = useSchedule();
+  const fallbackTitleId = useId();
+  const listId = useId();
+  const [openPlace, setOpenPlace] = useState<Place | null>(null);
+  const { days, activeDay, items } = schedule;
+  const counts = dayCounts(items, days.length);
+  const list = dayItems(items, activeDay);
+  const timedCount = list.filter((item) => item.time).length;
+  const day = days[activeDay];
+
+  return (
+    <div className="sp" dir="rtl">
+      <header className="sp-header">
+        <div>
+          <h2 id={titleId ?? fallbackTitleId} className="sp-title">
+            הלוז שלי
+          </h2>
+          <p className="sp-subtitle">{activitiesText(items.length)}</p>
+        </div>
+        <button type="button" className="sp-icon-btn" aria-label={hideLabel} onClick={onHide}>
+          <CloseIcon size={18} />
+        </button>
+      </header>
+
+      {schedule.droppedCount > 0 && (
+        <p className="sp-notice" role="status">
+          <span>
+            {schedule.droppedCount === 1
+              ? 'פעילות אחת הוסרה כי היום שלה כבר לא בטיול'
+              : `${schedule.droppedCount} פעילויות הוסרו כי הימים שלהן כבר לא בטיול`}
+          </span>
+          <button
+            type="button"
+            className="sp-icon-btn sp-notice-close"
+            aria-label="סגירת ההודעה"
+            onClick={schedule.dismissDropped}
+          >
+            <CloseIcon size={14} />
+          </button>
+        </p>
+      )}
+
+      {schedule.status === 'loading' && (
+        <div className="sp-body" role="status">
+          <span className="sr-only">טוען את הלוז…</span>
+          <div className="sp-tabs" aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="skeleton sp-tab-skeleton" />
+            ))}
+          </div>
+          <ul className="sp-list" aria-hidden="true">
+            {[0, 1].map((i) => (
+              <li key={i} className="sp-row sp-row-skeleton">
+                <span className="skeleton skeleton-line" style={{ width: '60%' }} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {schedule.status === 'error' && (
+        <div className="sp-body sp-load-error">
+          <p>טעינת הלוז נכשלה</p>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={schedule.reload}>
+            נסה שוב
+          </button>
+        </div>
+      )}
+
+      {schedule.status === 'ready' && day && (
+        <div className="sp-body">
+          <DayTabs counts={counts} listId={listId} />
+          <div className="sp-day-head">
+            <h3 className="sp-day-title">{day.label}</h3>
+            {list.length > 1 && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost sp-sort"
+                disabled={timedCount === 0}
+                title={timedCount === 0 ? 'הוסיפו שעה לפחות לפעילות אחת' : undefined}
+                onClick={() => schedule.sortByTime(activeDay)}
+              >
+                סדר לפי שעה
+              </button>
+            )}
+          </div>
+          <DayList
+            id={listId}
+            dayIndex={activeDay}
+            list={list}
+            counts={counts}
+            onOpen={setOpenPlace}
+          />
+        </div>
+      )}
+
+      <footer className="sp-footer">
+        <SaveStatus />
+        <BadgeTooltip className="btn btn-primary sp-ready" text={BADGE_TOOLTIPS.tripReady}>
+          <SendIcon size={16} />
+          הטיול מוכן
+          <span className="sr-only"> (עוד לא זמין)</span>
+        </BadgeTooltip>
+      </footer>
+
+      {openPlace && (
+        <PlaceDetailsDialog
+          tripId={tripId}
+          place={openPlace}
+          mapUrl={mapsUrl(openPlace)}
+          onClose={() => setOpenPlace(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SaveStatus() {
+  const { saveStatus, retrySave } = useSchedule();
+  if (saveStatus === 'failed') {
+    return (
+      <p className="sp-save sp-save-failed" role="alert">
+        <button type="button" className="sp-retry" onClick={retrySave}>
+          השמירה נכשלה, נסה שוב
+        </button>
+      </p>
+    );
+  }
+  return (
+    <p className="sp-save" role="status">
+      {saveStatus === 'saving' ? 'שומר...' : saveStatus === 'saved' ? 'נשמר' : ''}
+    </p>
+  );
+}
+
+/** One tab per day (a drop target too). Arrows move between tabs. */
+function DayTabs({ counts, listId }: { counts: number[]; listId: string }) {
+  const { days, activeDay, setActiveDay } = useSchedule();
+  const tabsRef = useRef<HTMLDivElement>(null);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // RTL: the next day is to the left.
+    const step = event.key === 'ArrowLeft' ? 1 : event.key === 'ArrowRight' ? -1 : 0;
+    let next = activeDay + step;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = days.length - 1;
+    else if (step === 0) return;
+    event.preventDefault();
+    next = (next + days.length) % days.length;
+    setActiveDay(next);
+    tabsRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  }
+
+  return (
+    <div
+      ref={tabsRef}
+      className="sp-tabs"
+      role="tablist"
+      aria-label="ימי הטיול"
+      onKeyDown={handleKeyDown}
+    >
+      {days.map((day) => (
+        <DayTab
+          key={day.index}
+          dayIndex={day.index}
+          label={day.label}
+          count={counts[day.index] ?? 0}
+          selected={day.index === activeDay}
+          listId={listId}
+          onSelect={() => setActiveDay(day.index)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function DayTab(props: {
+  dayIndex: number;
+  label: string;
+  count: number;
+  selected: boolean;
+  listId: string;
+  onSelect: () => void;
+}) {
+  const { dragging } = useSchedule();
+  const data: DropData = { kind: 'day', dayIndex: props.dayIndex };
+  const { setNodeRef, isOver } = useDroppable({ id: `day:${props.dayIndex}`, data });
+
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      role="tab"
+      id={`${props.listId}-tab-${props.dayIndex}`}
+      aria-selected={props.selected}
+      aria-controls={props.listId}
+      tabIndex={props.selected ? 0 : -1}
+      className={`sp-tab${isOver && dragging ? ' is-over' : ''}`}
+      onClick={props.onSelect}
+    >
+      <span className="sp-tab-label">{props.label}</span>
+      <span className="sp-tab-count" aria-hidden="true">
+        {props.count}
+      </span>
+      <span className="sr-only">, {activitiesText(props.count)}</span>
+    </button>
+  );
+}
+
+function DayList(props: {
+  id: string;
+  dayIndex: number;
+  list: ScheduleEntry[];
+  counts: number[];
+  onOpen: (place: Place) => void;
+}) {
+  const { dragging } = useSchedule();
+  const data: DropData = { kind: 'list', dayIndex: props.dayIndex };
+  const { setNodeRef, isOver } = useDroppable({ id: `list:${props.dayIndex}`, data });
+  const ids = props.list.map((item) => `item:${item.placeId}`);
+
+  return (
+    <div
+      ref={setNodeRef}
+      id={props.id}
+      role="tabpanel"
+      aria-labelledby={`${props.id}-tab-${props.dayIndex}`}
+      className={`sp-drop${dragging ? ' is-dragging' : ''}${isOver && dragging ? ' is-over' : ''}`}
+    >
+      {props.list.length === 0 ? (
+        <p className="sp-empty">גררו לכאן אטרקציות מהבנק או לחצו הוסף ליום</p>
+      ) : (
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+          <ol className="sp-list">
+            {props.list.map((item, index) => (
+              <ScheduleRow
+                key={item.placeId}
+                item={item}
+                position={index + 1}
+                counts={props.counts}
+                onOpen={props.onOpen}
+              />
+            ))}
+          </ol>
+        </SortableContext>
+      )}
+    </div>
+  );
+}
+
+function ScheduleRow(props: {
+  item: ScheduleEntry;
+  position: number;
+  counts: number[];
+  onOpen: (place: Place) => void;
+}) {
+  const { item } = props;
+  const schedule = useSchedule();
+  const place = schedule.places.get(item.placeId);
+  const missing = schedule.missing.get(item.placeId);
+  const name = place?.name ?? (missing === 'unavailable' ? 'המקום כבר לא זמין' : 'מקום');
+  const data: DragData = { kind: 'item', placeId: item.placeId, dayIndex: item.dayIndex };
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    attributes,
+    listeners,
+    transform,
+    transition,
+    isDragging,
+    isOver,
+  } = useSortable({ id: `item:${item.placeId}`, data: { ...data } as DragData & DropData });
+  const [noteOpen, setNoteOpen] = useState(Boolean(item.note));
+  const [timeOpen, setTimeOpen] = useState(false);
+  const noteId = useId();
+  // A card dragged from the bank onto this row goes in before it.
+  const showDropLine = isOver && schedule.dragging?.kind === 'bank';
+
+  return (
+    <li
+      ref={setNodeRef}
+      className={`sp-row${isDragging ? ' is-dragging' : ''}${showDropLine ? ' is-drop-target' : ''}`}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+    >
+      <div className="sp-row-main">
+        <button
+          ref={setActivatorNodeRef}
+          type="button"
+          className="sp-handle"
+          {...attributes}
+          {...listeners}
+          aria-label={`גרירה: ${place?.name ?? 'פעילות'} (מקום ${props.position})`}
+        >
+          <GripIcon />
+        </button>
+
+        {place ? (
+          <>
+            <CategoryDot category={place.category} />
+            <button
+              type="button"
+              className="sp-name"
+              dir="auto"
+              aria-haspopup="dialog"
+              onClick={() => props.onOpen(place)}
+            >
+              {place.name}
+            </button>
+            <span className="sp-distance">{formatDistance(place.distanceMeters)}</span>
+          </>
+        ) : missing ? (
+          <span className="sp-missing">
+            {missing === 'unavailable' ? 'המקום כבר לא זמין' : 'לא הצלחנו לטעון את המקום'}
+          </span>
+        ) : (
+          <span className="sp-resolving" role="status">
+            <span className="sr-only">טוען את פרטי המקום…</span>
+            <span className="skeleton skeleton-line" aria-hidden="true" />
+          </span>
+        )}
+
+        <button
+          type="button"
+          className="sp-icon-btn sp-remove"
+          aria-label={`הסר את ${place?.name ?? name} מהלוז`}
+          onClick={() => schedule.remove(item.placeId)}
+        >
+          <TrashIcon size={16} />
+        </button>
+      </div>
+
+      <div className="sp-row-tools">
+        {timeOpen || item.time ? (
+          <label className="sp-time">
+            <span className="sr-only">שעה</span>
+            <input
+              type="time"
+              value={item.time ?? ''}
+              // Focus only when opened by the "הוסף שעה" button.
+              autoFocus={timeOpen && !item.time}
+              onChange={(event) => schedule.setTime(item.placeId, event.target.value || undefined)}
+              onBlur={() => setTimeOpen(false)}
+            />
+          </label>
+        ) : (
+          <button type="button" className="sp-chip" onClick={() => setTimeOpen(true)}>
+            הוסף שעה
+          </button>
+        )}
+        <button
+          type="button"
+          className="sp-chip"
+          aria-expanded={noteOpen}
+          aria-controls={noteId}
+          onClick={() => setNoteOpen((open) => !open)}
+        >
+          <NoteIcon size={13} />
+          {item.note ? 'הערה' : 'הוסף הערה'}
+        </button>
+        {schedule.days.length > 1 && (
+          <DayMenu
+            className="sp-chip"
+            days={schedule.days}
+            counts={props.counts}
+            currentDay={item.dayIndex}
+            onPick={(dayIndex) => schedule.move(item.placeId, dayIndex)}
+          >
+            העבר ליום...
+          </DayMenu>
+        )}
+      </div>
+
+      {noteOpen && (
+        <div className="sp-note" id={noteId}>
+          <label className="sr-only" htmlFor={`${noteId}-input`}>
+            הערה ל{place?.name ?? 'פעילות'}
+          </label>
+          <input
+            id={`${noteId}-input`}
+            className="field-input sp-note-input"
+            type="text"
+            dir="auto"
+            maxLength={MAX_NOTE_LENGTH}
+            placeholder="למשל: להזמין כרטיסים מראש"
+            value={item.note ?? ''}
+            onChange={(event) => schedule.setNote(item.placeId, event.target.value)}
+          />
+          <span className="sp-note-count" aria-hidden="true">
+            {(item.note ?? '').length}/{MAX_NOTE_LENGTH}
+          </span>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function GripIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      {[6, 12, 18].map((y) => (
+        <g key={y}>
+          <circle cx="9" cy={y} r="1.6" />
+          <circle cx="15" cy={y} r="1.6" />
+        </g>
+      ))}
+    </svg>
+  );
+}

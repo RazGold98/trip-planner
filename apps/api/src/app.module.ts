@@ -39,6 +39,9 @@ import { UsersModule } from './users/users.module';
           // Place details and photos (expensive Google tiers): per user, on top of the daily caps.
           { name: 'details', ttl: 60_000, limit: 20 },
           { name: 'photos', ttl: 60_000, limit: 60 },
+          // Schedule autosave and restoring saved places.
+          { name: 'schedule', ttl: 60_000, limit: 60 },
+          { name: 'resolve', ttl: 60_000, limit: 20 },
           // AI place descriptions: one LLM call per request, so a small per-user limit.
           { name: 'descriptions', ttl: 60_000, limit: 10 },
         ],

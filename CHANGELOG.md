@@ -4,6 +4,15 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 4: Deployment
 
+### 4.1 Trip schedule (2026-12-05)
+
+1. Added a schedule to the trip page: a panel on the left with a tab for every day of the trip (for example "יום ה׳ 10.12", with how many activities it has). Drag an attraction card onto the day's list or onto a day tab, or use "הוסף ליום" on the card or in the details window. Inside a day, drag rows by their handle to reorder them (also with the keyboard), and each row has an optional time, a short note (up to 200 characters), "העבר ליום..." and remove. "סדר לפי שעה" puts the timed activities in order. Cards already in the schedule show "בלוז · יום N" and offer "הסר מהלוז".
+2. On computers the panel stays in view while scrolling and can be collapsed (the choice is remembered). Below 1100px it opens as a sheet from the bottom with the floating "הלוז שלי" button, which shows the number of activities. The "הטיול מוכן" button is shown, disabled, with a note that sending the schedule to the Telegram bot is coming soon.
+3. Changes save by themselves less than a second after the last edit, one save at a time, with "שומר..." / "נשמר" / "השמירה נכשלה, נסה שוב" (with a retry button). Unsaved changes are kept after a failed save and are sent when the page is hidden or closed. If the schedule was changed somewhere else, the page loads the newer one and says so.
+4. Added `GET` and `PUT /trips/:id/schedule` (trip owner only; saving is limited to 60 a minute per user). Only the Google place id and the user's own choices (day, order, time, note) are stored, in a new `trip_schedules` collection: up to 60 activities per trip, 15 per day, each place once. Each save carries the version it was based on, and an older version is answered with 409 and the current schedule. When the trip's dates are shortened, activities on removed days are dropped and the page says how many once. Deleting a trip deletes its schedule.
+5. Added `POST /trips/:id/places/resolve` (up to 10 place ids, only places already in the trip's schedule, 20 requests a minute per user) to restore names for saved activities that neither the server's short memory nor the loaded attractions list has. It asks Google only for the name, location, type, status and Maps link, keeps the answer in memory for 10 minutes, and has its own daily cap, `GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY` (default 40). A place that closed shows "המקום כבר לא זמין".
+6. Added `@dnd-kit/core`, `@dnd-kit/sortable` and `@dnd-kit/utilities` (MIT) for drag and drop with mouse, touch (long press) and keyboard, with Hebrew screen reader instructions and announcements, and without animations when the system asks for reduced motion.
+
 ### 4.0a Fix API rewrite query parameter (2026-12-03)
 
 1. Fixed hotel search and the attractions list returning 400 "property path should not exist" on the deployed site. The Vercel `/api` rewrite used `$1` in its destination while its source named the captured path `:path*`, so Vercel added the unused name as an extra `?path=...` query parameter, which the API rejects. The destination now uses `:path*`, as in Vercel's own example.

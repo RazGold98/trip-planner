@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PlacesModule } from '../places/places.module';
 import { DescriptionModule } from '../descriptions/description.module';
+import { ScheduleController } from '../schedule/schedule.controller';
+import { ScheduleModule } from '../schedule/schedule.module';
 import { SearchPlanModule } from '../search-plan/search-plan.module';
 import { LocationService } from './location.service';
 import { TripLocation, TripLocationSchema } from './trip-location.schema';
@@ -18,8 +20,9 @@ import { TripsService } from './trips.service';
     PlacesModule,
     SearchPlanModule,
     DescriptionModule,
+    ScheduleModule,
   ],
-  controllers: [TripsController],
+  controllers: [TripsController, ScheduleController],
   providers: [TripsService, LocationService],
 })
 export class TripsModule {}

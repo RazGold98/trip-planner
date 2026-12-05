@@ -9,7 +9,11 @@ import {
   restaurantSubcategoryLabel,
 } from '../i18n/trip-labels';
 import { formatDistance, formatRating, formatRatingCount } from '../utils/format';
-import { filterPlaces } from '../utils/places';
+import { filterPlaces, mapsUrl } from '../utils/places';
+import { CategoryDot } from './CategoryDot';
+import { DraggablePlace } from './schedule/DraggablePlace';
+import { ScheduleButton, ScheduledBadge } from './schedule/ScheduleButton';
+import { useSchedule } from './schedule/schedule-context';
 import { BADGE_TOOLTIPS } from '../i18n/badge-tooltips';
 import { BadgeTooltip } from './BadgeTooltip';
 import { PlaceDetailsDialog } from './PlaceDetailsDialog';
@@ -62,16 +66,6 @@ type PlacesState =
 /** Interest order from the form groups; categories we don't know go last. */
 const CATEGORY_ORDER = interestGroups.flatMap((group) => group.interests);
 
-/** Interest -> its group key (sights, outdoors, food, nightlife, other), for the color dot. */
-const GROUP_BY_INTEREST = new Map(
-  interestGroups.flatMap((group) => group.interests.map((interest) => [interest, group.key])),
-);
-
-function CategoryDot({ category }: { category: string }) {
-  const group = GROUP_BY_INTEREST.get(category) ?? 'other';
-  return <span className={`bank-dot bank-dot-${group}`} aria-hidden="true" />;
-}
-
 /** [key, count] pairs for the keys `keyOf` gives, in `order` (unknown keys last). */
 function countBy(
   places: readonly Place[],
@@ -94,13 +88,6 @@ function errorMessage(err: unknown): string {
   if (err instanceof ApiError && err.status === 400) return 'לטיול הזה אין עדיין קואורדינטות';
   if (err instanceof ApiError && err.status === 503) return 'מכסת הבקשות היומית נגמרה, נסה שוב מחר';
   return 'משהו השתבש, נסה שוב';
-}
-
-/** Google Maps link: by place id for Google places, otherwise by coordinates. */
-function mapsUrl(place: Place): string {
-  const params = new URLSearchParams({ api: '1', query: `${place.lat},${place.lng}` });
-  if (place.source === 'google') params.set('query_place_id', place.id);
-  return `https://www.google.com/maps/search/?${params.toString()}`;
 }
 
 type Props = { token: string; tripId: string };
@@ -187,6 +174,13 @@ export function AttractionsBank({ token, tripId }: Props) {
   }, [token, tripId, radiusKm, logout]);
 
   const places = useMemo(() => (state.status === 'ready' ? state.places : []), [state]);
+
+  // The schedule uses the loaded places for its names (no extra request for them).
+  const { reportBankPlaces } = useSchedule();
+  useEffect(() => {
+    if (state.status === 'ready') reportBankPlaces(state.places);
+    else if (state.status === 'error') reportBankPlaces(null);
+  }, [state, reportBankPlaces]);
 
   // Counts are over all loaded places (not the filtered list).
   const categories = useMemo(
@@ -379,8 +373,9 @@ export function AttractionsBank({ token, tripId }: Props) {
         {state.status === 'ready' && visible.length > 0 && (
           <ul className="bank-list">
             {visible.slice(0, shown).map((place, index) => (
-              <li
+              <DraggablePlace
                 key={place.id}
+                place={place}
                 className="bank-place animate-in"
                 // Stagger only the newest page of cards.
                 style={{ '--i': index % PAGE_SIZE } as CSSProperties}
@@ -404,6 +399,7 @@ export function AttractionsBank({ token, tripId }: Props) {
                     </BadgeTooltip>
                   )}
                 </div>
+                <ScheduledBadge placeId={place.id} />
                 {place.personalized && (
                   <BadgeTooltip className="bank-personalized" text={BADGE_TOOLTIPS.personalized}>
                     <SparkleIcon size={13} />
@@ -437,6 +433,7 @@ export function AttractionsBank({ token, tripId }: Props) {
                   </p>
                 )}
                 <div className="bank-place-footer">
+                  <ScheduleButton place={place} />
                   <a
                     className="bank-place-link"
                     href={mapsUrl(place)}
@@ -451,7 +448,7 @@ export function AttractionsBank({ token, tripId }: Props) {
                     <ChevronLeftIcon size={14} />
                   </span>
                 </div>
-              </li>
+              </DraggablePlace>
             ))}
           </ul>
         )}

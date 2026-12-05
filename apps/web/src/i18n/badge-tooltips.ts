@@ -6,4 +6,6 @@ export const BADGE_TOOLTIPS = {
   /** The "hidden places" note above the attractions list. */
   hiddenPlaces:
     'מקומות שסגורים לצמיתות או זמנית, או שאין עליהם מידע אמין מספיק מ-Google, לא מוצגים כדי שתתכנן רק מקומות אמיתיים ופעילים.',
+  /** The disabled "הטיול מוכן" button in the schedule panel. */
+  tripReady: 'בקרוב: שליחת הלוז לבוט הטלגרם יוני מדריך הטיולים',
 } as const;

@@ -1,0 +1,808 @@
+/*
+ * Trip schedule: a sticky panel on the left of the trip page on wide screens
+ * (the second grid column in RTL), a bottom drawer below 1100px.
+ */
+
+/* ---------- Page layout ---------- */
+
+.trip-page.has-schedule {
+  max-width: calc(1080px + 372px + var(--space-5));
+}
+
+.trip-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.trip-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .trip-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Room for the floating button under the last cards. */
+  .trip-page.has-schedule {
+    padding-bottom: calc(var(--space-8) + 56px);
+  }
+}
+
+/* ---------- Desktop dock ---------- */
+
+.schedule-dock {
+  position: sticky;
+  top: calc(var(--header-height) + var(--space-4));
+  width: 372px;
+  max-height: calc(100vh - var(--header-height) - var(--space-4) * 2);
+  max-height: calc(100dvh - var(--header-height) - var(--space-4) * 2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.schedule-dock.is-collapsed {
+  width: auto;
+  overflow: visible;
+}
+
+.schedule-expand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 56px;
+  padding: var(--space-3) var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-brand);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.schedule-expand:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.schedule-expand:focus-visible,
+.schedule-fab:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.schedule-expand-label {
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+}
+
+.schedule-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
+}
+
+.schedule-fab-drop {
+  border-radius: var(--radius-lg);
+  transition: box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.schedule-fab-drop.is-over {
+  box-shadow: 0 0 0 3px var(--color-accent);
+}
+
+/* ---------- Mobile: floating button + bottom sheet ---------- */
+
+.schedule-fab-drop:has(.schedule-fab) {
+  position: fixed;
+  inset-inline-end: var(--space-4);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  z-index: 40;
+  border-radius: var(--radius-pill);
+}
+
+.schedule-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-weight: 700;
+  color: var(--color-accent-contrast);
+  background: var(--gradient-primary);
+  border: none;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.35);
+  cursor: pointer;
+}
+
+.schedule-fab .schedule-count {
+  color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.schedule-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(20, 26, 46, 0.45);
+  animation: sp-fade var(--duration-base) var(--ease-out);
+}
+
+.schedule-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 88vh;
+  max-height: 88dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-surface);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -8px 32px rgba(20, 26, 46, 0.2);
+  animation: sp-rise var(--duration-slow) var(--ease-out);
+}
+
+.schedule-sheet:focus {
+  outline: none;
+}
+
+.schedule-sheet-grip {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin-top: var(--space-2);
+  background: var(--color-border-strong);
+  border-radius: var(--radius-pill);
+}
+
+@media (min-width: 640px) {
+  .schedule-backdrop {
+    justify-content: center;
+  }
+
+  .schedule-sheet {
+    max-width: 560px;
+  }
+}
+
+@keyframes sp-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sp-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* ---------- Panel ---------- */
+
+.sp {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.sp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+
+.sp-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  color: var(--color-brand);
+}
+
+.sp-subtitle {
+  margin: 2px 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.sp-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.sp-icon-btn:hover {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.sp-icon-btn:focus-visible,
+.sp-tab:focus-visible,
+.sp-handle:focus-visible,
+.sp-name:focus-visible,
+.sp-chip:focus-visible,
+.sp-retry:focus-visible,
+.day-menu-item:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.sp-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-warning-soft);
+  border-radius: var(--radius-md);
+}
+
+.sp-notice > span {
+  flex: 1;
+}
+
+.sp-notice-close {
+  width: 28px;
+  height: 28px;
+}
+
+.sp-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.sp-load-error {
+  align-items: flex-start;
+  color: var(--color-error);
+}
+
+/* Day tabs: one row that scrolls sideways. */
+.sp-tabs {
+  display: flex;
+  gap: 6px;
+  padding: var(--space-1) 2px var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  flex-shrink: 0;
+}
+
+.sp-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: var(--space-1) 10px;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.sp-tab:hover {
+  border-color: var(--color-accent);
+}
+
+.sp-tab[aria-selected='true'] {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.sp-tab.is-over {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+.sp-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  background: var(--color-bg-tint);
+  border-radius: var(--radius-pill);
+}
+
+.sp-tab[aria-selected='true'] .sp-tab-count {
+  color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.sp-tab-skeleton {
+  width: 92px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+}
+
+.sp-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 36px;
+}
+
+.sp-day-title {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.sp-sort {
+  min-height: 32px;
+}
+
+/* The day's list: also the drop area for cards. */
+.sp-drop {
+  min-height: 120px;
+  padding: var(--space-1);
+  border: 2px dashed transparent;
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.sp-drop.is-dragging {
+  border-color: var(--color-accent-soft-strong);
+}
+
+.sp-drop.is-over {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.sp-empty {
+  display: grid;
+  place-items: center;
+  min-height: 110px;
+  margin: 0;
+  padding: var(--space-4);
+  font-size: var(--font-size-sm);
+  text-align: center;
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.sp-drop.is-dragging .sp-empty {
+  border-color: transparent;
+}
+
+.sp-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sp-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.sp-row.is-dragging {
+  opacity: 0.4;
+}
+
+/* Where a card from the bank will go (before this row). */
+.sp-row.is-drop-target::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: -6px;
+  height: 3px;
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
+}
+
+.sp-row-skeleton {
+  min-height: 52px;
+  justify-content: center;
+}
+
+.sp-row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sp-row-main .bank-dot {
+  margin: 0;
+}
+
+.sp-handle {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: grab;
+  touch-action: none;
+}
+
+.sp-handle:hover {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.sp-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-name:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.sp-distance {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.sp-missing {
+  flex: 1;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.sp-resolving {
+  flex: 1;
+}
+
+.sp-resolving .skeleton-line {
+  display: block;
+  width: 70%;
+}
+
+.sp-remove {
+  width: 32px;
+  height: 32px;
+}
+
+.sp-remove:hover {
+  color: var(--color-error);
+  background: var(--color-error-soft);
+}
+
+.sp-row-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline-start: 30px;
+}
+
+.sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-bg-tint);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.sp-chip:hover,
+.sp-chip[aria-expanded='true'] {
+  color: var(--color-accent-hover);
+  background: var(--color-accent-soft);
+}
+
+.sp-time input {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-accent-hover);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-soft-strong);
+  border-radius: var(--radius-pill);
+}
+
+.sp-time input:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 1px;
+}
+
+.sp-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-start: 36px;
+}
+
+.sp-note-input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.sp-note-count {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Footer ---------- */
+
+.sp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.sp-save {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.sp-save-failed {
+  color: var(--color-error);
+}
+
+.sp-retry {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-error);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Looks disabled; still focusable so its "coming soon" tooltip can be read. */
+.sp-ready.btn {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ---------- Day menu ---------- */
+
+.day-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 300;
+  min-width: 200px;
+  max-height: min(300px, 60vh);
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px rgba(20, 26, 46, 0.18);
+}
+
+.day-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: start;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.day-menu-item:hover:not(:disabled),
+.day-menu-item:focus-visible {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+.day-menu-item:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.day-menu-count {
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Bank cards and the details dialog ---------- */
+
+/* Above the card's stretched open-button. */
+.bank-place .sp-add {
+  position: relative;
+  z-index: 1;
+  min-height: 32px;
+}
+
+.bank-place {
+  touch-action: manipulation;
+}
+
+.bank-place.is-dragging {
+  opacity: 0.4;
+}
+
+.sp-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  border-radius: var(--radius-pill);
+}
+
+/* ---------- Drag preview and toast ---------- */
+
+.sp-overlay {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 280px;
+  padding: var(--space-2) var(--space-4);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 12px 28px rgba(20, 26, 46, 0.25);
+  cursor: grabbing;
+}
+
+.sp-overlay .bank-dot {
+  margin: 0;
+}
+
+.sp-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+  z-index: 260;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: center;
+  color: #ffffff;
+  background: var(--color-brand);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 8px 24px rgba(20, 26, 46, 0.25);
+  transform: translateX(-50%);
+  animation: sp-toast-in var(--duration-base) var(--ease-out);
+  pointer-events: none;
+}
+
+@media (max-width: 1100px) {
+  /* At the top: clear of the floating button and the drawer. */
+  .sp-toast {
+    top: calc(var(--header-height) + var(--space-3));
+    bottom: auto;
+  }
+}
+
+@keyframes sp-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* Narrow cards: the footer actions wrap as whole buttons, never mid-label. */
+.bank-place-footer {
+  flex-wrap: wrap;
+}
+
+.bank-place-footer .sp-add,
+.bank-place-footer .bank-place-link {
+  white-space: nowrap;
+}

@@ -15,3 +15,10 @@ export function filterPlaces(places: Place[], category: string, subcategory?: st
   }
   return inCategory.filter((place) => place.subcategory === subcategory);
 }
+
+/** Google Maps link: by place id for Google places, otherwise by coordinates. */
+export function mapsUrl(place: Place): string {
+  const params = new URLSearchParams({ api: '1', query: `${place.lat},${place.lng}` });
+  if (place.source === 'google') params.set('query_place_id', place.id);
+  return `https://www.google.com/maps/search/?${params.toString()}`;
+}

@@ -4,11 +4,14 @@ import { formatErrorMessage } from '../utils/errors';
 /** A non-2xx response from the API. `status` is the HTTP status code. */
 export class ApiError extends Error {
   readonly status: number;
+  /** The parsed error body (e.g. the current schedule on a 409). */
+  readonly data: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, data?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -17,6 +20,8 @@ export type ApiRequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
+  /** Lets the request finish after the page is closed (small bodies only). */
+  keepalive?: boolean;
 };
 
 /**
@@ -25,7 +30,7 @@ export type ApiRequestOptions = {
  */
 export async function apiRequest<T>(
   path: string,
-  { token, method = 'GET', body, signal }: ApiRequestOptions,
+  { token, method = 'GET', body, signal, keepalive }: ApiRequestOptions,
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -40,6 +45,7 @@ export async function apiRequest<T>(
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
+    keepalive,
   });
 
   const text = await res.text();
@@ -51,7 +57,11 @@ export async function apiRequest<T>(
       data && typeof data === 'object' && 'message' in data
         ? (data as { message: unknown }).message
         : undefined;
-    throw new ApiError(res.status, formatErrorMessage(message, `שגיאה בבקשה לשרת (${res.status})`));
+    throw new ApiError(
+      res.status,
+      formatErrorMessage(message, `שגיאה בבקשה לשרת (${res.status})`),
+      data,
+    );
   }
 
   return data as T;

@@ -1,5 +1,5 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { SkipThrottle } from '@nestjs/throttler';
+import { OnlyThrottle } from '../common/guards/only-throttle';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import type { DestinationImage } from './destination-image.types';
@@ -10,7 +10,7 @@ import { DestinationImageQuery } from './dto/destination-image.query';
 @Controller('destinations')
 // JwtAuthGuard first, so the rate limit can count per user (30 per minute).
 @UseGuards(JwtAuthGuard, UserThrottlerGuard)
-@SkipThrottle({ auth: true, descriptions: true, details: true, photos: true })
+@OnlyThrottle('destinations')
 export class DestinationsController {
   constructor(private readonly images: DestinationImagesService) {}
 

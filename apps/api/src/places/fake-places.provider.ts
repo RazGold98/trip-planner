@@ -197,6 +197,11 @@ const FAKE_PLACES = [
 
 type FakePlace = (typeof FAKE_PLACES)[number];
 
+/** One fake place by id (with its business status), for the fake place lookup. */
+export function findFakePlace(id: string): FakePlace | undefined {
+  return FAKE_PLACES.find((place) => place.id === id);
+}
+
 /** Splits fake places into verified (as Place) and hidden (id + reason), like Google. */
 function partition(places: FakePlace[], origin: { lat: number; lng: number }): PlaceSearchResult {
   const shown: Place[] = [];

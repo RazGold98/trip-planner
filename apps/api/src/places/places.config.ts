@@ -15,6 +15,12 @@ export const DEFAULT_GOOGLE_MAX_REQUESTS_PER_DAY = 150;
  */
 export const DEFAULT_GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY = 30;
 
+/**
+ * Restoring saved schedule places (Place Details Pro: $17 per 1000 after 5,000 free a
+ * month): one lookup per place, only for places the server no longer has in memory.
+ */
+export const DEFAULT_GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY = 40;
+
 /** Place photos ("Place Details Photos", $7 per 1000 after 1,000 free a month). */
 export const DEFAULT_GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY = 80;
 
@@ -36,6 +42,8 @@ export type PlacesConfig = {
   googleDetailsMaxRequestsPerDay: number;
   /** Daily cap on photo lookups (also counted in googleMaxRequestsPerDay). */
   googlePhotosMaxRequestsPerDay: number;
+  /** Daily cap on schedule place lookups (also counted in googleMaxRequestsPerDay). */
+  googleResolveMaxRequestsPerDay: number;
 };
 
 export function readPlacesConfig(config: ConfigService): PlacesConfig {
@@ -67,6 +75,10 @@ export function readPlacesConfig(config: ConfigService): PlacesConfig {
     googleDetailsMaxRequestsPerDay: positive(
       detailsCap,
       DEFAULT_GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY,
+    ),
+    googleResolveMaxRequestsPerDay: positive(
+      config.get('GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY'),
+      DEFAULT_GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY,
     ),
     googlePhotosMaxRequestsPerDay: positive(
       config.get('GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY'),

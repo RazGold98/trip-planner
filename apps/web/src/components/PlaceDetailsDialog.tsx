@@ -19,6 +19,7 @@ import {
   ExternalLinkIcon,
   StarIcon,
 } from './icons/Icons';
+import { ScheduleButton } from './schedule/ScheduleButton';
 import './PlaceDetailsDialog.css';
 
 const FOCUSABLE =
@@ -195,6 +196,7 @@ export function PlaceDetailsDialog({ tripId, place, mapUrl, onClose }: Props) {
         </div>
 
         <footer className="pd-actions">
+          <ScheduleButton place={place} className="pd-schedule" />
           {details?.websiteUri && (
             <a
               className="btn btn-secondary"
