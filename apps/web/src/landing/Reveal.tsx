@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 /**
  * Fades and slides its content in the first time it scrolls into view. Without
  * IntersectionObserver the content is simply shown; with reduced motion the CSS shows
- * it at once (LandingSections.css).
+ * it at once (LandingPage.css).
  */
 export function Reveal({
   children,
@@ -37,7 +37,7 @@ export function Reveal({
   return (
     <div
       ref={ref}
-      className={`reveal${visible ? ' is-visible' : ''} ${className}`}
+      className={`lp-reveal${visible ? ' is-visible' : ''} ${className}`}
       style={{ '--reveal-delay': `${delay}ms` } as CSSProperties}
     >
       {children}
