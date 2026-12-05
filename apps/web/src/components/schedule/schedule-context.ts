@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { Place } from '../../api/trips';
-import type { ScheduleEntry } from '../../utils/schedule';
+import type { BlockType } from '../../utils/blocks';
+import type { ScheduleEntry, ScheduleError } from '../../utils/schedule';
 import type { TripDay } from '../../utils/trip-days';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
@@ -8,16 +9,18 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 /** Why a scheduled place has no card data: closed on Google, or it could not be loaded. */
 export type MissingReason = 'unavailable' | 'failed';
 
-/** What a drag carries (ids: "bank:<placeId>" / "item:<placeId>"). */
+/**
+ * What a drag carries (ids: "bank:<placeId>" / "item:<key>"). `key` is the schedule
+ * entry's key ("place:<placeId>" or "block:<itemId>").
+ */
 export type DragData =
-  | { kind: 'bank'; placeId: string; place: Place }
-  | { kind: 'item'; placeId: string; dayIndex: number };
+  { kind: 'bank'; placeId: string; place: Place } | { kind: 'item'; key: string; dayIndex: number };
 
-/** Where it can be dropped (ids: "day:<i>", "list:<i>", "item:<placeId>", "fab"). */
+/** Where it can be dropped (ids: "day:<i>", "list:<i>", "item:<key>", "fab"). */
 export type DropData =
   | { kind: 'day'; dayIndex: number }
   | { kind: 'list'; dayIndex: number }
-  | { kind: 'item'; placeId: string; dayIndex: number }
+  | { kind: 'item'; key: string; dayIndex: number }
   | { kind: 'fab' };
 
 export type ScheduleContextValue = {
@@ -37,10 +40,18 @@ export type ScheduleContextValue = {
   droppedCount: number;
   dismissDropped: () => void;
   add: (place: Place, dayIndex: number, index?: number) => boolean;
-  remove: (placeId: string) => void;
-  move: (placeId: string, dayIndex: number, index?: number) => void;
-  setTime: (placeId: string, time: string | undefined) => void;
-  setNote: (placeId: string, note: string) => void;
+  /** Adds a block at the end of the open day (CUSTOM needs a title). */
+  addBlock: (blockType: BlockType, title?: string) => boolean;
+  /** Why the open day takes nothing more (or undefined). */
+  addBlocked: ScheduleError | undefined;
+  /** The calm message for that reason. */
+  limitText: (error: ScheduleError) => string;
+  /** The entry functions take the entry key ("place:<id>" / "block:<itemId>"). */
+  remove: (key: string) => void;
+  move: (key: string, dayIndex: number, index?: number) => void;
+  setTime: (key: string, time: string | undefined) => void;
+  setNote: (key: string, note: string) => void;
+  setTitle: (key: string, title: string) => boolean;
   sortByTime: (dayIndex: number) => void;
   dayOf: (placeId: string) => number | undefined;
   /** The attractions bank tells the schedule which places it loaded. */

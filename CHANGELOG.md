@@ -4,6 +4,12 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 4: Deployment
 
+### 4.2 Schedule blocks (2026-12-05)
+
+1. Added blocks of your own time to the schedule: under each day's list, small buttons add "הגעה מהשדה", "מנוחה" or "שנ״צ" to the end of the open day, and "בלוק חופשי" opens a short field for a title (up to 40 characters; Enter adds, Escape cancels). The same block can be added as many times as needed.
+2. Blocks look different from places (a tinted row with a dashed border and a round icon) but work the same way: time, note, "העבר ליום...", remove, drag to reorder or onto another day's tab, and "סדר לפי שעה" sorts them together with places. A custom block's title can be changed by clicking it. Blocks count toward the 15-per-day and 60-per-trip limits; when a day is full, the buttons are disabled with a short explanation.
+3. The API stores blocks in the same schedule as `{ kind: 'block', blockType, title (custom only), dayIndex, order, time, note }`: only the user's own data, never Google content. Places are now stored with `kind: 'place'`, and items saved before this change (without a kind) still load as places, with no migration. Blocks are never sent to Google and never resolved. Invalid blocks (a custom block without a title, a title on another type, a block with a place id, a place without one) are answered with a clear 400.
+
 ### 4.1 Trip schedule (2026-12-05)
 
 1. Added a schedule to the trip page: a panel on the left with a tab for every day of the trip (for example "יום ה׳ 10.12", with how many activities it has). Drag an attraction card onto the day's list or onto a day tab, or use "הוסף ליום" on the card or in the details window. Inside a day, drag rows by their handle to reorder them (also with the keyboard), and each row has an optional time, a short note (up to 200 characters), "העבר ליום..." and remove. "סדר לפי שעה" puts the timed activities in order. Cards already in the schedule show "בלוז · יום N" and offer "הסר מהלוז".

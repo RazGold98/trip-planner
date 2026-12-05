@@ -806,3 +806,135 @@
 .bank-place-footer .bank-place-link {
   white-space: nowrap;
 }
+
+/* ---------- Blocks (arrival, rest, nap, custom) ---------- */
+
+/* Same row family, but tinted with a dashed border: the user's own time, not a place. */
+.sp-row-block {
+  background: var(--color-accent-soft);
+  border-style: dashed;
+  border-color: var(--color-accent-soft-strong);
+  box-shadow: none;
+}
+
+.sp-block-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-radius: 50%;
+}
+
+.sp-overlay .sp-block-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.sp-block-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--color-brand);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-block-title-edit {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: text;
+}
+
+.sp-block-title-edit:hover {
+  text-decoration: underline dashed;
+}
+
+.sp-block-title-edit:focus-visible,
+.sp-block-btn:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.sp-title-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+/* The "add a block" pills under the day's list. */
+.sp-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.sp-blocks-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sp-block-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  border: 1px dashed var(--color-accent-soft-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.sp-block-btn:hover:not(:disabled),
+.sp-block-btn[aria-expanded='true'] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.sp-block-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sp-custom {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sp-custom-input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.sp-custom .btn {
+  min-height: 36px;
+}
+
+.sp-blocks-limit {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}

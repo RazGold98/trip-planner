@@ -223,3 +223,35 @@ export function HelpCircleIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Airport arrival: a plane coming down to a runway line. */
+export function PlaneLandingIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 20h18" />
+      <path d="M4.5 9.5 6 5l1.6.5 1.5 3.6 4.2 1.2-1.3-6.1 2 .6 3.4 6.6 3 .9a1.7 1.7 0 0 1-.9 3.3L5.6 12.1a2 2 0 0 1-1.1-2.6Z" />
+    </Icon>
+  );
+}
+
+/** Rest: a sofa. */
+export function SofaIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3" />
+      <path d="M3 13a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4Z" />
+      <path d="M6 19v2M18 19v2" />
+    </Icon>
+  );
+}
+
+/** Nap: "zzz". */
+export function ZzzIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 12h6l-6 7h6" />
+      <path d="M13 5h5l-5 6h5" />
+      <path d="M17 15h3l-3 4h3" />
+    </Icon>
+  );
+}

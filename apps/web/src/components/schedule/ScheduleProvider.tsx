@@ -35,10 +35,14 @@ import {
 } from '../../api/schedule';
 import type { Place, Trip } from '../../api/trips';
 import { useAuth } from '../../auth/useAuth';
+import { type BlockType, blockTitle } from '../../utils/blocks';
 import {
+  addBlock as addBlockOp,
+  addError,
   addItem,
   adoptItemIds,
   dayItems,
+  entryKey,
   fromServer,
   MAX_ITEMS_PER_DAY,
   MAX_SCHEDULE_ITEMS,
@@ -48,11 +52,13 @@ import {
   type ScheduleError,
   setNote as setNoteOp,
   setTime as setTimeOp,
+  setTitle as setTitleOp,
   sortDayByTime,
   toPayload,
 } from '../../utils/schedule';
 import { tripDays } from '../../utils/trip-days';
 import { CategoryDot } from '../CategoryDot';
+import { BlockIcon } from './BlockIcon';
 import { AutosaveRunner, type SaveOutcome } from './autosave-runner';
 import {
   type DragData,
@@ -83,6 +89,7 @@ const ERROR_TEXT: Record<ScheduleError, string> = {
   TRIP_FULL: `בלוז כבר יש ${MAX_SCHEDULE_ITEMS} פעילויות, זה המקסימום לטיול`,
   NOT_FOUND: 'המקום כבר לא בלוז',
   BAD_DAY: 'היום הזה לא בטיול',
+  BAD_TITLE: 'כתבו שם לבלוק (עד 40 תווים)',
 };
 
 /** Pointer drags for mouse and pen only; touch has its own sensor (long press). */
@@ -273,7 +280,7 @@ export function ScheduleProvider({ token, trip, children }: Props) {
   useEffect(() => {
     if (status !== 'ready') return;
     const todo = items
-      .map((item) => item.placeId)
+      .flatMap((item) => (item.kind === 'place' ? [item.placeId] : []))
       .filter((id) => !places.has(id) && !missing.has(id));
     if (todo.length === 0) return;
 
@@ -371,9 +378,31 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     [commit, days.length, dayLabel, learnPlaces, notify],
   );
 
+  /** A new block at the end of the open day; the page makes its id (the server keeps it). */
+  const addBlock = useCallback(
+    (blockType: BlockType, title?: string) => {
+      const day = Math.min(activeDay, Math.max(0, days.length - 1));
+      const result = addBlockOp(
+        itemsRef.current,
+        { itemId: crypto.randomUUID(), blockType, title },
+        day,
+        days.length,
+      );
+      if (result.error) {
+        notify(ERROR_TEXT[result.error]);
+        return false;
+      }
+      commit(result.items);
+      const name = blockTitle({ blockType, title: title?.trim() });
+      setLiveText(`${name} נוסף ל${dayLabel(day)}`);
+      return true;
+    },
+    [activeDay, commit, dayLabel, days.length, notify],
+  );
+
   const move = useCallback(
-    (placeId: string, dayIndex: number, index?: number) => {
-      const result = moveItem(itemsRef.current, placeId, dayIndex, days.length, index);
+    (key: string, dayIndex: number, index?: number) => {
+      const result = moveItem(itemsRef.current, key, dayIndex, days.length, index);
       if (result.error) {
         notify(ERROR_TEXT[result.error]);
         return;
@@ -383,18 +412,26 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     [commit, days.length, notify],
   );
 
-  const remove = useCallback(
-    (placeId: string) => commit(removeItem(itemsRef.current, placeId)),
-    [commit],
-  );
+  const remove = useCallback((key: string) => commit(removeItem(itemsRef.current, key)), [commit]);
   const setTime = useCallback(
-    (placeId: string, time: string | undefined) =>
-      commit(setTimeOp(itemsRef.current, placeId, time)),
+    (key: string, time: string | undefined) => commit(setTimeOp(itemsRef.current, key, time)),
     [commit],
   );
   const setNote = useCallback(
-    (placeId: string, note: string) => commit(setNoteOp(itemsRef.current, placeId, note)),
+    (key: string, note: string) => commit(setNoteOp(itemsRef.current, key, note)),
     [commit],
+  );
+  const setTitle = useCallback(
+    (key: string, title: string) => {
+      const result = setTitleOp(itemsRef.current, key, title);
+      if (result.error) {
+        notify(ERROR_TEXT[result.error]);
+        return false;
+      }
+      commit(result.items);
+      return true;
+    },
+    [commit, notify],
   );
   const sortByTime = useCallback(
     (dayIndex: number) => commit(sortDayByTime(itemsRef.current, dayIndex)),
@@ -406,7 +443,16 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     [days.length],
   );
 
-  const nameOf = useCallback((placeId: string) => places.get(placeId)?.name ?? 'המקום', [places]);
+  /** A readable name for an entry key (a place's name or a block's title). */
+  const nameOf = useCallback(
+    (key: string) => {
+      const entry = itemsRef.current.find((item) => entryKey(item) === key);
+      if (entry?.kind === 'block') return blockTitle(entry);
+      if (entry?.kind === 'place') return places.get(entry.placeId)?.name ?? 'המקום';
+      return 'הפריט';
+    },
+    [places],
+  );
 
   // ---- Drag and drop ----
 
@@ -428,19 +474,17 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     const dayIndex = target.kind === 'fab' ? activeDay : target.dayIndex;
     const list = dayItems(itemsRef.current, dayIndex);
     const index =
-      target.kind === 'item'
-        ? list.findIndex((item) => item.placeId === target.placeId)
-        : undefined;
+      target.kind === 'item' ? list.findIndex((item) => entryKey(item) === target.key) : undefined;
 
     if (source.kind === 'bank') {
       add(source.place, dayIndex, index === -1 ? undefined : index);
       return;
     }
-    if (target.kind === 'item' && target.placeId === source.placeId) return;
+    if (target.kind === 'item' && target.key === source.key) return;
     if (target.kind !== 'item' && source.dayIndex === dayIndex && target.kind !== 'day') return;
-    move(source.placeId, dayIndex, index === -1 ? undefined : index);
+    move(source.key, dayIndex, index === -1 ? undefined : index);
     if (dayIndex !== source.dayIndex) {
-      const text = `${nameOf(source.placeId)} הועבר ל${dayLabel(dayIndex)}`;
+      const text = `${nameOf(source.key)} הועבר ל${dayLabel(dayIndex)}`;
       if (target.kind === 'day') notify(text);
       else setLiveText(text);
     }
@@ -449,7 +493,8 @@ export function ScheduleProvider({ token, trip, children }: Props) {
   const announcements: Announcements = {
     onDragStart: ({ active }) => {
       const data = active.data.current as DragData | undefined;
-      return data ? `התחלתם לגרור את ${nameOf(data.placeId)}.` : undefined;
+      if (!data) return undefined;
+      return `התחלתם לגרור את ${data.kind === 'bank' ? data.place.name : nameOf(data.key)}.`;
     },
     onDragOver: ({ over }) => {
       const target = over?.data.current as DropData | undefined;
@@ -458,7 +503,7 @@ export function ScheduleProvider({ token, trip, children }: Props) {
       if (target.kind === 'day' || target.kind === 'list')
         return `מעל ${dayLabel(target.dayIndex)}.`;
       const position = dayItems(itemsRef.current, target.dayIndex).findIndex(
-        (item) => item.placeId === target.placeId,
+        (item) => entryKey(item) === target.key,
       );
       return `מקום ${position + 1} ב${dayLabel(target.dayIndex)}.`;
     },
@@ -466,7 +511,9 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     onDragEnd: () => undefined,
     onDragCancel: ({ active }) => {
       const data = active.data.current as DragData | undefined;
-      return data ? `הגרירה בוטלה. ${nameOf(data.placeId)} נשאר במקומו.` : 'הגרירה בוטלה.';
+      if (!data) return 'הגרירה בוטלה.';
+      const name = data.kind === 'bank' ? data.place.name : nameOf(data.key);
+      return `הגרירה בוטלה. ${name} נשאר במקומו.`;
     },
   };
 
@@ -487,21 +534,28 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     droppedCount,
     dismissDropped: () => setDroppedCount(0),
     add,
+    addBlock,
+    addBlocked: addError(items, Math.min(activeDay, Math.max(0, days.length - 1)), days.length),
+    limitText: (error) => ERROR_TEXT[error],
     remove,
     move,
     setTime,
     setNote,
+    setTitle,
     sortByTime,
-    dayOf: (placeId) => items.find((item) => item.placeId === placeId)?.dayIndex,
+    dayOf: (placeId) =>
+      items.find((item) => item.kind === 'place' && item.placeId === placeId)?.dayIndex,
     reportBankPlaces,
     dragging,
   };
 
+  const draggedEntry =
+    dragging?.kind === 'item' ? items.find((item) => entryKey(item) === dragging.key) : undefined;
   const overlayPlace =
     dragging?.kind === 'bank'
       ? dragging.place
-      : dragging
-        ? places.get(dragging.placeId)
+      : draggedEntry?.kind === 'place'
+        ? places.get(draggedEntry.placeId)
         : undefined;
 
   return (
@@ -523,7 +577,16 @@ export function ScheduleProvider({ token, trip, children }: Props) {
             {dragging ? (
               <div className="sp-overlay" dir="rtl">
                 {overlayPlace && <CategoryDot category={overlayPlace.category} />}
-                <span>{overlayPlace?.name ?? nameOf(dragging.placeId)}</span>
+                {draggedEntry?.kind === 'block' && (
+                  <span className="sp-block-icon">
+                    <BlockIcon type={draggedEntry.blockType} size={14} />
+                  </span>
+                )}
+                <span>
+                  {draggedEntry?.kind === 'block'
+                    ? blockTitle(draggedEntry)
+                    : (overlayPlace?.name ?? 'המקום')}
+                </span>
               </div>
             ) : null}
           </DragOverlay>,

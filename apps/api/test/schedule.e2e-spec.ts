@@ -3,6 +3,7 @@ import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection, Types } from 'mongoose';
 import request from 'supertest';
 import { FAKE_CENTER } from '../src/places/fake-places.provider';
+import { PlaceLookupSource } from '../src/places/place-lookup.source';
 import type { Place } from '../src/places/place.types';
 import { UsersService } from '../src/users/users.service';
 import { createTestApp, TestApp } from './utils/test-app';
@@ -48,6 +49,13 @@ describe('Trip schedule (e2e)', () => {
     order,
     ...extra,
   });
+
+  const block = (
+    blockType: string,
+    dayIndex = 0,
+    order = 0,
+    extra: Record<string, unknown> = {},
+  ) => ({ kind: 'block', blockType, dayIndex, order, ...extra });
 
   beforeAll(async () => {
     t = await createTestApp();
@@ -112,6 +120,8 @@ describe('Trip schedule (e2e)', () => {
       items: [
         item('fake-01', 0, 0, { time: '10:00', note: 'לקנות כרטיסים' }),
         item('fake-02', 1, 0),
+        block('AIRPORT_ARRIVAL', 0, 1, { time: '08:00' }),
+        block('CUSTOM', 1, 1, { title: 'ארוחה משפחתית', note: 'אצל דודה' }),
       ],
     }).expect(200);
 
@@ -120,10 +130,35 @@ describe('Trip schedule (e2e)', () => {
       .findOne({ tripId: new Types.ObjectId(tripId) });
     const topLevel = ['_id', '__v', 'tripId', 'ownerId', 'version', 'items', 'updatedAt'];
     for (const key of Object.keys(doc!)) expect(topLevel).toContain(key);
-    const allowed = ['itemId', 'placeId', 'dayIndex', 'order', 'time', 'note'];
+    const allowed = [
+      'itemId',
+      'kind',
+      'placeId',
+      'blockType',
+      'title',
+      'dayIndex',
+      'order',
+      'time',
+      'note',
+    ];
     for (const stored of doc!.items) {
       for (const key of Object.keys(stored)) expect(allowed).toContain(key);
     }
+    expect(doc!.items.map((i: Record<string, unknown>) => i.kind)).toEqual([
+      'place',
+      'block',
+      'place',
+      'block',
+    ]);
+    // Blocks hold only the user's own data.
+    expect(doc!.items[1]).toEqual({
+      itemId: expect.any(String),
+      kind: 'block',
+      blockType: 'AIRPORT_ARRIVAL',
+      dayIndex: 0,
+      order: 1,
+      time: '08:00',
+    });
     expect(JSON.stringify(doc)).not.toMatch(/Fake|name|lat|lng|address|rating|category/);
   });
 
@@ -303,5 +338,193 @@ describe('Trip schedule (e2e)', () => {
       await save(auth, tripId, { version, items: [] }).expect(200);
     }
     await save(auth, tripId, { version: 60, items: [] }).expect(429);
+  });
+
+  describe('blocks (arrival, rest, nap, custom)', () => {
+    it('saves every block type, several times, and returns them with no place', async () => {
+      const auth = await newUser();
+      const tripId = await newTrip(auth);
+      const res = await save(auth, tripId, {
+        version: 0,
+        items: [
+          block('AIRPORT_ARRIVAL', 0, 0, { time: '07:30' }),
+          item('fake-01', 0, 1),
+          block('REST', 0, 2),
+          block('REST', 0, 3, { note: 'במלון' }),
+          block('NAP', 1, 0),
+          block('NAP', 2, 0),
+          block('CUSTOM', 1, 1, { title: '  ארוחת\u0000ערב   עם  חברים ' }),
+        ],
+      }).expect(200);
+      const items = res.body.items;
+      expect(items.map((i: Record<string, unknown>) => i.blockType ?? i.placeId)).toEqual([
+        'AIRPORT_ARRIVAL',
+        'fake-01',
+        'REST',
+        'REST',
+        'NAP',
+        'CUSTOM',
+        'NAP',
+      ]);
+      expect(items[0]).toEqual({
+        itemId: expect.any(String),
+        kind: 'block',
+        blockType: 'AIRPORT_ARRIVAL',
+        dayIndex: 0,
+        order: 0,
+        time: '07:30',
+      });
+      expect(items[1].kind).toBe('place');
+      expect(items[3].note).toBe('במלון');
+      expect(items[5].title).toBe('ארוחת ערב עם חברים');
+      for (const i of items.filter((x: Record<string, unknown>) => x.kind === 'block')) {
+        expect(i.place).toBeUndefined();
+        expect(i.placeId).toBeUndefined();
+      }
+      expect(res.body.unresolved).toEqual(['fake-01']);
+      const again = await getSchedule(auth, tripId).expect(200);
+      expect(again.body.items).toEqual(items);
+    });
+
+    it('rejects invalid blocks and places with a clear 400', async () => {
+      const auth = await newUser();
+      const tripId = await newTrip(auth);
+      const bad: [object, RegExp][] = [
+        [block('CUSTOM'), /title is required/],
+        [block('CUSTOM', 0, 0, { title: ' \u0000  ' }), /title is required/],
+        [block('CUSTOM', 0, 0, { title: 'א'.repeat(41) }), /at most 40/],
+        [block('REST', 0, 0, { title: 'מנוחה' }), /only for a CUSTOM block/],
+        [block('NAP', 0, 0, { placeId: 'fake-01' }), /cannot have a placeId/],
+        [{ kind: 'block', dayIndex: 0, order: 0 }, /blockType is required/],
+        [block('LUNCH'), /blockType must be one of/],
+        [block('REST', 0, 0, { color: 'red' }), /should not exist/],
+        [{ kind: 'place', dayIndex: 0, order: 0 }, /placeId is required/],
+        [{ dayIndex: 0, order: 0 }, /placeId is required/],
+        [item('fake-01', 0, 0, { blockType: 'REST' }), /allowed only for a block/],
+        [item('fake-01', 0, 0, { kind: 'hotel' }), /kind must be/],
+      ];
+      for (const [input, message] of bad) {
+        const res = await save(auth, tripId, { version: 0, items: [input] }).expect(400);
+        expect(JSON.stringify(res.body.message)).toMatch(message);
+      }
+      expect(
+        (
+          await save(auth, tripId, {
+            version: 0,
+            items: [block('CUSTOM', 0, 0, { title: 'א'.repeat(40) })],
+          }).expect(200)
+        ).body.items[0].title,
+      ).toHaveLength(40);
+    });
+
+    it('counts blocks toward the limits (15 per day, 60 per trip)', async () => {
+      const auth = await newUser();
+      const tripId = await newTrip(auth, '2026-12-31');
+      const fullDay = Array.from({ length: 15 }, (_, i) => block('REST', 0, i));
+      await save(auth, tripId, { version: 0, items: fullDay }).expect(200);
+      const tooMany = await save(auth, tripId, {
+        version: 1,
+        items: [...fullDay, item('fake-01', 0, 15)],
+      }).expect(400);
+      expect(tooMany.body.message).toMatch(/At most 15 items per day/);
+      const sixtyOne = Array.from({ length: 61 }, (_, i) => block('NAP', Math.floor(i / 5), i % 5));
+      await save(auth, tripId, { version: 1, items: sixtyOne }).expect(400);
+    });
+
+    it('keeps version conflicts working with blocks', async () => {
+      const auth = await newUser();
+      const tripId = await newTrip(auth);
+      await save(auth, tripId, { version: 0, items: [block('NAP')] }).expect(200);
+      const res = await save(auth, tripId, { version: 0, items: [block('REST')] }).expect(409);
+      expect(res.body.schedule.items).toEqual([
+        expect.objectContaining({ kind: 'block', blockType: 'NAP' }),
+      ]);
+    });
+
+    it('loads items saved before blocks existed (no kind) as places, and saves them back', async () => {
+      const auth = await newUser();
+      const tripId = await newTrip(auth);
+      await connection.collection('trip_schedules').insertOne({
+        tripId: new Types.ObjectId(tripId),
+        ownerId: new Types.ObjectId(),
+        version: 4,
+        items: [
+          {
+            itemId: '11111111-1111-4111-8111-111111111111',
+            placeId: 'fake-01',
+            dayIndex: 0,
+            order: 0,
+            note: 'old',
+          },
+          {
+            itemId: '22222222-2222-4222-8222-222222222222',
+            placeId: 'fake-02',
+            dayIndex: 1,
+            order: 0,
+          },
+        ],
+        updatedAt: new Date(),
+      });
+      const res = await getSchedule(auth, tripId).expect(200);
+      expect(res.body.version).toBe(4);
+      expect(res.body.items).toEqual([
+        {
+          itemId: '11111111-1111-4111-8111-111111111111',
+          kind: 'place',
+          placeId: 'fake-01',
+          dayIndex: 0,
+          order: 0,
+          note: 'old',
+        },
+        {
+          itemId: '22222222-2222-4222-8222-222222222222',
+          kind: 'place',
+          placeId: 'fake-02',
+          dayIndex: 1,
+          order: 0,
+        },
+      ]);
+      expect(res.body.unresolved).toEqual(['fake-01', 'fake-02']);
+      // The same items sent back without a kind still save as places.
+      const saved = await save(auth, tripId, {
+        version: 4,
+        items: res.body.items.map((i: Record<string, unknown>) => {
+          const rest = { ...i };
+          delete rest.kind;
+          return rest;
+        }),
+      }).expect(200);
+      expect(saved.body.items.map((i: Record<string, unknown>) => i.kind)).toEqual([
+        'place',
+        'place',
+      ]);
+    });
+
+    it('resolve and Google logic ignore blocks entirely', async () => {
+      const auth = await newUser();
+      const tripId = await newTrip(auth);
+      const lookup = jest.spyOn(t.app.get(PlaceLookupSource), 'lookup');
+      lookup.mockClear();
+      await save(auth, tripId, {
+        version: 0,
+        items: [
+          block('AIRPORT_ARRIVAL'),
+          item('fake-02', 0, 1),
+          block('CUSTOM', 0, 2, { title: 'x' }),
+        ],
+      }).expect(200);
+      const schedule = await getSchedule(auth, tripId).expect(200);
+      expect(schedule.body.unresolved).toEqual(['fake-02']);
+      const res = await http()
+        .post(`/trips/${tripId}/places/resolve`)
+        .set('Authorization', auth)
+        .send({ placeIds: ['fake-02'] })
+        .expect(200);
+      expect(res.body.results).toEqual([
+        { placeId: 'fake-02', place: expect.objectContaining({ id: 'fake-02' }) },
+      ]);
+      expect(lookup.mock.calls.map(([id]) => id)).toEqual(['fake-02']);
+      lookup.mockRestore();
+    });
   });
 });

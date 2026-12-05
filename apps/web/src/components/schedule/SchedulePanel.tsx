@@ -6,11 +6,25 @@ import type { Place } from '../../api/trips';
 import { BADGE_TOOLTIPS } from '../../i18n/badge-tooltips';
 import { formatDistance } from '../../utils/format';
 import { mapsUrl } from '../../utils/places';
-import { dayCounts, dayItems, MAX_NOTE_LENGTH, type ScheduleEntry } from '../../utils/schedule';
+import {
+  blockLabel,
+  type BlockType,
+  blockTitle,
+  cleanBlockTitle,
+  MAX_BLOCK_TITLE_LENGTH,
+} from '../../utils/blocks';
+import {
+  dayCounts,
+  dayItems,
+  entryKey,
+  MAX_NOTE_LENGTH,
+  type ScheduleEntry,
+} from '../../utils/schedule';
 import { BadgeTooltip } from '../BadgeTooltip';
 import { CategoryDot } from '../CategoryDot';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
 import { CloseIcon, NoteIcon, SendIcon, TrashIcon } from '../icons/Icons';
+import { BlockIcon } from './BlockIcon';
 import { DayMenu } from './DayMenu';
 import { activitiesText } from './labels';
 import { type DragData, type DropData, useSchedule } from './schedule-context';
@@ -118,6 +132,7 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
             counts={counts}
             onOpen={setOpenPlace}
           />
+          <BlockButtons />
         </div>
       )}
 
@@ -244,7 +259,7 @@ function DayList(props: {
   const { dragging } = useSchedule();
   const data: DropData = { kind: 'list', dayIndex: props.dayIndex };
   const { setNodeRef, isOver } = useDroppable({ id: `list:${props.dayIndex}`, data });
-  const ids = props.list.map((item) => `item:${item.placeId}`);
+  const ids = props.list.map((item) => `item:${entryKey(item)}`);
 
   return (
     <div
@@ -255,13 +270,15 @@ function DayList(props: {
       className={`sp-drop${dragging ? ' is-dragging' : ''}${isOver && dragging ? ' is-over' : ''}`}
     >
       {props.list.length === 0 ? (
-        <p className="sp-empty">גררו לכאן אטרקציות מהבנק או לחצו הוסף ליום</p>
+        <p className="sp-empty">
+          גררו לכאן אטרקציות מהבנק או לחצו הוסף ליום. אפשר גם להוסיף בלוקים כמו מנוחה או הגעה מהשדה.
+        </p>
       ) : (
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           <ol className="sp-list">
             {props.list.map((item, index) => (
               <ScheduleRow
-                key={item.placeId}
+                key={entryKey(item)}
                 item={item}
                 position={index + 1}
                 counts={props.counts}
@@ -283,10 +300,14 @@ function ScheduleRow(props: {
 }) {
   const { item } = props;
   const schedule = useSchedule();
-  const place = schedule.places.get(item.placeId);
-  const missing = schedule.missing.get(item.placeId);
-  const name = place?.name ?? (missing === 'unavailable' ? 'המקום כבר לא זמין' : 'מקום');
-  const data: DragData = { kind: 'item', placeId: item.placeId, dayIndex: item.dayIndex };
+  const key = entryKey(item);
+  const place = item.kind === 'place' ? schedule.places.get(item.placeId) : undefined;
+  const missing = item.kind === 'place' ? schedule.missing.get(item.placeId) : undefined;
+  const name =
+    item.kind === 'block'
+      ? blockTitle(item)
+      : (place?.name ?? (missing === 'unavailable' ? 'המקום כבר לא זמין' : 'פעילות'));
+  const data: DragData = { kind: 'item', key, dayIndex: item.dayIndex };
   const {
     setNodeRef,
     setActivatorNodeRef,
@@ -296,7 +317,7 @@ function ScheduleRow(props: {
     transition,
     isDragging,
     isOver,
-  } = useSortable({ id: `item:${item.placeId}`, data: { ...data } as DragData & DropData });
+  } = useSortable({ id: `item:${key}`, data: { ...data } as DragData & DropData });
   const [noteOpen, setNoteOpen] = useState(Boolean(item.note));
   const [timeOpen, setTimeOpen] = useState(false);
   const noteId = useId();
@@ -306,7 +327,7 @@ function ScheduleRow(props: {
   return (
     <li
       ref={setNodeRef}
-      className={`sp-row${isDragging ? ' is-dragging' : ''}${showDropLine ? ' is-drop-target' : ''}`}
+      className={`sp-row${item.kind === 'block' ? ' sp-row-block' : ''}${isDragging ? ' is-dragging' : ''}${showDropLine ? ' is-drop-target' : ''}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
       <div className="sp-row-main">
@@ -316,12 +337,23 @@ function ScheduleRow(props: {
           className="sp-handle"
           {...attributes}
           {...listeners}
-          aria-label={`גרירה: ${place?.name ?? 'פעילות'} (מקום ${props.position})`}
+          aria-label={`גרירה: ${name} (מקום ${props.position})`}
         >
           <GripIcon />
         </button>
 
-        {place ? (
+        {item.kind === 'block' ? (
+          <>
+            <span className="sp-block-icon">
+              <BlockIcon type={item.blockType} size={15} />
+            </span>
+            {item.blockType === 'CUSTOM' ? (
+              <EditableTitle title={name} onSave={(title) => schedule.setTitle(key, title)} />
+            ) : (
+              <span className="sp-block-title">{name}</span>
+            )}
+          </>
+        ) : place ? (
           <>
             <CategoryDot category={place.category} />
             <button
@@ -349,8 +381,8 @@ function ScheduleRow(props: {
         <button
           type="button"
           className="sp-icon-btn sp-remove"
-          aria-label={`הסר את ${place?.name ?? name} מהלוז`}
-          onClick={() => schedule.remove(item.placeId)}
+          aria-label={`הסר את ${name} מהלוז`}
+          onClick={() => schedule.remove(key)}
         >
           <TrashIcon size={16} />
         </button>
@@ -359,13 +391,13 @@ function ScheduleRow(props: {
       <div className="sp-row-tools">
         {timeOpen || item.time ? (
           <label className="sp-time">
-            <span className="sr-only">שעה</span>
+            <span className="sr-only">שעה ל{name}</span>
             <input
               type="time"
               value={item.time ?? ''}
               // Focus only when opened by the "הוסף שעה" button.
               autoFocus={timeOpen && !item.time}
-              onChange={(event) => schedule.setTime(item.placeId, event.target.value || undefined)}
+              onChange={(event) => schedule.setTime(key, event.target.value || undefined)}
               onBlur={() => setTimeOpen(false)}
             />
           </label>
@@ -387,10 +419,11 @@ function ScheduleRow(props: {
         {schedule.days.length > 1 && (
           <DayMenu
             className="sp-chip"
+            ariaLabel={`העבר את ${name} ליום אחר`}
             days={schedule.days}
             counts={props.counts}
             currentDay={item.dayIndex}
-            onPick={(dayIndex) => schedule.move(item.placeId, dayIndex)}
+            onPick={(dayIndex) => schedule.move(key, dayIndex)}
           >
             העבר ליום...
           </DayMenu>
@@ -400,7 +433,7 @@ function ScheduleRow(props: {
       {noteOpen && (
         <div className="sp-note" id={noteId}>
           <label className="sr-only" htmlFor={`${noteId}-input`}>
-            הערה ל{place?.name ?? 'פעילות'}
+            הערה ל{name}
           </label>
           <input
             id={`${noteId}-input`}
@@ -410,7 +443,7 @@ function ScheduleRow(props: {
             maxLength={MAX_NOTE_LENGTH}
             placeholder="למשל: להזמין כרטיסים מראש"
             value={item.note ?? ''}
-            onChange={(event) => schedule.setNote(item.placeId, event.target.value)}
+            onChange={(event) => schedule.setNote(key, event.target.value)}
           />
           <span className="sp-note-count" aria-hidden="true">
             {(item.note ?? '').length}/{MAX_NOTE_LENGTH}
@@ -418,6 +451,149 @@ function ScheduleRow(props: {
         </div>
       )}
     </li>
+  );
+}
+
+/** A custom block's title: a button that turns into an input (Enter saves, Escape cancels). */
+function EditableTitle({ title, onSave }: { title: string; onSave: (title: string) => boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  function finish(save: boolean) {
+    if (save && draft.trim() && draft.trim() !== title && !onSave(draft)) return;
+    setEditing(false);
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  }
+
+  if (editing) {
+    return (
+      <input
+        className="field-input sp-title-input"
+        type="text"
+        dir="auto"
+        aria-label="שם הבלוק"
+        maxLength={MAX_BLOCK_TITLE_LENGTH}
+        value={draft}
+        autoFocus
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            finish(true);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            finish(false);
+          }
+        }}
+        onBlur={() => finish(true)}
+      />
+    );
+  }
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="sp-block-title sp-block-title-edit"
+      dir="auto"
+      title="לחצו כדי לשנות את השם"
+      aria-label={`${title}, שינוי השם`}
+      onClick={() => {
+        setDraft(title);
+        setEditing(true);
+      }}
+    >
+      {title}
+    </button>
+  );
+}
+
+const FIXED_BLOCKS: BlockType[] = ['AIRPORT_ARRIVAL', 'REST', 'NAP'];
+
+/** Pill buttons under the day's list: add a block to the open day. */
+function BlockButtons() {
+  const schedule = useSchedule();
+  const [customOpen, setCustomOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const customButtonRef = useRef<HTMLButtonElement>(null);
+  const blocked = schedule.addBlocked;
+  const day = schedule.days[schedule.activeDay];
+
+  function closeCustom() {
+    setCustomOpen(false);
+    setTitle('');
+    requestAnimationFrame(() => customButtonRef.current?.focus());
+  }
+
+  return (
+    <div className="sp-blocks" role="group" aria-label={`הוספת בלוק ל${day?.label ?? 'יום'}`}>
+      <div className="sp-blocks-row">
+        {FIXED_BLOCKS.map((type) => (
+          <button
+            key={type}
+            type="button"
+            className="sp-block-btn"
+            disabled={Boolean(blocked)}
+            aria-label={`הוסף ${blockLabel(type)} ל${day?.label ?? 'יום'}`}
+            onClick={() => schedule.addBlock(type)}
+          >
+            <BlockIcon type={type} size={14} />
+            {blockLabel(type)}
+          </button>
+        ))}
+        <button
+          ref={customButtonRef}
+          type="button"
+          className="sp-block-btn"
+          disabled={Boolean(blocked)}
+          aria-expanded={customOpen}
+          aria-label={`הוסף ${blockLabel('CUSTOM')} ל${day?.label ?? 'יום'}`}
+          onClick={() => (customOpen ? closeCustom() : setCustomOpen(true))}
+        >
+          <BlockIcon type="CUSTOM" size={14} />
+          {blockLabel('CUSTOM')}
+        </button>
+      </div>
+      {customOpen && !blocked && (
+        <form
+          className="sp-custom"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!cleanBlockTitle(title)) return;
+            if (schedule.addBlock('CUSTOM', title)) closeCustom();
+          }}
+        >
+          <input
+            className="field-input sp-custom-input"
+            type="text"
+            dir="auto"
+            aria-label="שם הבלוק החופשי"
+            placeholder="למשל: ארוחה משפחתית"
+            maxLength={MAX_BLOCK_TITLE_LENGTH}
+            required
+            value={title}
+            autoFocus
+            onChange={(event) => setTitle(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                closeCustom();
+              }
+            }}
+          />
+          <button
+            type="submit"
+            className="btn btn-sm btn-secondary"
+            disabled={!cleanBlockTitle(title)}
+          >
+            הוסף
+          </button>
+        </form>
+      )}
+      {blocked && <p className="sp-blocks-limit">{schedule.limitText(blocked)}</p>}
+    </div>
   );
 }
 

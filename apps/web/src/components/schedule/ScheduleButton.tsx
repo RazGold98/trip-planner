@@ -1,5 +1,5 @@
 import type { Place } from '../../api/trips';
-import { dayCounts } from '../../utils/schedule';
+import { dayCounts, placeKey } from '../../utils/schedule';
 import { PlusIcon } from '../icons/Icons';
 import { DayMenu } from './DayMenu';
 import { useSchedule } from './schedule-context';
@@ -16,7 +16,7 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
         type="button"
         className={`btn btn-sm btn-ghost sp-add ${className}`}
         aria-label={`הסר את ${place.name} מהלוז`}
-        onClick={() => schedule.remove(place.id)}
+        onClick={() => schedule.remove(placeKey(place.id))}
       >
         הסר מהלוז
       </button>

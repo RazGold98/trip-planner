@@ -1,9 +1,18 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
+export const SCHEDULE_ITEM_KINDS = ['place', 'block'] as const;
+export type ScheduleItemKind = (typeof SCHEDULE_ITEM_KINDS)[number];
+
+/** Non-place blocks: user data only, no Google content. */
+export const BLOCK_TYPES = ['AIRPORT_ARRIVAL', 'REST', 'NAP', 'CUSTOM'] as const;
+export type BlockType = (typeof BLOCK_TYPES)[number];
+
 /**
- * One planned stop. ONLY our own data and the Google place ID (which Google allows
- * storing): never a name, address, category, photo, rating or coordinates.
+ * One planned stop: a Google place (by id only) or a block of the user's own (arrival,
+ * rest, nap, or a custom title). ONLY our own data and the Google place ID (which Google
+ * allows storing): never a name, address, category, photo, rating or coordinates.
+ * Items saved before blocks existed have no `kind` and are places.
  */
 @Schema({ _id: false })
 export class ScheduleItem {
@@ -11,8 +20,21 @@ export class ScheduleItem {
   @Prop({ required: true })
   itemId: string;
 
-  @Prop({ required: true, maxlength: 300 })
-  placeId: string;
+  /** 'place' or 'block'; missing on older items (= 'place'). */
+  @Prop({ type: String, enum: SCHEDULE_ITEM_KINDS })
+  kind?: ScheduleItemKind;
+
+  /** Places only. */
+  @Prop({ type: String, maxlength: 300 })
+  placeId?: string;
+
+  /** Blocks only. */
+  @Prop({ type: String, enum: BLOCK_TYPES })
+  blockType?: BlockType;
+
+  /** CUSTOM blocks only: the user's title (plain text, at most 40 characters). */
+  @Prop({ type: String, maxlength: 40 })
+  title?: string;
 
   /** 0-based day of the trip. */
   @Prop({ required: true, min: 0 })
