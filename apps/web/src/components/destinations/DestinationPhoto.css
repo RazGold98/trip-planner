@@ -27,7 +27,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(10, 10, 10, 0.45);
+  background: rgba(10, 10, 10, 0.55);
 }
 
 @keyframes hero-photo-zoom {

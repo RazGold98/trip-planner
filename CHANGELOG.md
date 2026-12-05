@@ -4,6 +4,24 @@ A trip planner built around a hotel, with a website and a Telegram bot.
 
 ## Stage 4: Deployment
 
+### 4.4b Trip page polish (2026-12-05)
+
+1. Restyled the trip page in the editorial look: the destination photo (or flat charcoal) hero with a huge white title, a small outlined flag, plain white date and hotel lines and simple edit/delete pills; a flat preferences card with outlined tags.
+2. Redesigned the attraction cards (name, an outlined "מותאם לטיול שלך" tag, one meta line, the address, "הוסף ליום" and a round map button), with one "כל המקומות כאן מאומתים מול Google Maps" line under the bank title instead of a badge on every card, and 2 or 3 columns depending on the schedule panel.
+3. Rebuilt the details window (photo first, big title, calm sections with thin lines, a fixed footer with "הוסף ליום" and "פתח במפה", no blur) and refined the schedule panel (outlined day tabs, gray dashed block rows, a quiet "הטיול מוכן"). The intro now says the schedule is available and only the Telegram bot is coming.
+
+### 4.4a App restyle foundation (2026-12-05)
+
+1. Moved the logged-in app to the editorial look: near-black for primary buttons and selected states, white surfaces with 1px lines, pill buttons, Heebo 800/900 titles, quiet status colors, and no gradients or glows anywhere. The sidebar is charcoal with a text-only wordmark.
+2. Rebuilt "הטיולים שלי": a big title and large trip cards with the destination photo, a flat dark overlay and the photo credit in the corner (a flat card with the flag when there is no photo). Photo lookups start only near the screen, run at most 3 at a time and stay under the API's per-minute limit.
+3. Simplified the create/edit form, the intro window (line icons instead of illustrations) and the delete confirmation, and removed the old illustrations and unused styles.
+
+### 4.3 Editorial landing page (2026-12-05)
+
+1. Replaced the logged-out screen with an editorial landing page: a full-screen beach photo with a huge black headline, a floating bar, four flat-color "how it works" blocks, "למה זה טוב" and a final call to action.
+2. Login and register now open in a window from the bar or the hero; /register opens the register tab, and a visitor sent here from a protected page gets the login window and returns to that page afterwards.
+3. Checked the headline and text contrast on the real photo at several screen sizes and placed the text over the light water and sand instead of adding an overlay.
+
 ### 4.2 Schedule blocks (2026-12-05)
 
 1. Added blocks of your own time to the schedule: under each day's list, small buttons add "הגעה מהשדה", "מנוחה" or "שנ״צ" to the end of the open day, and "בלוק חופשי" opens a short field for a title (up to 40 characters; Enter adds, Escape cancels). The same block can be added as many times as needed.

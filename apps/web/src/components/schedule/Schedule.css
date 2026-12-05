@@ -45,6 +45,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border-radius: var(--radius-xl);
+  box-shadow: none;
 }
 
 .schedule-dock.is-collapsed {
@@ -311,15 +313,15 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  min-height: 36px;
-  padding: var(--space-1) 10px;
+  min-height: 40px;
+  padding: var(--space-1) 12px;
   font: inherit;
   font-size: var(--font-size-xs);
   font-weight: 600;
   white-space: nowrap;
   color: var(--color-text);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid #d4d4d8;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition:
@@ -329,7 +331,7 @@
 }
 
 .sp-tab:hover {
-  border-color: var(--color-accent);
+  border-color: var(--color-ink);
 }
 
 .sp-tab[aria-selected='true'] {
@@ -339,10 +341,10 @@
 }
 
 .sp-tab.is-over {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-hover);
+  border-color: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-ink);
+  background: var(--color-hover);
+  color: var(--color-ink);
 }
 
 .sp-tab-count {
@@ -353,13 +355,13 @@
   padding: 0 5px;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-  background: var(--color-bg-tint);
+  background: transparent;
   border-radius: var(--radius-pill);
 }
 
 .sp-tab[aria-selected='true'] .sp-tab-count {
-  color: var(--color-accent);
-  background: var(--color-surface);
+  color: rgba(255, 255, 255, 0.78);
+  background: transparent;
 }
 
 .sp-tab-skeleton {
@@ -441,7 +443,6 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
 }
 
 .sp-row.is-dragging {
@@ -500,9 +501,9 @@
   min-width: 0;
   padding: 0;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   text-align: start;
-  color: var(--color-text);
+  color: var(--color-ink);
   background: none;
   border: none;
   border-radius: var(--radius-sm);
@@ -542,6 +543,7 @@
 .sp-remove {
   width: 32px;
   height: 32px;
+  border-radius: 50%;
 }
 
 .sp-remove:hover {
@@ -648,11 +650,21 @@
   cursor: pointer;
 }
 
-/* Looks disabled; still focusable so its "coming soon" tooltip can be read. */
+/*
+ * Not available yet: a quiet gray pill (not a faded black one), still focusable so its
+ * "בקרוב" tooltip can be read. Muted text on #F4F4F5 is 7:1.
+ */
 .sp-ready.btn {
-  opacity: 0.55;
+  color: var(--color-text-muted);
+  background: var(--color-bg-tint);
+  border-color: var(--color-border);
   cursor: not-allowed;
   box-shadow: none;
+}
+
+.sp-ready.btn:hover {
+  color: var(--color-text-muted);
+  background: var(--color-bg-tint);
 }
 
 /* ---------- Day menu ---------- */
@@ -730,12 +742,10 @@
 .sp-badge {
   align-self: flex-start;
   display: inline-flex;
-  padding: 2px var(--space-2);
   font-size: var(--font-size-xs);
-  font-weight: 700;
-  color: var(--color-success);
-  background: var(--color-success-soft);
-  border-radius: var(--radius-pill);
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
 }
 
 /* ---------- Drag preview and toast ---------- */
@@ -808,11 +818,10 @@
 
 /* ---------- Blocks (arrival, rest, nap, custom) ---------- */
 
-/* Same row family, but tinted with a dashed border: the user's own time, not a place. */
+/* The user's own time, not a place: light gray, a dashed line, a round outlined icon. */
 .sp-row-block {
-  background: var(--color-accent-soft);
-  border-style: dashed;
-  border-color: var(--color-accent-soft-strong);
+  background: #f4f4f5;
+  border: 1px dashed #a1a1aa;
   box-shadow: none;
 }
 
@@ -820,10 +829,11 @@
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  color: var(--color-accent-contrast);
-  background: var(--color-accent);
+  width: 28px;
+  height: 28px;
+  color: var(--color-ink);
+  background: #ffffff;
+  border: 1px solid var(--color-ink);
   border-radius: 50%;
 }
 
@@ -835,8 +845,8 @@
 .sp-block-title {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
-  color: var(--color-brand);
+  font-weight: 700;
+  color: var(--color-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -889,15 +899,15 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 40px;
+  padding: 4px 14px;
   font: inherit;
   font-size: var(--font-size-xs);
   font-weight: 600;
   white-space: nowrap;
-  color: var(--color-accent);
+  color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px dashed var(--color-accent-soft-strong);
+  border: 1px dashed #a1a1aa;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition:
@@ -936,4 +946,38 @@
   margin: 0;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+}
+
+/* Compact controls keep a 40px tap area (an invisible extension around them). */
+.sp-chip,
+.sp-remove,
+.sp-handle,
+.sp-time {
+  position: relative;
+}
+
+.sp-chip::after,
+.sp-remove::after,
+.sp-handle::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+
+.sp-remove::after {
+  inset: -4px;
+}
+
+.sp-handle::after {
+  inset: -2px -6px;
+}
+
+/* The panel body scrolls: its parts keep their full height instead of shrinking under each other. */
+.sp-body > * {
+  flex-shrink: 0;
+}
+
+/* "בלוז · יום N" next to the card's button, centered with it. */
+.bank-place-actions .sp-badge {
+  align-self: center;
 }

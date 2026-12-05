@@ -20,8 +20,8 @@ import { PlaceDetailsDialog } from './PlaceDetailsDialog';
 import {
   CheckBadgeIcon,
   ChevronLeftIcon,
-  ExternalLinkIcon,
   HelpCircleIcon,
+  MapPinIcon,
   StarIcon,
 } from './icons/Icons';
 import { hiddenPlacesText } from '../utils/hidden-places';
@@ -276,6 +276,23 @@ export function AttractionsBank({ token, tripId }: Props) {
         </div>
       </div>
 
+      {state.status === 'ready' && (showsGoogleContent || hiddenPlacesText(state.hidden)) && (
+        <p className="bank-verified">
+          {showsGoogleContent && (
+            <BadgeTooltip className="bank-verified-note" text={BADGE_TOOLTIPS.verified}>
+              <CheckBadgeIcon size={15} />
+              כל המקומות כאן מאומתים מול Google Maps
+            </BadgeTooltip>
+          )}
+          {hiddenPlacesText(state.hidden) && (
+            <BadgeTooltip className="bank-verified-note" text={BADGE_TOOLTIPS.hiddenPlaces}>
+              <HelpCircleIcon size={15} />
+              {hiddenPlacesText(state.hidden)}
+            </BadgeTooltip>
+          )}
+        </p>
+      )}
+
       {state.status === 'ready' && places.length > 0 && (
         <div className="bank-chips" role="group" aria-label="סינון לפי קטגוריה">
           <button
@@ -339,14 +356,6 @@ export function AttractionsBank({ token, tripId }: Props) {
       )}
 
       <div className="bank-results" aria-live="polite" aria-busy={state.status === 'loading'}>
-        {state.status === 'ready' && hiddenPlacesText(state.hidden) && (
-          <p className="bank-hidden">
-            <BadgeTooltip className="bank-hidden-note" text={BADGE_TOOLTIPS.hiddenPlaces}>
-              <HelpCircleIcon size={14} />
-              {hiddenPlacesText(state.hidden)}
-            </BadgeTooltip>
-          </p>
-        )}
         {state.status === 'loading' && (
           <div role="status">
             <span className="sr-only">טוען מקומות…</span>
@@ -354,9 +363,12 @@ export function AttractionsBank({ token, tripId }: Props) {
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <li key={i} className="bank-place bank-place-skeleton">
                   <span className="skeleton skeleton-title" />
-                  <span className="skeleton skeleton-line" style={{ width: '50%' }} />
+                  <span className="skeleton skeleton-line" style={{ width: '55%' }} />
                   <span className="skeleton skeleton-line" style={{ width: '80%' }} />
-                  <span className="skeleton skeleton-line" style={{ width: '30%' }} />
+                  <span className="bank-place-footer">
+                    <span className="skeleton bank-skeleton-pill" />
+                    <span className="skeleton bank-skeleton-round" />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -379,26 +391,17 @@ export function AttractionsBank({ token, tripId }: Props) {
                 // Stagger only the newest page of cards.
                 style={{ '--i': index % PAGE_SIZE } as CSSProperties}
               >
-                <div className="bank-place-top">
-                  <h3 className="bank-place-name">
-                    {/* Covers the whole card (::after): a click anywhere, or Enter / Space. */}
-                    <button
-                      type="button"
-                      className="bank-place-open"
-                      aria-haspopup="dialog"
-                      onClick={() => setOpenPlace(place)}
-                    >
-                      {place.name}
-                    </button>
-                  </h3>
-                  {place.verified && (
-                    <BadgeTooltip className="bank-badge" text={BADGE_TOOLTIPS.verified}>
-                      <CheckBadgeIcon size={14} />
-                      מאומת
-                    </BadgeTooltip>
-                  )}
-                </div>
-                <ScheduledBadge placeId={place.id} />
+                <h3 className="bank-place-name">
+                  {/* Covers the whole card (::after): a click anywhere, or Enter / Space. */}
+                  <button
+                    type="button"
+                    className="bank-place-open"
+                    aria-haspopup="dialog"
+                    onClick={() => setOpenPlace(place)}
+                  >
+                    {place.name}
+                  </button>
+                </h3>
                 {place.personalized && (
                   <BadgeTooltip className="bank-personalized" text={BADGE_TOOLTIPS.personalized}>
                     מותאם לטיול שלך
@@ -410,8 +413,12 @@ export function AttractionsBank({ token, tripId }: Props) {
                     {interestLabel(place.category)}
                     {place.subcategory && ` · ${restaurantSubcategoryLabel(place.subcategory)}`}
                   </span>
-                  <span aria-hidden="true"> · </span>
-                  <span>{formatDistance(place.distanceMeters)}</span>
+                  <span aria-hidden="true" className="bank-place-sep">
+                    ·
+                  </span>
+                  <span className="bank-place-distance">
+                    {formatDistance(place.distanceMeters)}
+                  </span>
                 </p>
                 {place.rating !== undefined && (
                   <p className="bank-place-rating">
@@ -431,19 +438,25 @@ export function AttractionsBank({ token, tripId }: Props) {
                   </p>
                 )}
                 <div className="bank-place-footer">
-                  <ScheduleButton place={place} />
-                  <a
-                    className="bank-place-link"
-                    href={mapsUrl(place)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    פתח במפות
-                    <ExternalLinkIcon size={14} />
-                  </a>
-                  <span className="bank-place-more" aria-hidden="true">
-                    פרטים
-                    <ChevronLeftIcon size={14} />
+                  <div className="bank-place-actions">
+                    <ScheduleButton place={place} />
+                    <ScheduledBadge placeId={place.id} />
+                  </div>
+                  <span className="bank-place-end">
+                    <a
+                      className="bank-place-map"
+                      href={mapsUrl(place)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="פתח במפה"
+                      title="פתח במפה"
+                    >
+                      <MapPinIcon size={17} />
+                    </a>
+                    <span className="bank-place-more" aria-hidden="true">
+                      פרטים
+                      <ChevronLeftIcon size={14} />
+                    </span>
                   </span>
                 </div>
               </DraggablePlace>

@@ -8,7 +8,9 @@
 .trip-page-title {
   margin: 0;
   font-size: var(--font-size-2xl);
-  color: var(--color-brand);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
   overflow-wrap: anywhere;
 }
 
@@ -34,35 +36,32 @@
   font-size: var(--font-size-xl);
 }
 
-/* Hero */
+/* ---------- Hero: the destination photo (or flat charcoal) with white type ---------- */
 .trip-hero {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-7) var(--space-6) var(--space-6);
-  background: var(--gradient-hero);
-  border: 1px solid var(--color-border);
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: 360px;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  color: #ffffff;
+  background: #141414;
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-hero);
 }
 
-.trip-details-header {
+/* Room at the bottom for the photo credit line. */
+.trip-hero-has-photo {
+  padding-bottom: calc(var(--space-6) + 28px);
+}
+
+.trip-hero-top {
   position: relative;
   z-index: 1;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-}
-
-.trip-hero-destination {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+  justify-content: flex-end;
 }
 
 .trip-details-actions {
@@ -72,34 +71,83 @@
   gap: var(--space-2);
 }
 
-.trip-hero-meta {
+/* Edit: a white pill with dark text. Delete keeps its calm red outline on white. */
+.trip-hero-edit {
+  color: var(--color-ink);
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+.trip-hero-edit:hover:not(:disabled) {
+  color: var(--color-ink);
+  background: var(--color-hover);
+}
+
+.trip-hero .btn-danger {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.trip-hero .delete-confirm {
+  background: #ffffff;
+}
+
+.trip-hero-main {
   position: relative;
   z-index: 1;
   display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.trip-hero-destination {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.trip-hero-title {
+  font-size: clamp(2.5rem, 6vw, 4.75rem);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+/* A small crisp flag with a thin light outline. */
+.trip-hero-flag {
+  display: inline-flex;
+  flex: none;
+}
+
+.trip-hero-flag .flag-chip {
+  width: 44px;
+  height: 32px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+
+.trip-hero-meta {
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-6);
   margin: 0;
 }
 
 .trip-hero-meta-item {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
-  background: rgba(255, 255, 255, 0.75);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  font-weight: 500;
 }
 
 .trip-hero-meta-item dt {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  display: inline-flex;
+  padding-top: 3px;
+  color: #ffffff;
 }
 
 .trip-hero-meta-item dd {
@@ -115,13 +163,15 @@
 .trip-details-address {
   display: block;
   font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
+  color: rgba(255, 255, 255, 0.86);
   overflow-wrap: anywhere;
 }
 
 /* Details card */
 .trip-details {
   padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
 }
 
 .trip-details-list {
@@ -147,7 +197,7 @@
 }
 
 .trip-details-row dt svg {
-  color: var(--color-accent);
+  color: var(--color-text-muted);
 }
 
 .trip-details-row dd {
@@ -166,17 +216,12 @@
 
 .trip-details-tag {
   font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-brand);
-  background: var(--color-accent-soft);
-  border-radius: var(--radius-pill);
-  padding: 3px var(--space-3);
-}
-
-.trip-details-tag-muted {
+  font-weight: 500;
   color: var(--color-text);
-  background: var(--color-surface-raised);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 4px var(--space-3);
 }
 
 .trip-details-notes {
@@ -208,8 +253,12 @@
     padding: var(--space-5) var(--space-4);
   }
 
-  .trip-page-title {
-    font-size: var(--font-size-xl);
+  .trip-hero {
+    min-height: 320px;
+  }
+
+  .trip-hero-has-photo {
+    padding-bottom: calc(var(--space-5) + 32px);
   }
 
   .trip-details {
@@ -225,85 +274,7 @@
     width: 100%;
   }
 
-  .trip-page-message .btn,
-  .trip-details-actions,
-  .trip-details-actions > * {
+  .trip-page-message .btn {
     width: 100%;
-  }
-
-  .trip-details-actions .btn {
-    flex: 1;
-  }
-}
-
-/*
- * With a flag behind the hero (CountryFlag.css), the title row and info cards get
- * a frosted white glass so all text keeps AA contrast over any flag color.
- * The buttons already have solid white backgrounds.
- */
-.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-destination,
-.trip-hero-has-photo .trip-hero-destination {
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px);
-}
-
-[dir='rtl'] .trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-destination,
-[dir='rtl'] .trip-hero-has-photo .trip-hero-destination {
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-}
-
-/* 0.9 white keeps muted text (the address) at AA even over a black flag stripe. */
-.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-hero-meta-item,
-.trip-hero-has-photo .trip-hero-meta-item {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px);
-}
-
-/* The edit/delete row gets the same glass, so it reads as one group above the flag. */
-.trip-hero:has(.flag-backdrop-flag.is-loaded) .trip-details-actions,
-.trip-hero-has-photo .trip-details-actions {
-  padding: var(--space-1);
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px);
-}
-
-/*
- * With a destination photo (DestinationPhoto.css): a taller hero so the photo shows,
- * room at the bottom for the credit line, the flag as a chip by the pin, and the
- * same frosted glass behind the title, buttons and info cards as with the flag.
- */
-.trip-hero-has-photo {
-  min-height: 340px;
-  justify-content: space-between;
-  padding-bottom: calc(var(--space-6) + 28px);
-  border-color: transparent;
-}
-
-.trip-hero-has-photo::after {
-  display: none;
-}
-
-.trip-hero-flag {
-  display: inline-flex;
-}
-
-.trip-hero-flag .flag-chip {
-  width: 32px;
-  height: 24px;
-  border-radius: 5px;
-}
-
-@media (max-width: 600px) {
-  .trip-hero-has-photo {
-    min-height: 300px;
-    padding-bottom: calc(var(--space-5) + 28px);
   }
 }

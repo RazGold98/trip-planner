@@ -146,14 +146,6 @@ export function HeartIcon(props: IconProps) {
   );
 }
 
-export function SparkleIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M12 3.5 13.8 9a1.5 1.5 0 0 0 1 1l5.4 1.8-5.4 1.8a1.5 1.5 0 0 0-1 1L12 20l-1.8-5.4a1.5 1.5 0 0 0-1-1L3.8 11.8 9.2 10a1.5 1.5 0 0 0 1-1L12 3.5Z" />
-    </Icon>
-  );
-}
-
 export function HomeIcon(props: IconProps) {
   return (
     <Icon {...props}>

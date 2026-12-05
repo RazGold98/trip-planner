@@ -10,8 +10,7 @@ import { ScheduleProvider } from '../components/schedule/ScheduleProvider';
 import { DeleteTripButton } from '../components/DeleteTripButton';
 import { HeroPhoto, PhotoCredit } from '../components/destinations/DestinationPhoto';
 import { useDestinationImage } from '../components/destinations/useDestinationImage';
-import { FlagBackdrop, FlagChip } from '../components/flags/CountryFlag';
-import { DestinationPin } from '../components/icons/DestinationPin';
+import { FlagChip } from '../components/flags/CountryFlag';
 import {
   BedIcon,
   CalendarIcon,
@@ -126,7 +125,7 @@ function TripView({ id }: { id: string }) {
 
 function TripDetails({ trip }: { trip: Trip }) {
   const navigate = useNavigate();
-  // A free destination photo (Wikimedia); without one, the flag backdrop stays.
+  // A free destination photo (Wikimedia); without one, the hero is flat charcoal.
   const photo = useDestinationImage(trip);
 
   return (
@@ -135,21 +134,10 @@ function TripDetails({ trip }: { trip: Trip }) {
         className={`trip-hero animate-in${photo ? ' trip-hero-has-photo' : ''}`}
         aria-labelledby="trip-title"
       >
-        {photo ? <HeroPhoto image={photo} /> : <FlagBackdrop trip={trip} />}
-        <div className="trip-details-header">
-          <div className="trip-hero-destination">
-            <DestinationPin />
-            {photo && (
-              <span className="trip-hero-flag">
-                <FlagChip trip={trip} />
-              </span>
-            )}
-            <h1 id="trip-title" className="trip-page-title">
-              {trip.destinationCity}, {trip.destinationCountry}
-            </h1>
-          </div>
+        {photo && <HeroPhoto image={photo} />}
+        <div className="trip-hero-top">
           <div className="trip-details-actions">
-            <Link to={`/trips/${trip._id}/edit`} className="btn btn-secondary">
+            <Link to={`/trips/${trip._id}/edit`} className="btn btn-sm trip-hero-edit">
               <PencilIcon size={16} />
               ערוך טיול
             </Link>
@@ -160,32 +148,43 @@ function TripDetails({ trip }: { trip: Trip }) {
           </div>
         </div>
 
-        <dl className="trip-hero-meta">
-          <div className="trip-hero-meta-item">
-            <dt>
-              <BedIcon size={18} />
-              <span className="sr-only">מלון</span>
-            </dt>
-            <dd>
-              <span className="trip-details-hotel">{trip.hotelName}</span>
-              {trip.hotelAddress && (
-                <span className="trip-details-address">{trip.hotelAddress}</span>
-              )}
-            </dd>
+        <div className="trip-hero-main">
+          <div className="trip-hero-destination">
+            <span className="trip-hero-flag">
+              <FlagChip trip={trip} />
+            </span>
+            <h1 id="trip-title" className="trip-page-title trip-hero-title">
+              {trip.destinationCity}, {trip.destinationCountry}
+            </h1>
           </div>
 
-          <div className="trip-hero-meta-item">
-            <dt>
-              <CalendarIcon size={18} />
-              <span className="sr-only">תאריכים</span>
-            </dt>
-            <dd>
-              <time dateTime={trip.startDate}>{formatTripDate(trip.startDate)}</time>
-              {' – '}
-              <time dateTime={trip.endDate}>{formatTripDate(trip.endDate)}</time>
-            </dd>
-          </div>
-        </dl>
+          <dl className="trip-hero-meta">
+            <div className="trip-hero-meta-item">
+              <dt>
+                <CalendarIcon size={18} />
+                <span className="sr-only">תאריכים</span>
+              </dt>
+              <dd>
+                <time dateTime={trip.startDate}>{formatTripDate(trip.startDate)}</time>
+                {' – '}
+                <time dateTime={trip.endDate}>{formatTripDate(trip.endDate)}</time>
+              </dd>
+            </div>
+
+            <div className="trip-hero-meta-item">
+              <dt>
+                <BedIcon size={18} />
+                <span className="sr-only">מלון</span>
+              </dt>
+              <dd>
+                <span className="trip-details-hotel">{trip.hotelName}</span>
+                {trip.hotelAddress && (
+                  <span className="trip-details-address">{trip.hotelAddress}</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+        </div>
         {photo && <PhotoCredit image={photo} />}
       </section>
 
@@ -216,7 +215,7 @@ function TripDetails({ trip }: { trip: Trip }) {
               <dd>
                 <ul className="trip-details-tags">
                   {trip.interests.map((interest) => (
-                    <li key={interest} className="trip-details-tag trip-details-tag-muted">
+                    <li key={interest} className="trip-details-tag">
                       {interestLabel(interest)}
                     </li>
                   ))}

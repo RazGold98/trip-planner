@@ -129,92 +129,104 @@ export function PlaceDetailsDialog({ tripId, place, mapUrl, onClose }: Props) {
         dir="rtl"
         onKeyDown={handleKeyDown}
       >
-        <header className="pd-header">
-          <div className="pd-header-text">
-            <h2 id={titleId} className="pd-title">
-              {place.name}
-            </h2>
-            <p className="pd-meta">
-              <span className="pd-chip">{category}</span>
-              <span>{formatDistance(place.distanceMeters)} מהמלון</span>
-              {place.verified && (
-                <span className="pd-verified">
-                  <CheckBadgeIcon size={13} />
-                  מאומת
-                </span>
-              )}
-            </p>
-          </div>
-          <button type="button" className="pd-close" aria-label="סגירה" onClick={onClose}>
-            <CloseIcon size={20} />
-          </button>
-        </header>
+        <button type="button" className="pd-close" aria-label="סגירה" onClick={onClose}>
+          <CloseIcon size={20} />
+        </button>
 
-        <div className="pd-body">
+        <div className="pd-scroll">
           {state.status === 'loading' && (
-            <div className="pd-skeleton" role="status">
-              <span className="sr-only">טוען פרטים…</span>
-              <span className="skeleton pd-skeleton-photo" />
-              <span className="skeleton skeleton-line" style={{ width: '90%' }} />
-              <span className="skeleton skeleton-line" style={{ width: '70%' }} />
-              <span className="skeleton skeleton-line" style={{ width: '40%' }} />
+            <span className="skeleton pd-media pd-skeleton-photo" aria-hidden="true" />
+          )}
+          {details && sections.photos && (
+            <div className="pd-media">
+              <Gallery tripId={tripId} placeId={place.id} photos={details.photos ?? []} />
             </div>
           )}
 
-          {state.status === 'unavailable' && (
-            <p className="pd-unavailable" role="status">
-              {state.dailyLimit
-                ? 'הגענו למגבלה היומית לפרטים, נסו שוב מחר'
-                : 'אין פרטים זמינים כרגע'}
-            </p>
-          )}
+          <div className="pd-content">
+            <header className="pd-header">
+              <h2 id={titleId} className="pd-title">
+                {place.name}
+              </h2>
+              <p className="pd-meta">
+                <span className="pd-chip">{category}</span>
+                <span>{formatDistance(place.distanceMeters)} מהמלון</span>
+                {place.verified && (
+                  <span className="pd-verified">
+                    <CheckBadgeIcon size={14} />
+                    מאומת
+                  </span>
+                )}
+              </p>
+              {details && sections.rating && (
+                <p className="pd-rating">
+                  <StarIcon size={16} fill="currentColor" className="pd-star" />
+                  <span>{ratingLine(details.rating as number, details.ratingCount)}</span>
+                </p>
+              )}
+            </header>
 
-          {details && sections.photos && (
-            <Gallery tripId={tripId} placeId={place.id} photos={details.photos ?? []} />
-          )}
+            {state.status === 'loading' && (
+              <div className="pd-skeleton" role="status">
+                <span className="sr-only">טוען פרטים…</span>
+                <span className="skeleton skeleton-line" style={{ width: '90%' }} />
+                <span className="skeleton skeleton-line" style={{ width: '70%' }} />
+                <span className="skeleton skeleton-line" style={{ width: '40%' }} />
+              </div>
+            )}
 
-          {details && sections.summary && (
-            <section className="pd-section">
-              <span className="pd-label">תיאור מ-Google Maps</span>
-              <p className="pd-summary">{details.summary}</p>
-            </section>
-          )}
+            {state.status === 'unavailable' && (
+              <p className="pd-unavailable" role="status">
+                {state.dailyLimit
+                  ? 'הגענו למגבלה היומית לפרטים, נסו שוב מחר'
+                  : 'אין פרטים זמינים כרגע'}
+              </p>
+            )}
 
-          {details && sections.rating && (
-            <p className="pd-rating">
-              <StarIcon size={16} fill="currentColor" className="pd-star" />
-              <span>{ratingLine(details.rating as number, details.ratingCount)}</span>
-            </p>
-          )}
+            {details && sections.summary && (
+              <section className="pd-section">
+                <span className="pd-label">תיאור מ-Google Maps</span>
+                <p className="pd-summary">{details.summary}</p>
+              </section>
+            )}
 
-          {details && sections.hours && (
-            <HoursList
-              lines={details.weekdayDescriptions ?? []}
-              utcOffsetMinutes={details.utcOffsetMinutes}
-            />
-          )}
+            {details && sections.hours && (
+              <HoursList
+                lines={details.weekdayDescriptions ?? []}
+                utcOffsetMinutes={details.utcOffsetMinutes}
+              />
+            )}
+
+            {(details?.websiteUri || details?.phone) && (
+              <div className="pd-links">
+                {details?.websiteUri && (
+                  <a
+                    className="btn btn-sm btn-secondary"
+                    href={details.websiteUri}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    אתר
+                    <ExternalLinkIcon size={14} />
+                  </a>
+                )}
+                {details?.phone && (
+                  <a
+                    className="btn btn-sm btn-secondary"
+                    href={`tel:${details.phone.replace(/[^\d+]/g, '')}`}
+                  >
+                    <span dir="ltr">{details.phone}</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <footer className="pd-actions">
-          <ScheduleButton place={place} className="pd-schedule" />
-          {details?.websiteUri && (
-            <a
-              className="btn btn-secondary"
-              href={details.websiteUri}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              אתר
-              <ExternalLinkIcon size={14} />
-            </a>
-          )}
-          {details?.phone && (
-            <a className="btn btn-secondary" href={`tel:${details.phone.replace(/[^\d+]/g, '')}`}>
-              <span dir="ltr">{details.phone}</span>
-            </a>
-          )}
+          <ScheduleButton place={place} className="pd-schedule" primary />
           <a
-            className="btn btn-primary"
+            className="btn btn-secondary"
             href={details?.googleMapsUri ?? mapUrl}
             target="_blank"
             rel="noopener noreferrer"

@@ -1,6 +1,7 @@
 .bank {
   padding: var(--space-6);
   border-radius: var(--radius-xl);
+  box-shadow: none;
 }
 
 .bank-header {
@@ -14,8 +15,32 @@
 
 .bank-title {
   margin: 0;
-  font-size: var(--font-size-xl);
-  color: var(--color-brand);
+  font-size: clamp(2.25rem, 4.6vw, 3.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+}
+
+/* One quiet line under the title: everything here is verified; how many were hidden. */
+.bank-verified {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: calc(-1 * var(--space-3)) 0 var(--space-5);
+}
+
+.bank-verified-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.bank-verified-note svg {
+  flex: none;
+  color: var(--color-ink);
 }
 
 .bank-controls {
@@ -86,15 +111,15 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 36px;
+  min-height: 40px;
   font: inherit;
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-text);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-4);
   cursor: pointer;
   transition:
     background var(--duration-base) var(--ease-out),
@@ -105,8 +130,8 @@
 }
 
 .bank-chip:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent-hover);
+  border-color: var(--color-ink);
+  color: var(--color-ink);
 }
 
 .bank-chip:active {
@@ -115,9 +140,8 @@
 
 .bank-chip[aria-pressed='true'] {
   color: var(--color-accent-contrast);
-  background: var(--gradient-primary);
-  border-color: transparent;
-  box-shadow: var(--shadow-button);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
 }
 
 .bank-chip:focus-visible {
@@ -129,8 +153,8 @@
   min-width: 1.6em;
   padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
-  background: var(--color-accent-soft);
-  color: var(--color-brand);
+  background: transparent;
+  color: var(--color-text-muted);
   font-size: 0.8em;
   text-align: center;
   transition:
@@ -139,22 +163,19 @@
 }
 
 .bank-chip[aria-pressed='true'] .bank-chip-count {
-  background: var(--color-surface);
-  color: var(--color-accent);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
 }
 
 /* Cuisine row under "מסעדות": smaller and set apart from the main chips. */
 .bank-subchips {
   margin-top: calc(-1 * var(--space-1));
-  padding: var(--space-3);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  padding: 0;
   animation: fade-slide-in var(--duration-base) var(--ease-out) both;
 }
 
 .bank-subchip {
-  min-height: 32px;
+  min-height: 34px;
   font-size: 0.8125rem;
   padding: 2px var(--space-3);
 }
@@ -188,59 +209,67 @@
   border-radius: var(--radius-md);
 }
 
-/* Place cards */
+/* ---------- Place cards ---------- */
+
+/* Mobile and the drawer layout: as many as fit; desktop: 2 with the schedule open, 3 collapsed. */
 .bank-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+@media (min-width: 1101px) {
+  .trip-layout .bank-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .trip-layout:has(.schedule-dock.is-collapsed) .bank-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .bank-place {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   /* Lets the one-line address shrink with ellipsis instead of widening the grid column. */
   min-width: 0;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-5);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  cursor: pointer;
   transition:
-    box-shadow var(--duration-base) var(--ease-out),
     transform var(--duration-base) var(--ease-out),
     border-color var(--duration-base) var(--ease-out);
 }
 
 .bank-place:hover {
-  border-color: var(--color-accent-soft-strong);
-  box-shadow: var(--shadow-card-hover);
+  border-color: #a1a1aa;
   transform: translateY(-2px);
 }
 
-.bank-place-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .bank-place-name {
+  display: -webkit-box;
   margin: 0;
-  font-size: var(--font-size-md);
-  color: var(--color-text);
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 /* The whole card opens the details window: the name button is stretched over it. */
-.bank-place {
-  position: relative;
-  cursor: pointer;
-}
-
 .bank-place-open {
   padding: 0;
   font: inherit;
@@ -268,9 +297,10 @@
   outline-offset: 2px;
 }
 
-/* Badges (tooltips) and the map link stay clickable above the card button. */
+/* Tooltips, the buttons and the map link stay clickable above the card button. */
 .bank-place .badge-tooltip-anchor,
-.bank-place .bank-place-link {
+.bank-place-actions,
+.bank-place-map {
   position: relative;
   z-index: 1;
 }
@@ -281,13 +311,53 @@
   justify-content: space-between;
   gap: var(--space-2);
   margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+.bank-place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bank-place-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Map: a round icon-only button. */
+.bank-place-map {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.bank-place-map:hover {
+  color: var(--color-ink);
+  background: var(--color-hover);
+  border-color: var(--color-ink);
+}
+
+.bank-place-map:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
 }
 
 .bank-place-more {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding-top: var(--space-2);
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-muted);
@@ -295,51 +365,19 @@
 }
 
 .bank-place:hover .bank-place-more {
-  color: var(--color-accent);
+  color: var(--color-ink);
 }
 
-/* Quiet note: how many unverified places were hidden (with an explanation tooltip). */
-.bank-hidden {
-  margin: 0 0 var(--space-3);
-}
-
-.bank-hidden-note {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.bank-hidden-note svg {
-  flex: none;
-  color: var(--color-accent);
-}
-
-/* "מותאם לטיול שלך": found by the trip's personalized search plan. */
+/* "מותאם לטיול שלך": a quiet outlined tag (found by the trip's personalized search). */
 .bank-personalized {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-muted);
   background: transparent;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  padding: 1px var(--space-2);
-}
-
-.bank-badge {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  color: var(--color-success);
-  background: var(--color-success-soft);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   padding: 2px var(--space-2);
 }
@@ -348,15 +386,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-1);
+  gap: 0 6px;
   margin: 0;
   font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
 }
 
 .bank-place-category {
-  font-weight: 600;
-  color: var(--color-brand);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.bank-place-sep,
+.bank-place-distance {
+  color: var(--color-text-muted);
 }
 
 /* One color per interest group */
@@ -366,7 +408,6 @@
   margin-inline-end: var(--space-1);
   border-radius: 50%;
   background: var(--color-cat-other);
-  box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.04);
 }
 
 .bank-dot-sights {
@@ -426,35 +467,26 @@
   text-align: right;
 }
 
-.bank-place-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: auto;
-  padding-top: var(--space-2);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  align-self: flex-start;
-  text-decoration: none;
-  border-radius: var(--radius-sm);
-}
-
-.bank-place-link:hover {
-  text-decoration: underline;
-}
-
-.bank-place-link:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: 2px;
-}
-
 .bank-place-skeleton {
   gap: var(--space-3);
+  min-height: 170px;
 }
 
 .bank-place-skeleton:hover {
+  border-color: var(--color-border);
   transform: none;
-  box-shadow: var(--shadow-sm);
+}
+
+.bank-skeleton-pill {
+  width: 104px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+}
+
+.bank-skeleton-round {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
 }
 
 .bank-more {
@@ -497,5 +529,13 @@
 
   .bank-more .btn {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bank-place,
+  .bank-place:hover {
+    transform: none;
+    transition: none;
   }
 }

@@ -5,7 +5,17 @@ import { DayMenu } from './DayMenu';
 import { useSchedule } from './schedule-context';
 
 /** "הוסף ליום" (pick a day), or "הסר מהלוז" when the place is already in the schedule. */
-export function ScheduleButton({ place, className = '' }: { place: Place; className?: string }) {
+export function ScheduleButton({
+  place,
+  className = '',
+  primary = false,
+}: {
+  place: Place;
+  className?: string;
+  /** A solid black pill (the details window); otherwise a black outline pill. */
+  primary?: boolean;
+}) {
+  const look = primary ? 'btn-primary' : 'btn-secondary';
   const schedule = useSchedule();
   const day = schedule.dayOf(place.id);
   const ready = schedule.status === 'ready' && schedule.days.length > 0;
@@ -14,7 +24,7 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
     return (
       <button
         type="button"
-        className={`btn btn-sm btn-ghost sp-add ${className}`}
+        className={`btn btn-sm ${look} sp-add ${className}`}
         aria-label={`הסר את ${place.name} מהלוז`}
         onClick={() => schedule.remove(placeKey(place.id))}
       >
@@ -28,7 +38,7 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
     return (
       <button
         type="button"
-        className={`btn btn-sm btn-secondary sp-add ${className}`}
+        className={`btn btn-sm ${look} sp-add ${className}`}
         aria-label={`הוסף את ${place.name} ללוז`}
         onClick={() => schedule.add(place, 0)}
       >
@@ -40,7 +50,7 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
 
   return (
     <DayMenu
-      className={`btn btn-sm btn-secondary sp-add ${className}`}
+      className={`btn btn-sm ${look} sp-add ${className}`}
       ariaLabel={`הוסף את ${place.name} ליום בלוז`}
       days={schedule.days}
       counts={dayCounts(schedule.items, schedule.days.length)}
