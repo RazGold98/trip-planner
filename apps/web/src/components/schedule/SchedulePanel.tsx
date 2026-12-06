@@ -3,7 +3,6 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import type { Place } from '../../api/trips';
-import { BADGE_TOOLTIPS } from '../../i18n/badge-tooltips';
 import { formatDistance } from '../../utils/format';
 import { mapsUrl } from '../../utils/places';
 import {
@@ -20,12 +19,12 @@ import {
   MAX_NOTE_LENGTH,
   type ScheduleEntry,
 } from '../../utils/schedule';
-import { BadgeTooltip } from '../BadgeTooltip';
 import { CategoryDot } from '../CategoryDot';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
-import { CalendarIcon, CloseIcon, NoteIcon, SendIcon, TrashIcon } from '../icons/Icons';
+import { CalendarIcon, CloseIcon, NoteIcon, TrashIcon } from '../icons/Icons';
 import { BlockIcon } from './BlockIcon';
 import { DayMenu } from './DayMenu';
+import { TelegramReadyButton } from './TelegramReady';
 import { activitiesText } from './labels';
 import { type DragData, type DropData, useSchedule } from './schedule-context';
 
@@ -139,11 +138,7 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
 
       <footer className="sp-footer">
         <SaveStatus />
-        <BadgeTooltip className="btn btn-primary sp-ready" text={BADGE_TOOLTIPS.tripReady}>
-          <SendIcon size={16} />
-          הטיול מוכן
-          <span className="sr-only"> (עוד לא זמין)</span>
-        </BadgeTooltip>
+        <TelegramReadyButton tripId={tripId} />
       </footer>
 
       {openPlace && (

@@ -1,0 +1,123 @@
+/* "הטיול מוכן" when the bot is on: the black pill. */
+.sp-send.btn {
+  flex-shrink: 0;
+}
+
+/* The link dialog: the details window's frame, narrower, with plain text content. */
+.pd-panel.tg-panel {
+  width: min(460px, 100%);
+}
+
+.tg-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 32px;
+}
+
+.tg-title {
+  margin: 0;
+  padding-inline-end: 52px;
+  font-size: clamp(1.625rem, 4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+}
+
+.tg-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.25em;
+  font-size: var(--font-size-md);
+  line-height: 1.55;
+  color: var(--color-ink);
+}
+
+.tg-open.btn {
+  align-self: stretch;
+  min-height: 48px;
+  font-size: var(--font-size-md);
+}
+
+.tg-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5em;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.tg-status:empty {
+  display: none;
+}
+
+.tg-status.is-linked {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.tg-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--color-success);
+  border-radius: 50%;
+}
+
+.tg-fallback {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.tg-fallback a {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tg-linked-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tg-unlink {
+  padding: var(--space-1) 0;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.tg-unlink:hover {
+  color: var(--color-ink);
+}
+
+.tg-unlink:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.tg-unlink:focus-visible,
+.tg-fallback a:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .tg-content {
+    padding: 22px var(--space-5) calc(var(--space-6) + env(safe-area-inset-bottom));
+  }
+}

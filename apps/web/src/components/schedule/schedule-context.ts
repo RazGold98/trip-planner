@@ -58,6 +58,10 @@ export type ScheduleContextValue = {
   reportBankPlaces: (places: readonly Place[] | null) => void;
   /** What is being dragged now (for highlights). */
   dragging: DragData | null;
+  /** Saves unsent changes now; true when everything is saved. */
+  saveNow: () => Promise<boolean>;
+  /** A short message as a toast (also read by screen readers). */
+  notify: (text: string) => void;
 };
 
 export const ScheduleContext = createContext<ScheduleContextValue | null>(null);

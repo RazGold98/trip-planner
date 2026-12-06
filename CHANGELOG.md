@@ -2,6 +2,15 @@
 
 A trip planner built around a hotel, with a website and a Telegram bot.
 
+## Stage 5: Telegram bot
+
+### 5a Telegram bot: link and send (2026-12-06)
+
+1. "הטיול מוכן" now works when the bot is set up: the first time it opens "חיבור לטלגרם" with two short steps and "פתח את הבוט בטלגרם", which opens the bot with a one-time link. The page checks every 3 seconds (paused in a hidden tab, for up to 10 minutes) and, once the chat is linked, shows "מחובר" and sends the schedule by itself. Later clicks send at once, with a short message ("הלוז נשלח לטלגרם", an empty schedule, a blocked bot or try again). "נתק טלגרם" unlinks. Without the bot settings the button stays disabled with "בקרוב".
+2. The bot "יוני מדריך הטיולים" (no AI yet) answers /today and /tomorrow (by the date in `TELEGRAM_DEFAULT_TIMEZONE`, default Asia/Jerusalem), /schedule (every day, then day buttons that show a day), /stop (unlink) and /help. It talks about the trip that is on now, else the next one, else the last one. Each day lists the time, the place name linked to Google Maps, the user's note and the blocks, with "מקור נתוני המקומות: Google Maps", and long days are split into several messages.
+3. Added `POST /telegram/link-token` (a one-time token for 10 minutes; only its SHA-256 hash is stored, 5 a minute per user), `GET /telegram/status`, `DELETE /telegram/link`, `POST /trips/:id/schedule/send` (owner only, 5 a minute per user; `NOT_LINKED`, `EMPTY_SCHEDULE` and `TELEGRAM_UNAVAILABLE` errors) and the webhook `POST /telegram/webhook`, which checks Telegram's secret header in constant time (403 otherwise), answers at once, ignores repeated updates, group chats and more than 20 messages a minute from one chat, and logs no message text or tokens. New collections `telegram_links` and `telegram_link_tokens`; only place ids are stored, and names come from the server's memory or the existing resolve service (at most 20 lookups per send, within its daily cap).
+4. New optional settings `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME` (all three or none) and `TELEGRAM_DEFAULT_TIMEZONE`, and two scripts to run by hand: `telegram:set-webhook` and `telegram:info` (see DEPLOY.md).
+
 ## Stage 4: Deployment
 
 ### 4.4b Trip page polish (2026-12-05)

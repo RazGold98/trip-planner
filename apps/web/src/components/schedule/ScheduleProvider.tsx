@@ -76,6 +76,8 @@ const RESOLVE_BATCH = 10;
 /** Resolve waits this long for the bank's places (they may already have the names). */
 const BANK_WAIT_MS = 4000;
 const TOAST_MS = 4000;
+/** "הטיול מוכן" waits at most this long for unsent changes to be saved. */
+const SAVE_NOW_WAIT_MS = 10_000;
 
 /**
  * Places resolved in this browser session, by "tripId:placeId". Each id is asked once per
@@ -234,6 +236,17 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     );
     return runnerRef.current;
   }, []);
+
+  /** Sends unsent changes and waits for the answer (at most 10 seconds). */
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    const runner = getRunner();
+    runner.flush();
+    const deadline = Date.now() + SAVE_NOW_WAIT_MS;
+    while (runner.pending && !runner.failed && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return !runner.pending;
+  }, [getRunner]);
 
   // Load (and reload after an error).
   useEffect(() => {
@@ -547,6 +560,8 @@ export function ScheduleProvider({ token, trip, children }: Props) {
       items.find((item) => item.kind === 'place' && item.placeId === placeId)?.dayIndex,
     reportBankPlaces,
     dragging,
+    saveNow,
+    notify,
   };
 
   const draggedEntry =

@@ -69,6 +69,10 @@ The server listens on `PORT` (Render sets it) on `0.0.0.0`.
 | `CORS_ORIGINS`                        | leave unset (the Vercel rewrite is same-origin)                                                                                                                                   |
 | `AUTH_RATE_LIMIT_PER_MINUTE`          | optional, default 10                                                                                                                                                              |
 | `TRUST_PROXY_HOPS`                    | `2` (Vercel's rewrite + Render's proxy); see Notes                                                                                                                                |
+| `TELEGRAM_BOT_TOKEN`                  | optional: the Telegram bot's token from BotFather. Set all three Telegram names or none; see step 5                                                                               |
+| `TELEGRAM_WEBHOOK_SECRET`             | optional: 16-256 characters of A-Z a-z 0-9 _ -, e.g. from `openssl rand -hex 32`                                                                                                  |
+| `TELEGRAM_BOT_USERNAME`               | optional: the bot's username without the @, e.g. `YoniTripGuideBot`                                                                                                               |
+| `TELEGRAM_DEFAULT_TIMEZONE`           | optional, default `Asia/Jerusalem`: the time zone for the bot's /today and /tomorrow                                                                                              |
 
 Do not set `PORT`: Render provides it.
 
@@ -112,6 +116,42 @@ path serves `index.html`) and a few security headers.
 3. In Render, change `ALLOW_REGISTRATION` to `false` and save (Render restarts the service).
 4. Check: logging in still works, and registering a new account answers "Registration is
    closed".
+
+## 5. Telegram bot (optional)
+
+The bot "יוני מדריך הטיולים" (`@YoniTripGuideBot`) gets the schedule from "הטיול מוכן" and
+answers /today, /tomorrow and /schedule. Without the `TELEGRAM_*` settings it is off and the
+button stays "בקרוב".
+
+1. In Render → _Environment_, add `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` and
+   `TELEGRAM_BOT_USERNAME` (and `TELEGRAM_DEFAULT_TIMEZONE` if not Asia/Jerusalem), then
+   redeploy. The API refuses to start if only some of the three are set.
+2. Tell Telegram where to send updates. Run this **once from your own machine**, with the
+   same token and secret in the root `.env` (or exported in the shell), and the Render URL:
+
+   ```
+   npm run telegram:set-webhook -w @trip-planner/api -- https://<your-service>.onrender.com
+   ```
+
+   It sets `https://<your-service>.onrender.com/telegram/webhook` with the secret, asks only
+   for messages and button presses, and drops updates that waited from before. It prints
+   only "Webhook set" or Telegram's error, never the token or the secret. Run it again only
+   when the API URL or the secret changes.
+
+3. Check it:
+
+   ```
+   npm run telegram:info -w @trip-planner/api
+   ```
+
+   It prints the webhook URL, how many updates are waiting, and the last delivery error
+   (for example a 403 means the secret on Render and the one used in step 2 differ).
+
+**Rotating the token** (if it leaked): in Telegram, open BotFather → `/revoke` → pick the bot.
+The old token stops working at once. Put the new one in Render (`TELEGRAM_BOT_TOKEN`) and in
+your local `.env`, redeploy, and run step 2 again. To rotate the webhook secret, change
+`TELEGRAM_WEBHOOK_SECRET` in both places, redeploy and run step 2 again. Linked users stay
+linked in both cases.
 
 ## Notes
 

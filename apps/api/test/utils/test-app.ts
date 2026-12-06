@@ -17,6 +17,8 @@ import {
   type HotelSuggestion,
   type LatLng,
 } from '../../src/places/hotel-autocomplete.service';
+import { FakeTelegramClient } from '../../src/telegram/fake-telegram.client';
+import { TelegramClient } from '../../src/telegram/telegram.client';
 
 export const TEST_JWT_SECRET = 'test-jwt-secret-not-for-production';
 
@@ -147,6 +149,8 @@ export interface TestApp {
   destinations: FakeDestinationImageSource;
   /** The fake LLM (answers search-plan prompts with a valid plan by default). */
   llm: FakeLlmProvider;
+  /** The fake Telegram client (the bot is off unless the test's env turns it on). */
+  telegram: FakeTelegramClient;
   close: () => Promise<void>;
 }
 
@@ -175,12 +179,18 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
   process.env.ALLOW_REGISTRATION = 'true';
   process.env.AUTH_RATE_LIMIT_PER_MINUTE = '1000';
   process.env.CORS_ORIGINS = '';
+  // Nor Telegram: the bot is off unless a test turns it on (and then talks to a fake).
+  process.env.TELEGRAM_BOT_TOKEN = '';
+  process.env.TELEGRAM_WEBHOOK_SECRET = '';
+  process.env.TELEGRAM_BOT_USERNAME = '';
+  process.env.TELEGRAM_DEFAULT_TIMEZONE = '';
   Object.assign(process.env, env);
 
   const geocoding = new FakeGeocodingService();
   const hotels = new FakeHotelAutocompleteService();
   const destinations = new FakeDestinationImageSource();
   const llm = new FakeLlmProvider();
+  const telegram = new FakeTelegramClient();
 
   const { AppModule } = await import('../../src/app.module.js');
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -192,6 +202,8 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     .useValue(llm)
     .overrideProvider(DestinationImageSource)
     .useValue(destinations)
+    .overrideProvider(TelegramClient)
+    .useValue(telegram)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   // The same helmet / CORS / trust proxy setup as main.ts.
@@ -204,6 +216,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     hotels,
     destinations,
     llm,
+    telegram,
     close: async () => {
       await app.close();
       await mongo.stop();

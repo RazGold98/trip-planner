@@ -9,6 +9,8 @@ export const THROTTLER_NAMES = [
   'photos',
   'schedule',
   'resolve',
+  'telegram',
+  'telegramWebhook',
 ] as const;
 export type ThrottlerName = (typeof THROTTLER_NAMES)[number];
 

@@ -11,7 +11,9 @@
     "llm:ping": "tsc -p tsconfig.scripts.json && node --env-file=../../.env dist/experiment/scripts/llm-ping.js",
     "start:prod": "node dist/main.js",
     "destination-image:check": "tsc -p tsconfig.scripts.json && node --env-file-if-exists=../../.env dist/experiment/scripts/destination-image-check.js",
-    "description:check": "tsc -p tsconfig.scripts.json && node --env-file-if-exists=../../.env dist/experiment/scripts/description-check.js"
+    "description:check": "tsc -p tsconfig.scripts.json && node --env-file-if-exists=../../.env dist/experiment/scripts/description-check.js",
+    "telegram:set-webhook": "tsc -p tsconfig.scripts.json && node --env-file-if-exists=../../.env dist/experiment/scripts/telegram-set-webhook.js",
+    "telegram:info": "tsc -p tsconfig.scripts.json && node --env-file-if-exists=../../.env dist/experiment/scripts/telegram-info.js"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.13",

@@ -11,6 +11,7 @@ import { ROOT_ENV_PATH } from './config/env.path';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { LlmModule } from './llm/llm.module';
+import { TelegramModule } from './telegram/telegram.module';
 import { TripsModule } from './trips/trips.module';
 import { UsersModule } from './users/users.module';
 
@@ -44,6 +45,10 @@ import { UsersModule } from './users/users.module';
           { name: 'resolve', ttl: 60_000, limit: 20 },
           // AI place descriptions: one LLM call per request, so a small per-user limit.
           { name: 'descriptions', ttl: 60_000, limit: 10 },
+          // Telegram: link tokens and "send to Telegram", per user.
+          { name: 'telegram', ttl: 60_000, limit: 5 },
+          // The bot's webhook, per IP: generous (Telegram sends from a few addresses).
+          { name: 'telegramWebhook', ttl: 60_000, limit: 600 },
         ],
         errorMessage: 'Too many attempts, try again in a minute',
       }),
@@ -55,6 +60,7 @@ import { UsersModule } from './users/users.module';
     DestinationsModule,
     // No endpoints yet: ready for the modules that will use LlmService.
     LlmModule,
+    TelegramModule,
   ],
   providers: [
     // Global ValidationPipe, registered here (not in main.ts) so e2e tests get it too.

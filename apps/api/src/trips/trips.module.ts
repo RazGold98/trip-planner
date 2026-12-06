@@ -24,5 +24,6 @@ import { TripsService } from './trips.service';
   ],
   controllers: [TripsController, ScheduleController],
   providers: [TripsService, LocationService],
+  exports: [TripsService, LocationService],
 })
 export class TripsModule {}

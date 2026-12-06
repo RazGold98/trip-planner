@@ -3,6 +3,13 @@ import { LLM_PROVIDERS } from '../llm/llm.config';
 import { isProductionEnv, MIN_PRODUCTION_JWT_SECRET_LENGTH, parseCorsOrigins } from './app.config';
 import { LLM_REASONING_EFFORTS } from '../llm/llm.types';
 import { PLACES_PROVIDERS } from '../places/places.config';
+import {
+  BOT_TOKEN_PATTERN,
+  BOT_USERNAME_PATTERN,
+  isValidTimeZone,
+  TELEGRAM_REQUIRED_KEYS,
+  WEBHOOK_SECRET_PATTERN,
+} from '../telegram/telegram.config';
 
 /**
  * Validates environment variables at startup (fail fast).
@@ -32,6 +39,7 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
   validatePlacesEnv(config);
   validateLlmEnv(config);
   validateDestinationImagesEnv(config);
+  validateTelegramEnv(config);
   return config;
 }
 
@@ -190,6 +198,55 @@ function validateDestinationImagesEnv(config: Record<string, unknown>): void {
         'DESTINATION_IMAGES=wikimedia needs DESTINATION_IMAGES_CONTACT: an email address or a URL',
         "(Wikimedia's User-Agent policy asks for contact details). Or use DESTINATION_IMAGES=off.",
       ].join('\n'),
+    );
+  }
+}
+
+/**
+ * The Telegram bot is optional: all three of TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET and
+ * TELEGRAM_BOT_USERNAME, or none. Messages name the variable, never its value.
+ */
+function validateTelegramEnv(config: Record<string, unknown>): void {
+  const set = TELEGRAM_REQUIRED_KEYS.filter((key) => !isBlank(config[key]));
+  if (set.length > 0 && set.length < TELEGRAM_REQUIRED_KEYS.length) {
+    const missing = TELEGRAM_REQUIRED_KEYS.filter((key) => isBlank(config[key]));
+    throw new Error(
+      [
+        `The Telegram bot needs all of ${TELEGRAM_REQUIRED_KEYS.join(', ')}.`,
+        `Missing or empty: ${missing.join(', ')}.`,
+        'Set the missing ones, or remove all three to turn the bot off.',
+      ].join('\n'),
+    );
+  }
+
+  if (set.length > 0) {
+    const value = (key: string) => String(config[key]).trim();
+    if (!BOT_TOKEN_PATTERN.test(value('TELEGRAM_BOT_TOKEN'))) {
+      throw new Error(
+        'TELEGRAM_BOT_TOKEN does not look like a BotFather token ("<digits>:<letters>").',
+      );
+    }
+    if (!WEBHOOK_SECRET_PATTERN.test(value('TELEGRAM_WEBHOOK_SECRET'))) {
+      throw new Error(
+        'TELEGRAM_WEBHOOK_SECRET must be 16 to 256 characters of A-Z, a-z, 0-9, _ and - only ' +
+          '(e.g. the output of: openssl rand -hex 32).',
+      );
+    }
+    const username = value('TELEGRAM_BOT_USERNAME');
+    if (username.startsWith('@')) {
+      throw new Error('TELEGRAM_BOT_USERNAME must be written without the @.');
+    }
+    if (!BOT_USERNAME_PATTERN.test(username)) {
+      throw new Error(
+        'TELEGRAM_BOT_USERNAME must be a bot username (5 to 32 letters, digits or _, ending in "bot").',
+      );
+    }
+  }
+
+  const zone = config.TELEGRAM_DEFAULT_TIMEZONE;
+  if (!isBlank(zone) && !isValidTimeZone(String(zone).trim())) {
+    throw new Error(
+      'TELEGRAM_DEFAULT_TIMEZONE must be an IANA time zone such as Asia/Jerusalem or Europe/Rome.',
     );
   }
 }

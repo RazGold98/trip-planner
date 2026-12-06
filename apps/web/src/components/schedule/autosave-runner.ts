@@ -34,6 +34,11 @@ export class AutosaveRunner {
     return this.state.dirty || this.state.inFlight;
   }
 
+  /** The last save failed (the changes are still waiting). */
+  get failed(): boolean {
+    return this.state.failed;
+  }
+
   dispose() {
     clearTimeout(this.timer);
   }
