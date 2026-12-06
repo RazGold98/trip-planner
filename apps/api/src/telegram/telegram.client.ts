@@ -4,7 +4,34 @@ import { Logger } from '@nestjs/common';
 export type InlineButton = { text: string; callback_data: string };
 export type InlineKeyboard = InlineButton[][];
 
-export type SendMessageOptions = { keyboard?: InlineKeyboard };
+/** Buttons under the text field (each sends its text as a message). */
+export type ReplyKeyboard = string[][];
+
+/**
+ * keyboard: inline buttons on the message. replyKeyboard: a persistent keyboard of Hebrew
+ * buttons under the text field. removeKeyboard: takes that keyboard away. One at a time.
+ */
+export type SendMessageOptions = {
+  keyboard?: InlineKeyboard;
+  replyKeyboard?: ReplyKeyboard;
+  removeKeyboard?: boolean;
+};
+
+/** The reply_markup for sendMessage (inline buttons, a reply keyboard, or its removal). */
+export function replyMarkup(options: SendMessageOptions): Record<string, unknown> {
+  if (options.keyboard) return { reply_markup: { inline_keyboard: options.keyboard } };
+  if (options.replyKeyboard) {
+    return {
+      reply_markup: {
+        keyboard: options.replyKeyboard.map((row) => row.map((text) => ({ text }))),
+        resize_keyboard: true,
+        is_persistent: true,
+      },
+    };
+  }
+  if (options.removeKeyboard) return { reply_markup: { remove_keyboard: true } };
+  return {};
+}
 
 /** The parts of Telegram's answer we use. */
 export type SentMessage = { message_id: number };
@@ -104,7 +131,7 @@ export class HttpTelegramClient extends TelegramClient {
       parse_mode: 'HTML',
       link_preview_options: { is_disabled: true },
       disable_web_page_preview: true,
-      ...(options.keyboard ? { reply_markup: { inline_keyboard: options.keyboard } } : {}),
+      ...replyMarkup(options),
     });
   }
 

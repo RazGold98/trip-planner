@@ -22,6 +22,7 @@ import {
 } from '../src/telegram/telegram-format';
 import { parseCommand, parseUpdate } from '../src/telegram/telegram-update';
 import { errorKind } from '../src/telegram/telegram.client';
+import { buttonAction } from '../src/telegram/telegram-texts';
 
 const trip = (start: string, end: string, name = `${start}..${end}`) => ({
   name,
@@ -287,5 +288,44 @@ describe('webhook secret and Telegram errors (unit)', () => {
     expect(errorKind(400, 'Bad Request: message is not modified')).toBe('rejected');
     expect(errorKind(429, 'Too Many Requests: retry after 5')).toBe('rate_limited');
     expect(errorKind(502, 'Bad Gateway')).toBe('unavailable');
+  });
+});
+
+describe('Hebrew button texts (unit)', () => {
+  it('maps each button exactly', () => {
+    expect(buttonAction('היום')).toBe('today');
+    expect(buttonAction('מחר')).toBe('tomorrow');
+    expect(buttonAction('כל הלוז')).toBe('schedule');
+    expect(buttonAction('עזרה')).toBe('help');
+    expect(buttonAction('ניתוק')).toBe('stop');
+  });
+
+  it('ignores surrounding spaces and trailing punctuation', () => {
+    expect(buttonAction('  היום \n')).toBe('today');
+    expect(buttonAction('מחר!')).toBe('tomorrow');
+    expect(buttonAction('כל הלוז...')).toBe('schedule');
+    expect(buttonAction('עזרה?')).toBe('help');
+    expect(buttonAction('ניתוק.')).toBe('stop');
+  });
+
+  it('ignores invisible direction marks', () => {
+    expect(buttonAction('‏היום‎')).toBe('today');
+    expect(buttonAction('‫כל הלוז‬')).toBe('schedule');
+    expect(buttonAction('‪מחר‮')).toBe('tomorrow');
+  });
+
+  it('does not match other text', () => {
+    for (const text of [
+      '',
+      'היום בבוקר',
+      'מה היום',
+      'כל',
+      'הלוז',
+      'today',
+      '/today',
+      'עזרה עזרה',
+    ]) {
+      expect(buttonAction(text)).toBeNull();
+    }
   });
 });

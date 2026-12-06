@@ -8,7 +8,7 @@ import { FAKE_CENTER } from '../src/places/fake-places.provider';
 import { PlaceLookupSource } from '../src/places/place-lookup.source';
 import { TelegramBotService } from '../src/telegram/telegram-bot.service';
 import { GOOGLE_SOURCE_LINE, UNKNOWN_PLACE_NAME } from '../src/telegram/telegram-format';
-import { TEXTS } from '../src/telegram/telegram-texts';
+import { MAIN_KEYBOARD, outsideTripText, TEXTS } from '../src/telegram/telegram-texts';
 import { TelegramApiError } from '../src/telegram/telegram.client';
 import { TelegramService } from '../src/telegram/telegram.service';
 import { UsersService } from '../src/users/users.service';
@@ -16,6 +16,8 @@ import { createTestApp, TestApp } from './utils/test-app';
 
 const BOT_TOKEN = '123456789:AAFakeTokenForE2eTestsOnly_abcdefgh';
 const SECRET = 'e2e_webhook_secret_0123456789';
+/** /help in a chat that is not linked: the help, then how to connect (no buttons). */
+const UNLINKED_HELP = `${TEXTS.help}\n\n${TEXTS.notLinked}`;
 
 /** The bot, linking and "send to Telegram" through the API (fake Telegram, fake places). */
 describe('Telegram bot (e2e)', () => {
@@ -308,7 +310,7 @@ describe('Telegram bot (e2e)', () => {
         some_future_field: { nested: [1, 2] },
       });
       expect(res.status).toBe(200);
-      expect(texts(chatId)).toEqual([TEXTS.help]);
+      expect(texts(chatId)).toEqual([UNLINKED_HELP]);
     });
 
     it('ignores a repeated update_id', async () => {
@@ -316,7 +318,7 @@ describe('Telegram bot (e2e)', () => {
       const body = message(chatId, '/help');
       await webhook(body);
       await webhook(body);
-      expect(texts(chatId)).toEqual([TEXTS.help]);
+      expect(texts(chatId)).toEqual([UNLINKED_HELP]);
     });
 
     it('ignores unknown updates, non-text messages and channel posts with 200', async () => {
@@ -368,7 +370,7 @@ describe('Telegram bot (e2e)', () => {
       }
       expect(texts(stranger)).toEqual(Array(5).fill(TEXTS.notLinked));
       await webhook(message(stranger, '/help'));
-      expect(texts(stranger).at(-1)).toBe(TEXTS.help);
+      expect(texts(stranger).at(-1)).toBe(UNLINKED_HELP);
     });
   });
 
@@ -453,7 +455,7 @@ describe('Telegram bot (e2e)', () => {
         bot.now = () => new Date('2026-12-02T10:00:00Z');
       }
       expect(texts(chatId)).toEqual([
-        'מחר (4.12) לא בתוך הטיול לRome, שהוא מ־1.12 עד 3.12.\nכדי לראות את כל הלוז, שלחו /schedule.',
+        'מחר (4.12) לא בתוך הטיול לRome, שהוא מ־1.12 עד 3.12.\nכדי לראות את כל הימים, לחצו על ״כל הלוז״.',
       ]);
       expect(auth).toBeTruthy();
     });
@@ -501,6 +503,92 @@ describe('Telegram bot (e2e)', () => {
         'answerCallbackQuery',
         'answerCallbackQuery',
       ]);
+    });
+  });
+
+  describe('Hebrew buttons', () => {
+    /** The options of the last sendMessage to the chat. */
+    const lastOptions = (chatId: number) =>
+      t.telegram.calls
+        .flatMap((c) => (c.method === 'sendMessage' && c.chatId === chatId ? [c.options] : []))
+        .at(-1);
+
+    it('sends the reply keyboard with the welcome, /start and help', async () => {
+      const { auth } = await newUser();
+      const chatId = await link(auth);
+      expect(texts(chatId)).toEqual([TEXTS.welcome]);
+      expect(lastOptions(chatId)).toEqual({ replyKeyboard: MAIN_KEYBOARD });
+      expect(MAIN_KEYBOARD).toEqual([
+        ['היום', 'מחר'],
+        ['כל הלוז', 'עזרה'],
+      ]);
+      await webhook(message(chatId, '/start'));
+      expect(lastOptions(chatId)).toEqual({ replyKeyboard: MAIN_KEYBOARD });
+      for (const text of ['/help', 'עזרה']) {
+        await webhook(message(chatId, text));
+        expect(texts(chatId).at(-1)).toBe(TEXTS.help);
+        expect(lastOptions(chatId)).toEqual({ replyKeyboard: MAIN_KEYBOARD });
+      }
+    });
+
+    it('each button runs its command', async () => {
+      const user = await newUser();
+      const tripId = await newTrip(user.auth);
+      await saveSchedule(user.auth, tripId, [
+        { kind: 'block', blockType: 'REST', dayIndex: 1, order: 0 },
+        { kind: 'block', blockType: 'NAP', dayIndex: 2, order: 0 },
+      ]);
+      const chatId = await link(user.auth);
+      t.telegram.reset();
+      await webhook(message(chatId, 'היום'));
+      expect(texts(chatId)).toEqual(['<b>יום רביעי 2.12</b>\n\n• 😴 מנוחה']);
+      t.telegram.reset();
+      await webhook(message(chatId, ' \u200fמחר! '));
+      expect(texts(chatId)).toEqual(['<b>יום חמישי 3.12</b>\n\n• 🛌 שנ״צ']);
+      t.telegram.reset();
+      await webhook(message(chatId, 'כל הלוז'));
+      expect(texts(chatId)).toHaveLength(5);
+      expect(texts(chatId).at(-1)).toBe(TEXTS.pickDay);
+      t.telegram.reset();
+      await webhook(message(chatId, 'היום בבוקר'));
+      expect(texts(chatId)).toEqual([TEXTS.unknown]);
+    });
+
+    it('"ניתוק" unlinks and removes the keyboard', async () => {
+      const { auth } = await newUser();
+      const chatId = await link(auth);
+      await webhook(message(chatId, 'ניתוק'));
+      expect(texts(chatId).at(-1)).toBe(TEXTS.stopped);
+      expect(lastOptions(chatId)).toEqual({ removeKeyboard: true });
+      expect((await status(auth)).linked).toBe(false);
+      // /stop does the same.
+      const again = await link(auth);
+      await webhook(message(again, '/stop'));
+      expect(lastOptions(again)).toEqual({ removeKeyboard: true });
+    });
+
+    it('unlinked chats never get the keyboard', async () => {
+      const chatId = nextChat++;
+      for (const text of ['/start', '/help', 'עזרה', 'היום', 'ניתוק', `/start ${'B'.repeat(32)}`]) {
+        await webhook(message(chatId, text));
+      }
+      const sends = t.telegram.calls.filter((c) => c.method === 'sendMessage');
+      expect(sends).toHaveLength(6);
+      for (const call of sends) {
+        expect(call.method === 'sendMessage' && call.options.replyKeyboard).toBeFalsy();
+      }
+      expect(texts(chatId).slice(3, 5)).toEqual([TEXTS.notLinked, TEXTS.notLinked]);
+    });
+
+    it('no bot text names a slash command', () => {
+      const all = [
+        ...Object.values(TEXTS),
+        outsideTripText('today', '4.12', 'Rome', '1.12', '3.12'),
+        outsideTripText('tomorrow', '4.12', 'Rome', '1.12', '3.12'),
+      ].join('\n');
+      for (const command of ['/today', '/tomorrow', '/schedule', '/stop', '/help', '/start']) {
+        expect(all).not.toContain(command);
+      }
     });
   });
 

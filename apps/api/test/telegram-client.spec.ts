@@ -40,6 +40,32 @@ describe('HttpTelegramClient (unit, mocked fetch)', () => {
     });
   });
 
+  it('sends a persistent reply keyboard, and can remove it', async () => {
+    const spy = mockFetch(
+      jsonResponse({ ok: true, result: { message_id: 1 } }),
+      jsonResponse({ ok: true, result: { message_id: 2 } }),
+    );
+    const client = new HttpTelegramClient(TOKEN);
+    await client.sendMessage(5, 'x', {
+      replyKeyboard: [
+        ['היום', 'מחר'],
+        ['כל הלוז', 'עזרה'],
+      ],
+    });
+    await client.sendMessage(5, 'y', { removeKeyboard: true });
+    const bodies = spy.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+    expect(bodies[0].reply_markup).toEqual({
+      keyboard: [
+        [{ text: 'היום' }, { text: 'מחר' }],
+        [{ text: 'כל הלוז' }, { text: 'עזרה' }],
+      ],
+      resize_keyboard: true,
+      is_persistent: true,
+    });
+    expect(bodies[0].reply_markup).not.toHaveProperty('one_time_keyboard');
+    expect(bodies[1].reply_markup).toEqual({ remove_keyboard: true });
+  });
+
   it('makes exactly one request when Telegram fails (no retries)', async () => {
     const spy = mockFetch(jsonResponse({ ok: false, description: 'Internal' }, 502));
     await expect(new HttpTelegramClient(TOKEN).sendMessage(1, 'x')).rejects.toMatchObject({

@@ -1,24 +1,40 @@
 import { escapeHtml } from './telegram-format';
 
 /** The bot's fixed Hebrew messages (Telegram HTML; dynamic values are escaped). */
+/** The persistent Hebrew buttons for linked chats. */
+export const BUTTONS = {
+  today: 'היום',
+  tomorrow: 'מחר',
+  schedule: 'כל הלוז',
+  help: 'עזרה',
+} as const;
+/** Typed (not a button, to avoid accidental taps): unlinks like /stop. */
+export const UNLINK_WORD = 'ניתוק';
+
+export const MAIN_KEYBOARD: string[][] = [
+  [BUTTONS.today, BUTTONS.tomorrow],
+  [BUTTONS.schedule, BUTTONS.help],
+];
+
 export const TEXTS = {
-  welcome: 'מעולה, התחברנו! אני יוני, המדריך שלך. אפשר לבקש /today, /tomorrow או /schedule.',
+  welcome: 'מעולה, התחברנו! אני יוני, המדריך שלך. לחצו על אחד הכפתורים למטה כדי לראות את הלוז.',
   linkExpired: 'הקישור פג תוקף. חזור לאתר ולחץ שוב על ״הטיול מוכן״.',
   notLinked: 'כדי להתחיל, התחברו דרך האתר: בלוז לוחצים על ״הטיול מוכן״.',
   startUnlinked: [
     'שלום, אני יוני, המדריך שלך לטיול 👋',
     'כדי להתחבר: נכנסים לטיול באתר, ובלוז לוחצים על ״הטיול מוכן״. הכפתור יפתח את הצ׳אט הזה ויחבר אותו לחשבון שלך.',
   ].join('\n\n'),
-  startLinked: 'כבר התחברנו 🙂 אפשר לבקש /today, /tomorrow או /schedule.',
+  startLinked: 'כבר התחברנו 🙂 לחצו על אחד הכפתורים למטה כדי לראות את הלוז.',
   help: [
-    '<b>מה אפשר לבקש ממני</b>',
-    '/today · הלוז של היום',
-    '/tomorrow · הלוז של מחר',
-    '/schedule · כל הלוז, יום אחרי יום',
-    '/stop · ניתוק הצ׳אט מהאתר',
-    '/help · העזרה הזאת',
+    '<b>הכפתורים למטה</b>',
+    `${BUTTONS.today} - הלוז של היום`,
+    `${BUTTONS.tomorrow} - הלוז של מחר`,
+    `${BUTTONS.schedule} - כל הימים עם כפתורים למעבר בין ימים`,
+    `${BUTTONS.help} - ההודעה הזו`,
+    '',
+    `<i>כדי לנתק את הצ׳אט מהאתר, שלחו ״${UNLINK_WORD}״.</i>`,
   ].join('\n'),
-  unknown: 'לא הבנתי 🙂 אפשר לבקש /today, /tomorrow או /schedule. לכל הפקודות: /help',
+  unknown: 'לא הבנתי 🙂 לחצו על אחד הכפתורים למטה: היום, מחר, כל הלוז או עזרה.',
   stopped: 'ניתקתי את הצ׳אט מהחשבון באתר. כדי להתחבר שוב, לוחצים באתר על ״הטיול מוכן״.',
   noTrips: 'אין עדיין טיולים. אפשר ליצור טיול באתר.',
   pickDay: 'לאיזה יום לחזור? בחרו יום:',
@@ -42,6 +58,30 @@ export function outsideTripText(
   const when = which === 'today' ? 'היום' : 'מחר';
   return [
     `${when} (${date}) לא בתוך הטיול ל${escapeHtml(destination)}, שהוא מ־${start} עד ${end}.`,
-    'כדי לראות את כל הלוז, שלחו /schedule.',
+    'כדי לראות את כל הימים, לחצו על ״כל הלוז״.',
   ].join('\n');
+}
+
+export type BotAction = 'today' | 'tomorrow' | 'schedule' | 'help' | 'stop';
+
+const BUTTON_ACTIONS: ReadonlyMap<string, BotAction> = new Map([
+  [BUTTONS.today, 'today'],
+  [BUTTONS.tomorrow, 'tomorrow'],
+  [BUTTONS.schedule, 'schedule'],
+  [BUTTONS.help, 'help'],
+  [UNLINK_WORD, 'stop'],
+]);
+
+/**
+ * The action of a Hebrew button text (or the word "ניתוק"), or null. Exact match after
+ * removing direction marks (U+200E, U+200F, U+202A-U+202E), surrounding spaces and
+ * trailing punctuation.
+ */
+export function buttonAction(text: string): BotAction | null {
+  const clean = text
+    .replace(/[\u200e\u200f\u202a-\u202e]/g, '')
+    .trim()
+    .replace(/[\s.,!?;:…׃״"'\u05be-]+$/u, '')
+    .trim();
+  return BUTTON_ACTIONS.get(clean) ?? null;
 }

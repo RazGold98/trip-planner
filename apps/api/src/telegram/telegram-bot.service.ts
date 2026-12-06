@@ -3,7 +3,7 @@ import { Types } from 'mongoose';
 import { TripsService } from '../trips/trips.service';
 import type { TripDocument } from '../trips/trip.schema';
 import { TelegramLinkService } from './telegram-link.service';
-import { TelegramApiError, TelegramClient } from './telegram.client';
+import { type SendMessageOptions, TelegramApiError, TelegramClient } from './telegram.client';
 import {
   addDays,
   dateInZone,
@@ -13,7 +13,13 @@ import {
   tripDayIndex,
 } from './telegram-dates';
 import { parseDayCallback } from './telegram-format';
-import { outsideTripText, scheduleReadyText, TEXTS } from './telegram-texts';
+import {
+  buttonAction,
+  MAIN_KEYBOARD,
+  outsideTripText,
+  scheduleReadyText,
+  TEXTS,
+} from './telegram-texts';
 import { type ParsedUpdate, parseCommand, parseUpdate } from './telegram-update';
 import { TelegramService } from './telegram.service';
 
@@ -105,33 +111,41 @@ export class TelegramBotService {
     if (update.type === 'callback') return this.handleCallback(update);
 
     const chatId = update.chatId;
-    const say = (html: string) => this.client.sendMessage(chatId, html).then(() => undefined);
-    const command = parseCommand(update.text);
+    const say = (html: string, options?: SendMessageOptions) =>
+      this.client.sendMessage(chatId, html, options).then(() => undefined);
+    // Linked chats get the Hebrew buttons with these answers (again on /start and help).
+    const withButtons = { replyKeyboard: MAIN_KEYBOARD };
+    const parsed = parseCommand(update.text);
+    // A slash command, or a Hebrew button text ("היום", "כל הלוז"...) / "ניתוק".
+    const command = parsed?.command ?? buttonAction(update.text);
 
-    if (command?.command === 'start') {
-      if (command.arg) {
-        const userId = await this.links.consumeToken(command.arg, chatId);
+    if (command === 'start') {
+      const arg = parsed?.arg ?? '';
+      if (arg) {
+        const userId = await this.links.consumeToken(arg, chatId);
         this.logger.log(`telegram link ${userId ? 'created' : 'refused'}`);
-        return say(userId ? TEXTS.welcome : TEXTS.linkExpired);
+        return userId ? say(TEXTS.welcome, withButtons) : say(TEXTS.linkExpired);
       }
       const linked = await this.links.userFor(chatId);
-      return say(linked ? TEXTS.startLinked : TEXTS.startUnlinked);
+      return linked ? say(TEXTS.startLinked, withButtons) : say(TEXTS.startUnlinked);
     }
-    if (command?.command === 'help') return say(TEXTS.help);
 
     const userId = await this.links.userFor(chatId);
+    if (command === 'help') {
+      return userId ? say(TEXTS.help, withButtons) : say(`${TEXTS.help}\n\n${TEXTS.notLinked}`);
+    }
     if (!userId) return say(TEXTS.notLinked);
 
-    switch (command?.command) {
+    switch (command) {
       case 'stop':
         await this.links.unlinkChat(chatId);
         this.logger.log('telegram link removed (stop)');
-        return say(TEXTS.stopped);
+        return say(TEXTS.stopped, { removeKeyboard: true });
       case 'schedule':
         return this.sendFullSchedule(chatId, userId);
       case 'today':
       case 'tomorrow':
-        return this.sendDayOf(chatId, userId, command.command);
+        return this.sendDayOf(chatId, userId, command);
       default:
         return say(TEXTS.unknown);
     }
