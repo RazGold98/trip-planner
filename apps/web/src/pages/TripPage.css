@@ -114,6 +114,17 @@
   line-height: 0.98;
   letter-spacing: -0.03em;
   color: #ffffff;
+  /* At most two lines of similar length. */
+  text-wrap: balance;
+}
+
+/* Longer names (set by character count in TripPage.tsx): smaller, still fluid. */
+.trip-hero-title.is-long {
+  font-size: clamp(2rem, 4.6vw, 3.75rem);
+}
+
+.trip-hero-title.is-xlong {
+  font-size: clamp(1.625rem, 3.6vw, 3rem);
 }
 
 /* A small crisp flag with a thin light outline. */

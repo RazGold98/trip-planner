@@ -127,6 +127,9 @@ function TripDetails({ trip }: { trip: Trip }) {
   const navigate = useNavigate();
   // A free destination photo (Wikimedia); without one, the hero is flat charcoal.
   const photo = useDestinationImage(trip);
+  // Long names get a smaller title so it stays within two balanced lines.
+  const titleLength = Array.from(`${trip.destinationCity}, ${trip.destinationCountry}`).length;
+  const titleSize = titleLength > 26 ? ' is-xlong' : titleLength > 16 ? ' is-long' : '';
 
   return (
     <>
@@ -153,7 +156,7 @@ function TripDetails({ trip }: { trip: Trip }) {
             <span className="trip-hero-flag">
               <FlagChip trip={trip} />
             </span>
-            <h1 id="trip-title" className="trip-page-title trip-hero-title">
+            <h1 id="trip-title" className={`trip-page-title trip-hero-title${titleSize}`}>
               {trip.destinationCity}, {trip.destinationCountry}
             </h1>
           </div>

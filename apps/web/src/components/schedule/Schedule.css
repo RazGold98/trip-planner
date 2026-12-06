@@ -266,11 +266,17 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0 var(--space-4) var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   font-size: var(--font-size-sm);
-  color: var(--color-text);
-  background: var(--color-warning-soft);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+}
+
+.sp-notice-icon {
+  flex: none;
+  color: var(--color-text-muted);
 }
 
 .sp-notice > span {
@@ -980,4 +986,70 @@
 /* "בלוז · יום N" next to the card's button, centered with it. */
 .bank-place-actions .sp-badge {
   align-self: center;
+}
+
+/* ---------- Compact day tabs (4.4c) ---------- */
+
+/* Up to 4 days: equal widths, no scrolling. */
+.sp-tabs.is-fit {
+  display: grid;
+  grid-template-columns: repeat(var(--days, 1), minmax(0, 1fr));
+  overflow: visible;
+}
+
+/* More days: a sideways row with a fade at the far end as a hint. */
+.sp-tabs.is-scrolling {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 32px);
+  mask-image: linear-gradient(to left, transparent 0, #000 32px);
+}
+
+.sp-tabs.is-scrolling::-webkit-scrollbar {
+  display: none;
+}
+
+.sp-tabs.is-scrolling .sp-tab {
+  min-width: 74px;
+}
+
+.sp-tab {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 48px;
+  padding: 4px 6px;
+  line-height: 1.2;
+  border-radius: var(--radius-md);
+}
+
+.sp-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.sp-tab-date {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.sp-tab[aria-selected='true'] .sp-tab-date {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.sp-tab-count {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  font-size: 0.6875rem;
+}
+
+.sp-tab-skeleton {
+  width: 74px;
+  height: 48px;
+  border-radius: var(--radius-md);
 }

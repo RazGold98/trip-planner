@@ -4,6 +4,8 @@ export type TripDay = {
   iso: string;
   /** "יום ה׳ 10.12" */
   label: string;
+  /** "ה׳ 10.12" (the compact tab's second line) */
+  date: string;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,6 +39,7 @@ export function tripDays(start: string, end: string): TripDay[] {
       index,
       iso: new Date(day * DAY_MS).toISOString().slice(0, 10),
       label: dayLabel(day),
+      date: dayLabel(day).replace(/^יום /, ''),
     };
   });
 }

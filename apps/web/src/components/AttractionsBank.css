@@ -514,6 +514,28 @@
 }
 
 @media (max-width: 600px) {
+  /*
+   * Phones: the main button takes its own row; under it the "בלוז · יום N" label (start)
+   * and the map button with "פרטים" (end).
+   */
+  .bank-place-footer {
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+  }
+
+  .bank-place-actions,
+  .bank-place-end {
+    display: contents;
+  }
+
+  .bank-place-footer .sp-add {
+    flex: 1 0 100%;
+  }
+
+  .bank-place-map {
+    margin-inline-start: auto;
+  }
+
   .bank {
     padding: var(--space-4);
   }

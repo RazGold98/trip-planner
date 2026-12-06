@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { type KeyboardEvent, useId, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import type { Place } from '../../api/trips';
 import { BADGE_TOOLTIPS } from '../../i18n/badge-tooltips';
 import { formatDistance } from '../../utils/format';
@@ -23,7 +23,7 @@ import {
 import { BadgeTooltip } from '../BadgeTooltip';
 import { CategoryDot } from '../CategoryDot';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
-import { CloseIcon, NoteIcon, SendIcon, TrashIcon } from '../icons/Icons';
+import { CalendarIcon, CloseIcon, NoteIcon, SendIcon, TrashIcon } from '../icons/Icons';
 import { BlockIcon } from './BlockIcon';
 import { DayMenu } from './DayMenu';
 import { activitiesText } from './labels';
@@ -65,6 +65,7 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
 
       {schedule.droppedCount > 0 && (
         <p className="sp-notice" role="status">
+          <CalendarIcon size={16} className="sp-notice-icon" />
           <span>
             {schedule.droppedCount === 1
               ? 'פעילות אחת הוסרה כי היום שלה כבר לא בטיול'
@@ -179,6 +180,17 @@ function SaveStatus() {
 function DayTabs({ counts, listId }: { counts: number[]; listId: string }) {
   const { days, activeDay, setActiveDay } = useSchedule();
   const tabsRef = useRef<HTMLDivElement>(null);
+  // Up to 4 days share the width equally; more scroll sideways (with a fade hint).
+  const scrolls = days.length > 4;
+
+  // Keep the selected day in view when the row scrolls (no page scroll otherwise).
+  useEffect(() => {
+    const row = tabsRef.current;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    row
+      .querySelectorAll<HTMLElement>('[role="tab"]')
+      [activeDay]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeDay, days.length]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // RTL: the next day is to the left.
@@ -196,7 +208,8 @@ function DayTabs({ counts, listId }: { counts: number[]; listId: string }) {
   return (
     <div
       ref={tabsRef}
-      className="sp-tabs"
+      className={`sp-tabs ${scrolls ? 'is-scrolling' : 'is-fit'}`}
+      style={scrolls ? undefined : ({ '--days': days.length } as CSSProperties)}
       role="tablist"
       aria-label="ימי הטיול"
       onKeyDown={handleKeyDown}
@@ -206,6 +219,7 @@ function DayTabs({ counts, listId }: { counts: number[]; listId: string }) {
           key={day.index}
           dayIndex={day.index}
           label={day.label}
+          date={day.date}
           count={counts[day.index] ?? 0}
           selected={day.index === activeDay}
           listId={listId}
@@ -219,6 +233,7 @@ function DayTabs({ counts, listId }: { counts: number[]; listId: string }) {
 function DayTab(props: {
   dayIndex: number;
   label: string;
+  date: string;
   count: number;
   selected: boolean;
   listId: string;
@@ -238,12 +253,16 @@ function DayTab(props: {
       aria-controls={props.listId}
       tabIndex={props.selected ? 0 : -1}
       className={`sp-tab${isOver && dragging ? ' is-over' : ''}`}
+      title={props.label}
       onClick={props.onSelect}
     >
-      <span className="sp-tab-label">{props.label}</span>
-      <span className="sp-tab-count" aria-hidden="true">
-        {props.count}
+      <span className="sp-tab-label">
+        יום {props.dayIndex + 1}
+        <span className="sp-tab-count" aria-hidden="true">
+          {props.count}
+        </span>
       </span>
+      <span className="sp-tab-date">{props.date}</span>
       <span className="sr-only">, {activitiesText(props.count)}</span>
     </button>
   );
@@ -388,49 +407,52 @@ function ScheduleRow(props: {
         </button>
       </div>
 
-      <div className="sp-row-tools">
-        {timeOpen || item.time ? (
-          <label className="sp-time">
-            <span className="sr-only">שעה ל{name}</span>
-            <input
-              type="time"
-              value={item.time ?? ''}
-              // Focus only when opened by the "הוסף שעה" button.
-              autoFocus={timeOpen && !item.time}
-              onChange={(event) => schedule.setTime(key, event.target.value || undefined)}
-              onBlur={() => setTimeOpen(false)}
-            />
-          </label>
-        ) : (
-          <button type="button" className="sp-chip" onClick={() => setTimeOpen(true)}>
-            הוסף שעה
-          </button>
-        )}
-        <button
-          type="button"
-          className="sp-chip"
-          aria-expanded={noteOpen}
-          aria-controls={noteId}
-          onClick={() => setNoteOpen((open) => !open)}
-        >
-          <NoteIcon size={13} />
-          {item.note ? 'הערה' : 'הוסף הערה'}
-        </button>
-        {schedule.days.length > 1 && (
-          <DayMenu
+      {/* A place that is gone (or could not load) offers only removing it. */}
+      {!missing && (
+        <div className="sp-row-tools">
+          {timeOpen || item.time ? (
+            <label className="sp-time">
+              <span className="sr-only">שעה ל{name}</span>
+              <input
+                type="time"
+                value={item.time ?? ''}
+                // Focus only when opened by the "הוסף שעה" button.
+                autoFocus={timeOpen && !item.time}
+                onChange={(event) => schedule.setTime(key, event.target.value || undefined)}
+                onBlur={() => setTimeOpen(false)}
+              />
+            </label>
+          ) : (
+            <button type="button" className="sp-chip" onClick={() => setTimeOpen(true)}>
+              הוסף שעה
+            </button>
+          )}
+          <button
+            type="button"
             className="sp-chip"
-            ariaLabel={`העבר את ${name} ליום אחר`}
-            days={schedule.days}
-            counts={props.counts}
-            currentDay={item.dayIndex}
-            onPick={(dayIndex) => schedule.move(key, dayIndex)}
+            aria-expanded={noteOpen}
+            aria-controls={noteId}
+            onClick={() => setNoteOpen((open) => !open)}
           >
-            העבר ליום...
-          </DayMenu>
-        )}
-      </div>
+            <NoteIcon size={13} />
+            {item.note ? 'הערה' : 'הוסף הערה'}
+          </button>
+          {schedule.days.length > 1 && (
+            <DayMenu
+              className="sp-chip"
+              ariaLabel={`העבר את ${name} ליום אחר`}
+              days={schedule.days}
+              counts={props.counts}
+              currentDay={item.dayIndex}
+              onPick={(dayIndex) => schedule.move(key, dayIndex)}
+            >
+              העבר ליום...
+            </DayMenu>
+          )}
+        </div>
+      )}
 
-      {noteOpen && (
+      {noteOpen && !missing && (
         <div className="sp-note" id={noteId}>
           <label className="sr-only" htmlFor={`${noteId}-input`}>
             הערה ל{name}
