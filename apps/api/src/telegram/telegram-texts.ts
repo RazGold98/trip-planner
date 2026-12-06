@@ -1,12 +1,12 @@
 import { escapeHtml } from './telegram-format';
 
-/** The bot's fixed Hebrew messages (Telegram HTML; dynamic values are escaped). */
 /** The persistent Hebrew buttons for linked chats. */
 export const BUTTONS = {
   today: 'היום',
   tomorrow: 'מחר',
   schedule: 'כל הלוז',
   help: 'עזרה',
+  switchTrip: 'החלף טיול',
 } as const;
 /** Typed (not a button, to avoid accidental taps): unlinks like /stop. */
 export const UNLINK_WORD = 'ניתוק';
@@ -14,8 +14,10 @@ export const UNLINK_WORD = 'ניתוק';
 export const MAIN_KEYBOARD: string[][] = [
   [BUTTONS.today, BUTTONS.tomorrow],
   [BUTTONS.schedule, BUTTONS.help],
+  [BUTTONS.switchTrip],
 ];
 
+/** The bot's fixed Hebrew messages (Telegram HTML; dynamic values are escaped). */
 export const TEXTS = {
   welcome: 'מעולה, התחברנו! אני יוני, המדריך שלך. לחצו על אחד הכפתורים למטה כדי לראות את הלוז.',
   linkExpired: 'הקישור פג תוקף. חזור לאתר ולחץ שוב על ״הטיול מוכן״.',
@@ -31,12 +33,14 @@ export const TEXTS = {
     `${BUTTONS.tomorrow} - הלוז של מחר`,
     `${BUTTONS.schedule} - כל הימים עם כפתורים למעבר בין ימים`,
     `${BUTTONS.help} - ההודעה הזו`,
+    `${BUTTONS.switchTrip} - בחירת הטיול שאני מראה`,
     '',
     `<i>כדי לנתק את הצ׳אט מהאתר, שלחו ״${UNLINK_WORD}״.</i>`,
   ].join('\n'),
-  unknown: 'לא הבנתי 🙂 לחצו על אחד הכפתורים למטה: היום, מחר, כל הלוז או עזרה.',
+  unknown: 'לא הבנתי 🙂 לחצו על אחד הכפתורים למטה: היום, מחר, כל הלוז, עזרה או החלף טיול.',
   stopped: 'ניתקתי את הצ׳אט מהחשבון באתר. כדי להתחבר שוב, לוחצים באתר על ״הטיול מוכן״.',
-  noTrips: 'אין עדיין טיולים. אפשר ליצור טיול באתר.',
+  noTrips: 'אין עדיין טיולים. אפשר ליצור אחד באתר.',
+  chooseTrip: 'על איזה טיול מדובר?',
   pickDay: 'לאיזה יום לחזור? בחרו יום:',
   tripGone: 'הטיול הזה כבר לא זמין',
   failed: 'משהו השתבש. נסו שוב בעוד רגע.',
@@ -47,28 +51,33 @@ export function scheduleReadyText(destination: string): string {
   return `<b>הלוז לטיול ל${escapeHtml(destination)} מוכן 🎒</b>`;
 }
 
-/** /today or /tomorrow on a date outside the trip. */
-export function outsideTripText(
-  which: 'today' | 'tomorrow',
-  date: string,
-  destination: string,
-  start: string,
-  end: string,
-): string {
+/** "היום" or "מחר" on a date outside the selected trip (`label`: plain trip label with its dates). */
+export function outsideTripText(which: 'today' | 'tomorrow', date: string, label: string): string {
   const when = which === 'today' ? 'היום' : 'מחר';
   return [
-    `${when} (${date}) לא בתוך הטיול ל${escapeHtml(destination)}, שהוא מ־${start} עד ${end}.`,
-    'כדי לראות את כל הימים, לחצו על ״כל הלוז״.',
+    `${when} (${date}) לא בתוך הטיול שבחרת: ${escapeHtml(label)}.`,
+    'אפשר ללחוץ על ״החלף טיול״, או על ״כל הלוז״ כדי לראות את כל הימים.',
   ].join('\n');
 }
 
-export type BotAction = 'today' | 'tomorrow' | 'schedule' | 'help' | 'stop';
+/** After a trip button: "בחרת: <label>". */
+export function chosenTripText(label: string): string {
+  return `בחרת: ${escapeHtml(label)}`;
+}
+
+/** "החלף טיול" with a single trip. */
+export function onlyTripText(label: string): string {
+  return `יש לך רק טיול אחד: ${escapeHtml(label)}`;
+}
+
+export type BotAction = 'today' | 'tomorrow' | 'schedule' | 'help' | 'stop' | 'switchTrip';
 
 const BUTTON_ACTIONS: ReadonlyMap<string, BotAction> = new Map([
   [BUTTONS.today, 'today'],
   [BUTTONS.tomorrow, 'tomorrow'],
   [BUTTONS.schedule, 'schedule'],
   [BUTTONS.help, 'help'],
+  [BUTTONS.switchTrip, 'switchTrip'],
   [UNLINK_WORD, 'stop'],
 ]);
 

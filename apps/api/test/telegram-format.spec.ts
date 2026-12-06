@@ -3,7 +3,6 @@ import {
   addDays,
   dateInZone,
   dayTitle,
-  pickActiveTrip,
   shortDate,
   tripDayIndex,
 } from '../src/telegram/telegram-dates';
@@ -24,44 +23,9 @@ import { parseCommand, parseUpdate } from '../src/telegram/telegram-update';
 import { errorKind } from '../src/telegram/telegram.client';
 import { buttonAction } from '../src/telegram/telegram-texts';
 
-const trip = (start: string, end: string, name = `${start}..${end}`) => ({
-  name,
+const trip = (start: string, end: string) => ({
   startDate: new Date(`${start}T00:00:00Z`),
   endDate: new Date(`${end}T00:00:00Z`),
-});
-
-describe('pickActiveTrip (unit)', () => {
-  const past = trip('2026-10-01', '2026-10-05', 'past');
-  const older = trip('2026-06-01', '2026-06-05', 'older');
-  const current = trip('2026-12-01', '2026-12-10', 'current');
-  const next = trip('2027-01-10', '2027-01-12', 'next');
-  const later = trip('2027-03-01', '2027-03-02', 'later');
-
-  it('picks the trip that includes today', () => {
-    expect(pickActiveTrip([past, next, current], '2026-12-05')?.name).toBe('current');
-  });
-
-  it('counts the first and last days as inside the trip', () => {
-    expect(pickActiveTrip([current, next], '2026-12-01')?.name).toBe('current');
-    expect(pickActiveTrip([current, next], '2026-12-10')?.name).toBe('current');
-  });
-
-  it('prefers the latest to start when trips overlap', () => {
-    const inside = trip('2026-12-04', '2026-12-06', 'inside');
-    expect(pickActiveTrip([current, inside], '2026-12-05')?.name).toBe('inside');
-  });
-
-  it('else the next upcoming trip', () => {
-    expect(pickActiveTrip([later, past, next], '2026-12-20')?.name).toBe('next');
-  });
-
-  it('else the most recently ended trip', () => {
-    expect(pickActiveTrip([older, past], '2026-12-20')?.name).toBe('past');
-  });
-
-  it('null without trips', () => {
-    expect(pickActiveTrip([], '2026-12-20')).toBeNull();
-  });
 });
 
 describe('today and tomorrow in a time zone (unit)', () => {
@@ -190,10 +154,33 @@ describe('day messages (unit)', () => {
     const entries = ['A', 'B', 'C', 'D'].map(
       (n) => ({ kind: 'block', blockType: 'CUSTOM', title: n }) as DayEntry,
     );
-    const messages = formatDay('t', entries, 25);
+    const messages = formatDay('t', entries, { limit: 25 });
     expect(messages.length).toBeGreaterThan(1);
     for (const msg of messages) expect(msg.length).toBeLessThanOrEqual(25);
     expect(messages.join('|').replace(/[^A-D]/g, '')).toBe('ABCD');
+  });
+
+  it('starts every message with the trip line, also when a long day is split', () => {
+    const label = 'Rome <old>, Italy · 1–3.12';
+    expect(formatDay('יום ב׳', [], { tripLabel: label })).toEqual([
+      `טיול: Rome &lt;old&gt;, Italy · 1–3.12\n<b>יום ב׳</b>\n\n${EMPTY_DAY_TEXT}`,
+    ]);
+    const entries = Array.from({ length: 15 }, (_, i) =>
+      place(`place-${i}`, `${'שם ארוך מאוד '.repeat(8)}${i}`, {
+        note: 'הערה '.repeat(40),
+        time: '10:00',
+      }),
+    );
+    const messages = formatDay('יום חמישי 10.12', entries, { tripLabel: label });
+    expect(messages.length).toBeGreaterThan(1);
+    for (const msg of messages) {
+      expect(msg.length).toBeLessThanOrEqual(TELEGRAM_MESSAGE_LIMIT);
+      expect(msg.startsWith('טיול: Rome &lt;old&gt;, Italy · 1–3.12\n<b>יום חמישי 10.12')).toBe(
+        true,
+      );
+    }
+    const all = messages.join('\n');
+    for (const entry of entries) expect(all.split(formatEntry(entry)).length).toBe(2);
   });
 
   it('builds and reads day button data under 64 bytes', () => {
@@ -298,6 +285,8 @@ describe('Hebrew button texts (unit)', () => {
     expect(buttonAction('כל הלוז')).toBe('schedule');
     expect(buttonAction('עזרה')).toBe('help');
     expect(buttonAction('ניתוק')).toBe('stop');
+    expect(buttonAction('החלף טיול')).toBe('switchTrip');
+    expect(buttonAction(' \u200fהחלף טיול? ')).toBe('switchTrip');
   });
 
   it('ignores surrounding spaces and trailing punctuation', () => {
@@ -324,6 +313,7 @@ describe('Hebrew button texts (unit)', () => {
       'today',
       '/today',
       'עזרה עזרה',
+      'החלף',
     ]) {
       expect(buttonAction(text)).toBeNull();
     }

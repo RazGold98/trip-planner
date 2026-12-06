@@ -65,7 +65,7 @@ export class TelegramService {
   }
 
   /** POST /trips/:id/schedule/send: the intro, then every day. */
-  async sendSchedule(userId: string, trip: TripDocument): Promise<SendResult> {
+  async sendSchedule(userId: string, trip: TripDocument, label: string): Promise<SendResult> {
     const chatId = await this.links.chatFor(userId);
     if (chatId === null) {
       throw new ConflictException({
@@ -83,7 +83,7 @@ export class TelegramService {
       });
     }
 
-    const days = await this.allDays(trip, schedule.days, schedule.items);
+    const days = await this.allDays(trip, schedule.days, schedule.items, label);
     const series = [
       { html: scheduleReadyText(trip.destinationCity) },
       ...days.flat().map((html) => ({ html })),
@@ -99,6 +99,8 @@ export class TelegramService {
     } catch (err) {
       throw await this.sendFailure(err, chatId, sent);
     }
+    // Sent from the trip's page: the user chose this trip, so the bot talks about it next.
+    await this.links.selectTrip(userId, String(trip._id));
     this.logger.log(`telegram schedule sent (${sent} messages)`);
     return { sentDays: schedule.days, messages: sent };
   }
@@ -136,11 +138,14 @@ export class TelegramService {
   }
 
   /** The trip's day count and the messages of every day (bot /schedule). */
-  async scheduleMessages(trip: TripDocument): Promise<{ dayCount: number; days: string[][] }> {
+  async scheduleMessages(
+    trip: TripDocument,
+    label: string,
+  ): Promise<{ dayCount: number; days: string[][] }> {
     const schedule = await this.schedules.get(trip);
     return {
       dayCount: schedule.days,
-      days: await this.allDays(trip, schedule.days, schedule.items),
+      days: await this.allDays(trip, schedule.days, schedule.items, label),
     };
   }
 
@@ -149,20 +154,21 @@ export class TelegramService {
     trip: TripDocument,
     dayCount: number,
     items: readonly ScheduleItemView[],
+    label: string,
   ): Promise<string[][]> {
     const names = await this.placeNames(trip, items);
     return Array.from({ length: dayCount }, (_, day) =>
-      this.formatTripDay(trip, day, items, names),
+      this.formatTripDay(trip, day, items, names, label),
     );
   }
 
   /** The messages of one day, or null when the day is not in the trip. */
-  async oneDay(trip: TripDocument, dayIndex: number): Promise<string[] | null> {
+  async oneDay(trip: TripDocument, dayIndex: number, label: string): Promise<string[] | null> {
     const schedule = await this.schedules.get(trip);
     if (dayIndex < 0 || dayIndex >= schedule.days) return null;
     const dayItems = schedule.items.filter((item) => item.dayIndex === dayIndex);
     const names = await this.placeNames(trip, dayItems);
-    return this.formatTripDay(trip, dayIndex, dayItems, names);
+    return this.formatTripDay(trip, dayIndex, dayItems, names, label);
   }
 
   async dayCount(trip: TripDocument): Promise<number> {
@@ -188,6 +194,7 @@ export class TelegramService {
     dayIndex: number,
     items: readonly ScheduleItemView[],
     names: ReadonlyMap<string, string>,
+    label: string,
   ): string[] {
     const entries = items
       .filter((item) => item.dayIndex === dayIndex)
@@ -208,7 +215,7 @@ export class TelegramService {
         const placeId = item.placeId ?? '';
         return { kind: 'place', placeId, name: names.get(placeId), ...common };
       });
-    return formatDay(dayTitle(tripDayDate(trip, dayIndex)), entries);
+    return formatDay(dayTitle(tripDayDate(trip, dayIndex)), entries, { tripLabel: label });
   }
 
   /**

@@ -8,7 +8,14 @@ import { FAKE_CENTER } from '../src/places/fake-places.provider';
 import { PlaceLookupSource } from '../src/places/place-lookup.source';
 import { TelegramBotService } from '../src/telegram/telegram-bot.service';
 import { GOOGLE_SOURCE_LINE, UNKNOWN_PLACE_NAME } from '../src/telegram/telegram-format';
-import { MAIN_KEYBOARD, outsideTripText, TEXTS } from '../src/telegram/telegram-texts';
+import {
+  chosenTripText,
+  MAIN_KEYBOARD,
+  onlyTripText,
+  outsideTripText,
+  scheduleReadyText,
+  TEXTS,
+} from '../src/telegram/telegram-texts';
 import { TelegramApiError } from '../src/telegram/telegram.client';
 import { TelegramService } from '../src/telegram/telegram.service';
 import { UsersService } from '../src/users/users.service';
@@ -17,6 +24,9 @@ import { createTestApp, TestApp } from './utils/test-app';
 const BOT_TOKEN = '123456789:AAFakeTokenForE2eTestsOnly_abcdefgh';
 const SECRET = 'e2e_webhook_secret_0123456789';
 /** /help in a chat that is not linked: the help, then how to connect (no buttons). */
+/** The first line of every day message for the test trips (Rome, Dec 1-3). */
+const TRIP_LINE_TEXT = 'טיול: Rome, Italy · 1–3.12';
+const TRIP_LINE = `${TRIP_LINE_TEXT}\n`;
 const UNLINKED_HELP = `${TEXTS.help}\n\n${TEXTS.notLinked}`;
 
 /** The bot, linking and "send to Telegram" through the API (fake Telegram, fake places). */
@@ -400,7 +410,7 @@ describe('Telegram bot (e2e)', () => {
       const sent = texts(chatId);
       expect(sent).toHaveLength(5);
       expect(sent[0]).toBe('<b>הלוז לטיול לRome מוכן 🎒</b>');
-      expect(sent[1].split('\n')[0]).toBe('<b>יום שלישי 1.12</b>');
+      expect(sent[1].split('\n').slice(0, 2)).toEqual([TRIP_LINE_TEXT, '<b>יום שלישי 1.12</b>']);
       expect(sent[1]).toContain('<b>08:00</b> · ✈️ הגעה מהשדה');
       expect(sent[1]).toContain('Fake Museum of Old Coins</a>\n<i>כרטיסים &lt;מראש&gt;</i>');
       expect(sent[1].indexOf('הגעה מהשדה')).toBeLessThan(sent[1].indexOf('Museum'));
@@ -408,7 +418,7 @@ describe('Telegram bot (e2e)', () => {
       expect(sent[1]).toContain('query_place_id=fake-03');
       expect(sent[1]).toContain(GOOGLE_SOURCE_LINE);
       expect(sent[2]).toContain('📌 ים &amp; שמש');
-      expect(sent[3]).toBe('<b>יום חמישי 3.12</b>\n\nאין פעילויות ביום הזה');
+      expect(sent[3]).toBe(TRIP_LINE + '<b>יום חמישי 3.12</b>\n\nאין פעילויות ביום הזה');
       expect(sent[4]).toBe(TEXTS.pickDay);
       const last = t.telegram.calls.at(-1);
       expect(last?.method === 'sendMessage' && last.options.keyboard).toEqual([
@@ -429,9 +439,9 @@ describe('Telegram bot (e2e)', () => {
       await webhook(message(chatId, '/today'));
       await webhook(message(chatId, '/tomorrow'));
       const [today, tomorrow] = texts(chatId);
-      expect(today.split('\n')[0]).toBe('<b>יום רביעי 2.12</b>');
+      expect(today.split('\n').slice(0, 2)).toEqual([TRIP_LINE_TEXT, '<b>יום רביעי 2.12</b>']);
       expect(today).toContain('Fake Morning Market');
-      expect(tomorrow).toBe('<b>יום חמישי 3.12</b>\n\nאין פעילויות ביום הזה');
+      expect(tomorrow).toBe(TRIP_LINE + '<b>יום חמישי 3.12</b>\n\nאין פעילויות ביום הזה');
     });
 
     it('uses the date in Jerusalem near midnight', async () => {
@@ -443,7 +453,10 @@ describe('Telegram bot (e2e)', () => {
       } finally {
         bot.now = () => new Date('2026-12-02T10:00:00Z');
       }
-      expect(texts(chatId)[0].split('\n')[0]).toBe('<b>יום רביעי 2.12</b>');
+      expect(texts(chatId)[0].split('\n').slice(0, 2)).toEqual([
+        TRIP_LINE_TEXT,
+        '<b>יום רביעי 2.12</b>',
+      ]);
     });
 
     it('explains when the date is outside the trip', async () => {
@@ -455,7 +468,7 @@ describe('Telegram bot (e2e)', () => {
         bot.now = () => new Date('2026-12-02T10:00:00Z');
       }
       expect(texts(chatId)).toEqual([
-        'מחר (4.12) לא בתוך הטיול לRome, שהוא מ־1.12 עד 3.12.\nכדי לראות את כל הימים, לחצו על ״כל הלוז״.',
+        'מחר (4.12) לא בתוך הטיול שבחרת: Rome, Italy · 1–3.12.\nאפשר ללחוץ על ״החלף טיול״, או על ״כל הלוז״ כדי לראות את כל הימים.',
       ]);
       expect(auth).toBeTruthy();
     });
@@ -518,10 +531,7 @@ describe('Telegram bot (e2e)', () => {
       const chatId = await link(auth);
       expect(texts(chatId)).toEqual([TEXTS.welcome]);
       expect(lastOptions(chatId)).toEqual({ replyKeyboard: MAIN_KEYBOARD });
-      expect(MAIN_KEYBOARD).toEqual([
-        ['היום', 'מחר'],
-        ['כל הלוז', 'עזרה'],
-      ]);
+      expect(MAIN_KEYBOARD).toEqual([['היום', 'מחר'], ['כל הלוז', 'עזרה'], ['החלף טיול']]);
       await webhook(message(chatId, '/start'));
       expect(lastOptions(chatId)).toEqual({ replyKeyboard: MAIN_KEYBOARD });
       for (const text of ['/help', 'עזרה']) {
@@ -541,10 +551,10 @@ describe('Telegram bot (e2e)', () => {
       const chatId = await link(user.auth);
       t.telegram.reset();
       await webhook(message(chatId, 'היום'));
-      expect(texts(chatId)).toEqual(['<b>יום רביעי 2.12</b>\n\n• 😴 מנוחה']);
+      expect(texts(chatId)).toEqual([TRIP_LINE + '<b>יום רביעי 2.12</b>\n\n• 😴 מנוחה']);
       t.telegram.reset();
       await webhook(message(chatId, ' \u200fמחר! '));
-      expect(texts(chatId)).toEqual(['<b>יום חמישי 3.12</b>\n\n• 🛌 שנ״צ']);
+      expect(texts(chatId)).toEqual([TRIP_LINE + '<b>יום חמישי 3.12</b>\n\n• 🛌 שנ״צ']);
       t.telegram.reset();
       await webhook(message(chatId, 'כל הלוז'));
       expect(texts(chatId)).toHaveLength(5);
@@ -583,12 +593,203 @@ describe('Telegram bot (e2e)', () => {
     it('no bot text names a slash command', () => {
       const all = [
         ...Object.values(TEXTS),
-        outsideTripText('today', '4.12', 'Rome', '1.12', '3.12'),
-        outsideTripText('tomorrow', '4.12', 'Rome', '1.12', '3.12'),
+        outsideTripText('today', '4.12', 'Rome, Italy · 1–3.12'),
+        outsideTripText('tomorrow', '4.12', 'Rome, Italy · 1–3.12'),
+        chosenTripText('Rome, Italy · 1–3.12'),
+        onlyTripText('Rome, Italy · 1–3.12'),
+        scheduleReadyText('Rome'),
+        ...MAIN_KEYBOARD.flat(),
       ].join('\n');
       for (const command of ['/today', '/tomorrow', '/schedule', '/stop', '/help', '/start']) {
         expect(all).not.toContain(command);
       }
+    });
+  });
+
+  describe('trip selection', () => {
+    const LISBON = { startDate: '2027-01-10', endDate: '2027-01-12' };
+    const addTrip = async (auth: string, city: string, country: string, dates: object) => {
+      const res = await http()
+        .post('/trips')
+        .set('Authorization', auth)
+        .send({
+          destinationCity: city,
+          destinationCountry: country,
+          hotelName: 'Test Hotel',
+          lat: FAKE_CENTER.lat,
+          lng: FAKE_CENTER.lng,
+          ...dates,
+          purposes: ['culture'],
+          interests: ['museums'],
+        })
+        .expect(201);
+      return res.body._id as string;
+    };
+    /** A linked user with Rome (Dec 1-3 2026, includes "today") and Lisbon (Jan 10-12 2027). */
+    const twoTrips = async () => {
+      const user = await newUser();
+      const rome = await newTrip(user.auth);
+      await saveSchedule(user.auth, rome, [
+        { kind: 'block', blockType: 'REST', dayIndex: 1, order: 0 },
+      ]);
+      const lisbon = await addTrip(user.auth, 'Lisbon', 'Portugal', LISBON);
+      const chatId = await link(user.auth);
+      t.telegram.reset();
+      return { ...user, rome, lisbon, chatId };
+    };
+    const lastCall = () => t.telegram.calls.at(-1);
+    const selected = async (userId: string) =>
+      (
+        await connection
+          .collection('telegram_links')
+          .findOne({ userId: new Types.ObjectId(userId) })
+      )?.selectedTripId?.toString();
+
+    it('asks which trip instead of guessing, with one button per trip (year shown)', async () => {
+      const { chatId, rome, lisbon } = await twoTrips();
+      await webhook(message(chatId, 'היום'));
+      expect(texts(chatId)).toEqual([TEXTS.chooseTrip]);
+      const call = lastCall();
+      expect(call?.method === 'sendMessage' && call.options.keyboard).toEqual([
+        [{ text: 'Rome, Italy · 1–3.12.2026', callback_data: `t:${rome}` }],
+        [{ text: 'Lisbon, Portugal · 10–12.1.2027', callback_data: `t:${lisbon}` }],
+      ]);
+    });
+
+    it('a trip button saves the choice, edits the message and runs the waiting command', async () => {
+      const { id, chatId, rome } = await twoTrips();
+      await webhook(message(chatId, 'כל הלוז'));
+      t.telegram.reset();
+      await webhook(callback(chatId, `t:${rome}`, 77));
+      expect(t.telegram.calls[0]).toMatchObject({ method: 'answerCallbackQuery' });
+      expect(t.telegram.calls[1]).toMatchObject({
+        method: 'editMessageText',
+        messageId: 77,
+        html: 'בחרת: Rome, Italy · 1–3.12.2026',
+      });
+      const sent = texts(chatId);
+      expect(sent).toHaveLength(5);
+      expect(sent[1].startsWith('טיול: Rome, Italy · 1–3.12.2026\n<b>יום שלישי 1.12</b>')).toBe(
+        true,
+      );
+      expect(sent[2]).toContain('😴 מנוחה');
+      expect(await selected(id)).toBe(rome);
+
+      // Remembered: the next command does not ask again.
+      t.telegram.reset();
+      await webhook(message(chatId, 'היום'));
+      expect(texts(chatId)).toEqual([
+        'טיול: Rome, Italy · 1–3.12.2026\n<b>יום רביעי 2.12</b>\n\n• 😴 מנוחה',
+      ]);
+    });
+
+    it('sends "בחרת" as a new message when the choice message cannot be edited', async () => {
+      const { chatId, lisbon } = await twoTrips();
+      t.telegram.failOn(
+        'editMessageText',
+        new TelegramApiError(
+          'editMessageText',
+          'rejected',
+          "Bad Request: message can't be edited",
+          400,
+        ),
+      );
+      await webhook(callback(chatId, `t:${lisbon}`));
+      expect(texts(chatId)).toEqual(['בחרת: Lisbon, Portugal · 10–12.1.2027']);
+    });
+
+    it('"היום" outside the selected trip names it and offers to switch', async () => {
+      const { chatId, lisbon } = await twoTrips();
+      await webhook(message(chatId, 'היום'));
+      t.telegram.reset();
+      await webhook(callback(chatId, `t:${lisbon}`));
+      expect(texts(chatId)).toEqual([
+        'היום (2.12) לא בתוך הטיול שבחרת: Lisbon, Portugal · 10–12.1.2027.\nאפשר ללחוץ על ״החלף טיול״, או על ״כל הלוז״ כדי לראות את כל הימים.',
+      ]);
+    });
+
+    it('the waiting command expires after 10 minutes', async () => {
+      const { id, chatId, rome } = await twoTrips();
+      await webhook(message(chatId, 'היום'));
+      t.telegram.reset();
+      bot.now = () => new Date('2026-12-02T10:11:00Z');
+      try {
+        await webhook(callback(chatId, `t:${rome}`));
+      } finally {
+        bot.now = () => new Date('2026-12-02T10:00:00Z');
+      }
+      expect(t.telegram.calls.map((c) => c.method)).toEqual([
+        'answerCallbackQuery',
+        'editMessageText',
+      ]);
+      expect(await selected(id)).toBe(rome);
+    });
+
+    it('"החלף טיול" offers the trips again, or says there is only one', async () => {
+      const { chatId, rome } = await twoTrips();
+      await webhook(message(chatId, 'היום'));
+      await webhook(callback(chatId, `t:${rome}`));
+      t.telegram.reset();
+      await webhook(message(chatId, 'החלף טיול'));
+      expect(texts(chatId)).toEqual([TEXTS.chooseTrip]);
+      // No command waits: choosing only confirms.
+      t.telegram.reset();
+      await webhook(callback(chatId, `t:${rome}`));
+      expect(t.telegram.calls.map((c) => c.method)).toEqual([
+        'answerCallbackQuery',
+        'editMessageText',
+      ]);
+
+      const single = await newUser();
+      await newTrip(single.auth);
+      const singleChat = await link(single.auth);
+      await webhook(message(singleChat, 'החלף טיול'));
+      expect(texts(singleChat).at(-1)).toBe('יש לך רק טיול אחד: Rome, Italy · 1–3.12');
+
+      const none = await newUser();
+      const noneChat = await link(none.auth);
+      await webhook(message(noneChat, 'החלף טיול'));
+      expect(texts(noneChat).at(-1)).toBe('אין עדיין טיולים. אפשר ליצור אחד באתר.');
+    });
+
+    it("rejects another user's trip in a trip button", async () => {
+      const owner = await twoTrips();
+      const other = await twoTrips();
+      await webhook(message(other.chatId, 'היום'));
+      t.telegram.reset();
+      await webhook(callback(other.chatId, `t:${owner.rome}`));
+      expect(t.telegram.calls).toEqual([
+        expect.objectContaining({ method: 'answerCallbackQuery', text: TEXTS.tripGone }),
+      ]);
+      expect(await selected(other.id)).toBeUndefined();
+    });
+
+    it('asks again, without errors, when the selected trip was deleted', async () => {
+      const { auth, chatId, rome } = await twoTrips();
+      await addTrip(auth, 'Paris', 'France', { startDate: '2027-02-01', endDate: '2027-02-02' });
+      await webhook(message(chatId, 'היום'));
+      await webhook(callback(chatId, `t:${rome}`));
+      await http().delete(`/trips/${rome}`).set('Authorization', auth).expect(204);
+      t.telegram.reset();
+      await webhook(message(chatId, 'היום'));
+      expect(texts(chatId)).toEqual([TEXTS.chooseTrip]);
+      const call = lastCall();
+      expect(call?.method === 'sendMessage' && call.options.keyboard).toHaveLength(2);
+    });
+
+    it('sending from the website selects that trip', async () => {
+      const { id, auth, chatId, lisbon } = await twoTrips();
+      await saveSchedule(auth, lisbon, [
+        { kind: 'block', blockType: 'NAP', dayIndex: 0, order: 0 },
+      ]);
+      keep(
+        await http().post(`/trips/${lisbon}/schedule/send`).set('Authorization', auth).expect(200),
+      );
+      expect(texts(chatId)[1].startsWith('טיול: Lisbon, Portugal · 10–12.1.2027\n')).toBe(true);
+      expect(await selected(id)).toBe(lisbon);
+      t.telegram.reset();
+      await webhook(message(chatId, 'מחר'));
+      expect(texts(chatId)[0]).toContain('לא בתוך הטיול שבחרת: Lisbon, Portugal');
     });
   });
 
@@ -632,7 +833,7 @@ describe('Telegram bot (e2e)', () => {
       expect(res.body).toEqual({ sentDays: 3, messages: 5 });
       const sent = texts(chatId);
       expect(sent[0]).toBe('<b>הלוז לטיול לRome מוכן 🎒</b>');
-      expect(sent[1]).toBe('<b>יום שלישי 1.12</b>\n\n• 🛌 שנ״צ');
+      expect(sent[1]).toBe(TRIP_LINE + '<b>יום שלישי 1.12</b>\n\n• 🛌 שנ״צ');
       expect(sent[2]).toContain('אין פעילויות ביום הזה');
       // Not in memory (no bank GET): the name comes from the resolve service.
       expect(sent[3]).toContain('<b>19:00</b> · <a href=');

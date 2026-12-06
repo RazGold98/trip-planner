@@ -23,6 +23,7 @@ import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { TripsService } from '../trips/trips.service';
 import { TelegramBotService } from './telegram-bot.service';
 import { TelegramLinkService } from './telegram-link.service';
+import { tripLabel, tripsSpanYears } from './telegram-trips';
 import { type SendResult, TelegramService } from './telegram.service';
 
 /** Compares the webhook secret in constant time (both sides hashed to the same length first). */
@@ -131,6 +132,8 @@ export class ScheduleSendController {
   ): Promise<SendResult> {
     if (!this.telegram.enabled) throw new NotFoundException();
     const trip = await this.trips.findOneForUser(user.id, id);
-    return this.telegram.sendSchedule(user.id, trip);
+    // The trip's label shows the year only when the user's trips span several years.
+    const label = tripLabel(trip, tripsSpanYears(await this.trips.findAllForUser(user.id)));
+    return this.telegram.sendSchedule(user.id, trip, label);
   }
 }

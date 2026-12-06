@@ -90,6 +90,26 @@ export class TelegramLinkService {
     return link ? String(link.userId) : null;
   }
 
+  /** The chat's user and remembered trip (unchecked: validate it against the user's trips). */
+  async linkOf(chatId: number): Promise<{ userId: string; selectedTripId: string | null } | null> {
+    const link = await this.links.findOne({ chatId }).lean().exec();
+    if (!link) return null;
+    return {
+      userId: String(link.userId),
+      selectedTripId: link.selectedTripId ? String(link.selectedTripId) : null,
+    };
+  }
+
+  /** Remembers the trip the user chose (the caller has checked that it is theirs). */
+  async selectTrip(userId: string, tripId: string): Promise<void> {
+    await this.links
+      .updateOne(
+        { userId: new Types.ObjectId(userId) },
+        { $set: { selectedTripId: new Types.ObjectId(tripId) } },
+      )
+      .exec();
+  }
+
   async unlinkUser(userId: string): Promise<void> {
     await this.links.deleteOne({ userId: new Types.ObjectId(userId) }).exec();
   }

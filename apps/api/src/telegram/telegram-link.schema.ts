@@ -13,6 +13,13 @@ export class TelegramLink {
 
   @Prop({ required: true })
   linkedAt: Date;
+
+  /**
+   * The trip the bot talks about (chosen in the bot, or the last one sent from the website).
+   * Only a pointer: checked against the user's trips every time; a stale one is ignored.
+   */
+  @Prop({ type: MongooseSchema.Types.ObjectId })
+  selectedTripId?: Types.ObjectId;
 }
 export const TelegramLinkSchema = SchemaFactory.createForClass(TelegramLink);
 TelegramLinkSchema.index({ userId: 1 }, { unique: true });

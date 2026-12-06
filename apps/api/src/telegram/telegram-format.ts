@@ -65,18 +65,22 @@ export function formatEntry(entry: DayEntry): string {
 /**
  * The messages for one day: a bold title, one entry per item, and the Google source line
  * in every message that lists a place. A day that does not fit in one message continues
- * in the next (whole entries only), with "(המשך)" after the title.
+ * in the next (whole entries only), with "(המשך)" after the title. With `tripLabel`, every
+ * message starts with "טיול: <label>".
  */
 export function formatDay(
   title: string,
   entries: readonly DayEntry[],
-  limit = TELEGRAM_MESSAGE_LIMIT,
+  options: { limit?: number; tripLabel?: string } = {},
 ): string[] {
-  const heading = `<b>${escapeHtml(title)}</b>`;
+  const limit = options.limit ?? TELEGRAM_MESSAGE_LIMIT;
+  // Every message names the trip first, so the user always knows which trip they see.
+  const tripLine = options.tripLabel ? `${tripLineText(options.tripLabel)}\n` : '';
+  const heading = `${tripLine}<b>${escapeHtml(title)}</b>`;
   if (entries.length === 0) return [`${heading}\n\n${EMPTY_DAY_TEXT}`];
 
   const footer = `\n\n<i>${GOOGLE_SOURCE_LINE}</i>`;
-  const continued = `<b>${escapeHtml(title)} (המשך)</b>`;
+  const continued = `${tripLine}<b>${escapeHtml(title)} (המשך)</b>`;
   const messages: string[] = [];
   let head = heading;
   let lines: string[] = [];
@@ -100,6 +104,11 @@ export function formatDay(
   }
   messages.push(build(hasPlace, lines));
   return messages;
+}
+
+/** "טיול: תל אביב, ישראל · 10–12.12" (the first line of schedule and day messages). */
+export function tripLineText(label: string): string {
+  return `טיול: ${escapeHtml(label)}`;
 }
 
 /** The text of a day button: "יום 1 · 10.12". */

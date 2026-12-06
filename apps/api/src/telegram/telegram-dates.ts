@@ -61,28 +61,3 @@ export function dayTitle(iso: string): string {
   const weekday = new Date(`${iso}T00:00:00Z`).getUTCDay();
   return `יום ${WEEKDAYS[weekday]} ${shortDate(iso)}`;
 }
-
-/**
- * The trip the bot talks about: the one that includes `today` (the latest to start, when
- * trips overlap); else the next to start; else the one that ended last; null without trips.
- */
-export function pickActiveTrip<T extends TripDates>(trips: readonly T[], today: string): T | null {
-  const now = dayNumber(today);
-  const span = (trip: T) => ({
-    trip,
-    start: dayNumber(tripDateIso(trip.startDate)),
-    end: dayNumber(tripDateIso(trip.endDate)),
-  });
-  const all = trips.map(span);
-
-  const current = all
-    .filter((t) => t.start <= now && now <= t.end)
-    .sort((a, b) => b.start - a.start || a.end - b.end)[0];
-  if (current) return current.trip;
-
-  const next = all.filter((t) => t.start > now).sort((a, b) => a.start - b.start)[0];
-  if (next) return next.trip;
-
-  const past = all.filter((t) => t.end < now).sort((a, b) => b.end - a.end)[0];
-  return past?.trip ?? null;
-}
