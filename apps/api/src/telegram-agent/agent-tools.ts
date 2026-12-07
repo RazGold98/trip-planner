@@ -10,7 +10,10 @@ import {
   type AgentTrip,
   GoogleLimitError,
 } from './agent-data';
+import { PLACE_ID_PATTERN } from './agent-memory';
+import { buildMapsUrl } from './maps-link';
 import { checkOpeningHours, parseTime, weekdayOf } from './opening-hours';
+import { NO_NAME_TEXT, stripInstructions } from './place-text';
 
 /**
  * The agent's READ-ONLY tools. The model only picks a tool and its arguments: every
@@ -23,6 +26,7 @@ export const TOOL_NAMES = [
   'get_place_info',
   'check_opening_hours',
   'search_nearby',
+  'get_maps_link',
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -32,7 +36,10 @@ export const MAX_QUERY_LENGTH = 80;
 const MAX_UNTRUSTED_TEXT = 120;
 /** One tool result sent back to the model, at most (characters of JSON). */
 export const MAX_TOOL_RESULT_CHARS = 6000;
-const PLACE_ID = /^[A-Za-z0-9_-]{1,300}$/;
+const PLACE_ID = PLACE_ID_PATTERN;
+/** Which place ids the model may use (the same rule for every place tool). */
+const ALLOWED_PLACES =
+  'Only for place ids from get_schedule, search_nearby or the remembered places of this conversation.';
 
 export const TOOL_DEFINITIONS: LlmToolDefinition[] = [
   {
@@ -49,8 +56,8 @@ export const TOOL_DEFINITIONS: LlmToolDefinition[] = [
   {
     name: 'get_place_info',
     description:
-      'Details of one place: name, category, rating, address, short weekly opening hours. Only for place ids ' +
-      'from get_schedule or search_nearby in this conversation.',
+      'Details of one place: name, category, rating, address, short weekly opening hours. ' +
+      ALLOWED_PLACES,
     parameters: {
       type: 'object',
       properties: { placeId: { type: 'string' } },
@@ -62,7 +69,8 @@ export const TOOL_DEFINITIONS: LlmToolDefinition[] = [
     name: 'check_opening_hours',
     description:
       "Whether a place is open on a trip day at a local time (HH:mm, the place's own time), from Google's " +
-      'regular hours: open, closed, closes_soon or unknown. Holidays and special days are not known.',
+      'regular hours: open, closed, closes_soon or unknown. Holidays and special days are not known. ' +
+      ALLOWED_PLACES,
     parameters: {
       type: 'object',
       properties: {
@@ -89,13 +97,27 @@ export const TOOL_DEFINITIONS: LlmToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'get_maps_link',
+    description:
+      'A Google Maps link to one place (for a link, the location, the address, directions or how to get ' +
+      'there). Never write a link yourself: use only the url this tool returns. ' +
+      ALLOWED_PLACES,
+    parameters: {
+      type: 'object',
+      properties: { placeId: { type: 'string' } },
+      required: ['placeId'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export type ToolArgs =
   | { name: 'get_schedule'; dayIndex?: number }
   | { name: 'get_place_info'; placeId: string }
   | { name: 'check_opening_hours'; placeId: string; dayIndex: number; time: string }
-  | { name: 'search_nearby'; query?: string; category?: TripInterest; maxResults: number };
+  | { name: 'search_nearby'; query?: string; category?: TripInterest; maxResults: number }
+  | { name: 'get_maps_link'; placeId: string };
 
 export type ToolErrorCode =
   | 'unknown_tool'
@@ -110,8 +132,12 @@ export type ToolErrorCode =
   | 'tool_failed';
 
 export type ToolResult =
-  /** placeData: the data includes Google place content (the answer names the source). */
-  | { ok: true; data: unknown; placeData?: boolean }
+  /**
+   * Kept by the agent, never sent to the model: placeData (the data includes Google place
+   * content, so the answer names the source), placeIds (remembered in the conversation)
+   * and urls (the only links the answer may contain).
+   */
+  | { ok: true; data: unknown; placeData?: boolean; placeIds?: string[]; urls?: string[] }
   | { ok: false; error: ToolErrorCode; message: string };
 
 const fail = (error: ToolErrorCode, message: string): ToolResult => ({ ok: false, error, message });
@@ -133,8 +159,16 @@ export function cleanText(text: string, max: number): string {
   return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : clean;
 }
 
+/** Google text (address, hours): cleaned, instruction-like parts removed; undefined if nothing is left. */
 const untrusted = (text: string | undefined) =>
-  text === undefined ? undefined : cleanText(text, MAX_UNTRUSTED_TEXT);
+  text === undefined
+    ? undefined
+    : stripInstructions(cleanText(text, MAX_UNTRUSTED_TEXT)) || undefined;
+
+/** A Google place name, cleaned the same way; "מקום ללא שם" when nothing sensible is left. */
+export function placeName(text: string): string {
+  return stripInstructions(cleanText(text, MAX_UNTRUSTED_TEXT)) || NO_NAME_TEXT;
+}
 
 /**
  * The checked arguments, or why they were refused. The arguments come from the model:
@@ -164,6 +198,7 @@ export function parseToolArgs(
     get_place_info: ['placeId'],
     check_opening_hours: ['placeId', 'dayIndex', 'time'],
     search_nearby: ['query', 'category', 'maxResults'],
+    get_maps_link: ['placeId'],
   };
   const extra = Object.keys(value).filter((key) => !allowed[name as ToolName].includes(key));
   const invalid = (message: string) =>
@@ -186,8 +221,9 @@ export function parseToolArgs(
         },
       };
     case 'get_place_info':
+    case 'get_maps_link':
       if (!placeIdOk(value.placeId)) return invalid('placeId must be a place id.');
-      return { ok: true, args: { name: 'get_place_info', placeId: value.placeId } };
+      return { ok: true, args: { name, placeId: value.placeId } as ToolArgs };
     case 'check_opening_hours':
       if (!placeIdOk(value.placeId)) return invalid('placeId must be a place id.');
       if (!isIndex(value.dayIndex)) return invalid('dayIndex must be a whole number from 0.');
@@ -245,8 +281,11 @@ export function parseToolArgs(
 export type ToolContext = {
   userId: string;
   tripId: string;
-  /** Place ids from search_nearby in this conversation (get_place_info may use them). */
-  nearbyIds: Set<string>;
+  /**
+   * Place ids the conversation remembers plus those found in this question (search_nearby
+   * and the other tools): the place tools may use them, besides the schedule's places.
+   */
+  knownIds: Set<string>;
 };
 
 /** One executed call, for the agent's log and the eval script. */
@@ -257,6 +296,21 @@ export class AgentTools {
   private readonly logger = new Logger('AgentTools');
 
   constructor(private readonly data: AgentData) {}
+
+  /**
+   * The remembered places for the prompt: their ids, with the names the server already
+   * has in memory (no lookup, no Google call).
+   */
+  rememberedPlaces(
+    trip: AgentTrip,
+    placeIds: readonly string[],
+  ): { placeId: string; name?: string }[] {
+    const known = this.data.knownPlaces(trip, placeIds);
+    return placeIds.map((placeId) => {
+      const place = known.get(placeId);
+      return place ? { placeId, name: placeName(place.name) } : { placeId };
+    });
+  }
 
   /** Runs one call. Never throws: errors come back as a structured result for the model. */
   async run(call: LlmToolCall, context: ToolContext): Promise<ToolResult> {
@@ -291,6 +345,8 @@ export class AgentTools {
         return this.checkHours(trip, args, context);
       case 'search_nearby':
         return this.searchNearby(trip, args, context);
+      case 'get_maps_link':
+        return this.getMapsLink(trip, args.placeId, context);
     }
   }
 
@@ -319,12 +375,19 @@ export class AgentTools {
           .map((item) => scheduleEntry(item, names, compact)),
       }),
     );
-    return { ok: true, data: { dayCount: trip.dayCount, days }, placeData: names.size > 0 };
+    return {
+      ok: true,
+      data: { dayCount: trip.dayCount, days },
+      placeData: names.size > 0,
+      placeIds: items.flatMap((item) =>
+        item.kind === 'place' && item.placeId ? [item.placeId] : [],
+      ),
+    };
   }
 
-  /** Allowed: the trip's schedule places and this conversation's nearby results. */
+  /** Allowed: the trip's schedule places and the places this conversation knows. */
   private async allowed(trip: AgentTrip, placeId: string, context: ToolContext): Promise<boolean> {
-    if (context.nearbyIds.has(placeId)) return true;
+    if (context.knownIds.has(placeId)) return true;
     const items = await this.data.schedule(trip);
     return items.some((item) => item.kind === 'place' && item.placeId === placeId);
   }
@@ -337,7 +400,7 @@ export class AgentTools {
     if (!(await this.allowed(trip, placeId, context))) {
       return fail(
         'place_not_allowed',
-        'Only places from the schedule or from search_nearby can be looked up.',
+        'Only places from the schedule, search_nearby or the remembered places can be looked up.',
       );
     }
     const place = (await this.data.places(trip, [placeId])).get(placeId);
@@ -346,6 +409,7 @@ export class AgentTools {
     return {
       ok: true,
       placeData: true,
+      placeIds: [placeId],
       data: {
         placeId,
         ...(place ? placeFields(place) : {}),
@@ -354,7 +418,11 @@ export class AgentTools {
               ...(details.rating !== undefined ? { rating: details.rating } : {}),
               ...(details.ratingCount !== undefined ? { ratingCount: details.ratingCount } : {}),
               ...(details.weekdayDescriptions
-                ? { weeklyHours: details.weekdayDescriptions.map((line) => untrusted(line)) }
+                ? {
+                    weeklyHours: details.weekdayDescriptions.flatMap(
+                      (line) => untrusted(line) ?? [],
+                    ),
+                  }
                 : { weeklyHours: 'unknown' }),
             }
           : { details: detailsFailure(details) }),
@@ -376,7 +444,7 @@ export class AgentTools {
     if (!(await this.allowed(trip, args.placeId, context))) {
       return fail(
         'place_not_allowed',
-        'Only places from the schedule or from search_nearby can be checked.',
+        'Only places from the schedule, search_nearby or the remembered places can be checked.',
       );
     }
     const details = await this.data.details(args.placeId);
@@ -387,9 +455,10 @@ export class AgentTools {
     return {
       ok: true,
       placeData: true,
+      placeIds: [args.placeId],
       data: {
         placeId: args.placeId,
-        ...(place ? { name: untrusted(place.name) } : {}),
+        ...(place ? { name: placeName(place.name) } : {}),
         dayIndex: args.dayIndex,
         day: dayTitle(date),
         time: args.time,
@@ -409,18 +478,50 @@ export class AgentTools {
       category: args.category,
       maxResults: args.maxResults,
     });
-    for (const place of places) context.nearbyIds.add(place.id);
+    for (const place of places) context.knownIds.add(place.id);
     return {
       ok: true,
       placeData: places.length > 0,
+      placeIds: places.map((place) => place.id),
       data: { places: places.map((place) => ({ placeId: place.id, ...placeFields(place) })) },
+    };
+  }
+
+  /** A Maps link built in code (no Google request): the name from what the server already knows. */
+  private async getMapsLink(
+    trip: AgentTrip,
+    placeId: string,
+    context: ToolContext,
+  ): Promise<ToolResult> {
+    if (!(await this.allowed(trip, placeId, context))) {
+      return fail(
+        'place_not_allowed',
+        'Only places from the schedule, search_nearby or the remembered places can be linked.',
+      );
+    }
+    // Memory and the short lookup cache, like get_place_info for a known place.
+    const place = (await this.data.places(trip, [placeId])).get(placeId);
+    const name = place ? placeName(place.name) : undefined;
+    const url = buildMapsUrl({ placeId, name: name === NO_NAME_TEXT ? undefined : name });
+    return {
+      ok: true,
+      placeData: true,
+      placeIds: [placeId],
+      urls: [url],
+      data: name
+        ? { url, name }
+        : {
+            url,
+            name: null,
+            note: 'The place name is not available right now; the link opens the place by its id.',
+          },
     };
   }
 }
 
 function placeFields(place: AgentPlace): Record<string, unknown> {
   return {
-    name: untrusted(place.name),
+    name: placeName(place.name),
     ...(place.category ? { category: place.category } : {}),
     ...(place.address ? { address: untrusted(place.address) } : {}),
     ...(place.distanceMeters !== undefined
@@ -449,7 +550,7 @@ function scheduleEntry(
   return {
     kind: 'place',
     placeId: item.placeId,
-    name: place ? untrusted(place.name) : 'unknown (name not available right now)',
+    name: place ? placeName(place.name) : 'unknown (name not available right now)',
     ...(place?.category && !compact ? { category: place.category } : {}),
     ...common,
   };
@@ -466,6 +567,7 @@ function detailsFailure(details: Exclude<PlaceDetailsResponse, { available: true
 
 /** The result as tool-message text for the model (cut when very long). */
 export function toolResultText(result: ToolResult): string {
+  // Only ok and data (or the error) go to the model; placeData, placeIds and urls stay here.
   const text = JSON.stringify(result.ok ? { ok: true, data: result.data } : result);
   if (text.length <= MAX_TOOL_RESULT_CHARS) return text;
   return JSON.stringify(fail('tool_failed', 'The result was too long. Ask for one day only.'));

@@ -158,6 +158,15 @@ export class FixtureAgentData extends AgentData {
     return found;
   }
 
+  knownPlaces(_trip: AgentTrip, placeIds: readonly string[]): Map<string, AgentPlace> {
+    return new Map(
+      FIXTURE_PLACES.filter((place) => placeIds.includes(place.id)).map((place) => [
+        place.id,
+        basics(place),
+      ]),
+    );
+  }
+
   async details(placeId: string): Promise<PlaceDetailsResponse> {
     this.maybeFail();
     this.googleCalls.push(`details:${placeId}`);

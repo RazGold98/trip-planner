@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { toAgentTrip } from '../telegram-agent/agent-data';
+import { sanitizeMemoryText } from '../telegram-agent/agent-memory';
 import {
   type AgentReply,
   MAX_QUESTION_LENGTH,
@@ -49,6 +50,8 @@ export const PENDING_TTL_MS = 10 * 60 * 1000;
 export const TYPING_REFRESH_MS = 4000;
 
 type TripAction = 'today' | 'tomorrow' | 'schedule';
+/** What waits for "על איזה טיול מדובר?": a button command, or a free-text question. */
+type Pending = { action: TripAction } | { question: string };
 
 /**
  * Handles webhook updates: links, the Hebrew buttons, day and trip buttons, and free text
@@ -63,8 +66,11 @@ export class TelegramBotService {
   private readonly seenOrder: number[] = [];
   private readonly chatHits = new Map<number, number[]>();
   private readonly running = new Set<Promise<void>>();
-  /** Per chat: the command that waits for a trip choice. */
-  private readonly pending = new Map<number, { action: TripAction; at: number }>();
+  /**
+   * Per chat: the command or question that waits for a trip choice (the latest one wins;
+   * memory only, PENDING_TTL_MS).
+   */
+  private readonly pending = new Map<number, Pending & { at: number }>();
   /** Tests set the clock. */
   now: () => Date = () => new Date();
   typingRefreshMs = TYPING_REFRESH_MS;
@@ -186,6 +192,8 @@ export class TelegramBotService {
    * valid choice: the trip question first). "typing..." is shown while it works.
    */
   private async askAgent(chatId: number, text: string): Promise<void> {
+    // A new question replaces anything that waited for a trip choice.
+    this.pending.delete(chatId);
     if (Array.from(text.trim()).length > MAX_QUESTION_LENGTH) {
       await this.client.sendMessage(chatId, TEXTS.agentTooLong);
       return;
@@ -201,11 +209,22 @@ export class TelegramBotService {
       return;
     }
     if (selection.kind === 'choose') {
-      this.pending.delete(chatId);
+      // Answered once the user picks a trip (user text only, within PENDING_TTL_MS).
+      const question = sanitizeMemoryText(text).slice(0, MAX_QUESTION_LENGTH);
+      if (question) this.rememberPending(chatId, { question });
       await this.sendTripChoice(chatId, selection.options, withYear);
       return;
     }
+    await this.runAgent(chatId, context.userId, selection.trip, text);
+  }
 
+  /** The agent's answer about `trip`, with "typing..." while it works. */
+  private async runAgent(
+    chatId: number,
+    userId: string,
+    trip: TripDocument,
+    text: string,
+  ): Promise<void> {
     const typing = () => {
       this.client.sendChatAction(chatId, 'typing').catch(() => undefined);
     };
@@ -213,12 +232,7 @@ export class TelegramBotService {
     const timer = setInterval(typing, this.typingRefreshMs);
     let reply: AgentReply;
     try {
-      reply = await this.agent.answer({
-        chatId,
-        userId: context.userId,
-        trip: toAgentTrip(selection.trip),
-        text,
-      });
+      reply = await this.agent.answer({ chatId, userId, trip: toAgentTrip(trip), text });
     } finally {
       clearInterval(timer);
     }
@@ -252,7 +266,7 @@ export class TelegramBotService {
       return;
     }
     if (selection.kind === 'choose') {
-      this.rememberPending(chatId, action);
+      this.rememberPending(chatId, { action });
       await this.sendTripChoice(chatId, selection.options, withYear);
       return;
     }
@@ -309,10 +323,10 @@ export class TelegramBotService {
     });
   }
 
-  /** The command waiting for a trip choice (10 minutes, in memory). */
-  private rememberPending(chatId: number, action: TripAction): void {
+  /** The command or question waiting for a trip choice (10 minutes, in memory). */
+  private rememberPending(chatId: number, entry: Pending): void {
     this.pending.delete(chatId);
-    this.pending.set(chatId, { action, at: this.now().getTime() });
+    this.pending.set(chatId, { ...entry, at: this.now().getTime() });
     while (this.pending.size > CHATS_TRACKED_MAX) {
       const oldest = this.pending.keys().next().value;
       if (oldest === undefined) break;
@@ -320,11 +334,11 @@ export class TelegramBotService {
     }
   }
 
-  private takePending(chatId: number): TripAction | null {
+  private takePending(chatId: number): Pending | null {
     const entry = this.pending.get(chatId);
     this.pending.delete(chatId);
     if (!entry || this.now().getTime() - entry.at > PENDING_TTL_MS) return null;
-    return entry.action;
+    return entry;
   }
 
   private async sendFullSchedule(chatId: number, trip: TripDocument, label: string): Promise<void> {
@@ -403,8 +417,10 @@ export class TelegramBotService {
     const label = tripLabel(trip, withYear);
     const text = chosenTripText(label);
     if (!(await this.edit(update, text))) await this.client.sendMessage(update.chatId, text);
-    const action = this.takePending(update.chatId);
-    if (action) await this.runAction(update.chatId, action, trip, label);
+    const waiting = this.takePending(update.chatId);
+    if (!waiting) return;
+    if ('action' in waiting) await this.runAction(update.chatId, waiting.action, trip, label);
+    else await this.runAgent(update.chatId, userId, trip, waiting.question);
   }
 
   /**

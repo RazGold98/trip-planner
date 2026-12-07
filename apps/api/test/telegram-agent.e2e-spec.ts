@@ -8,7 +8,10 @@ import type { LlmChatMessage } from '../src/llm/llm.types';
 import { FAKE_CENTER } from '../src/places/fake-places.provider';
 import { AgentMemoryStore, MEMORY_MAX_MESSAGES } from '../src/telegram-agent/agent-memory';
 import { AgentUsageStore, USER_DAILY_MESSAGES } from '../src/telegram-agent/agent-usage';
+import { buildMapsUrl } from '../src/telegram-agent/maps-link';
 import { TelegramAgentService } from '../src/telegram-agent/telegram-agent.service';
+import { PENDING_TTL_MS } from '../src/telegram/telegram-bot.service';
+import { escapeHtml } from '../src/telegram/telegram-format';
 import { TelegramBotService } from '../src/telegram/telegram-bot.service';
 import { AGENT_GOOGLE_SOURCE, TEXTS } from '../src/telegram/telegram-texts';
 import { TelegramApiError } from '../src/telegram/telegram.client';
@@ -345,6 +348,121 @@ describe('Telegram agent (e2e)', () => {
     });
   });
 
+  describe('maps links and remembered places', () => {
+    it('a Maps link from get_maps_link is sent escaped; the place id is remembered in MongoDB', async () => {
+      const { chatId } = await ready();
+      const url = buildMapsUrl({ placeId: 'fake-03', name: 'Fake Museum of Old Coins' });
+      t.llm.scriptTools(
+        {
+          type: 'tool_calls',
+          calls: [{ name: 'get_maps_link', arguments: { placeId: 'fake-03' } }],
+        },
+        { type: 'text', text: `הנה הקישור למוזיאון:\n${url}\nוגם https://example.com/x` },
+      );
+      await webhook(message(chatId, 'תן לי קישור למוזיאון'));
+      const sent = `הנה הקישור למוזיאון:\n${url}\nוגם\n\n${AGENT_GOOGLE_SOURCE}`;
+      expect(texts(chatId)).toEqual([escapeHtml(sent)]);
+      expect(texts(chatId)[0]).toContain('&amp;query=');
+      const doc = await connection.collection('telegram_agent_memory').findOne({ chatId });
+      expect(doc?.placeIds).toEqual(['fake-03']);
+      // Ids only: no name of the place is stored next to them.
+      expect(JSON.stringify(doc?.placeIds)).not.toContain('Museum');
+    });
+
+    it('a nearby place is allowed in a later question through the stored ids; "החלף טיול" clears them', async () => {
+      const { chatId } = await ready();
+      t.llm.scriptTools(
+        {
+          type: 'tool_calls',
+          calls: [{ name: 'search_nearby', arguments: { category: 'restaurants', maxResults: 1 } }],
+        },
+        { type: 'text', text: 'יש מסעדה קרובה.' },
+      );
+      await webhook(message(chatId, 'יש מסעדה קרובה?'));
+      const found = toolResult(1).data.places[0].placeId as string;
+      t.llm.reset();
+      t.llm.scriptTools(
+        { type: 'tool_calls', calls: [{ name: 'get_maps_link', arguments: { placeId: found } }] },
+        { type: 'text', text: 'הנה.' },
+      );
+      await webhook(message(chatId, 'ותן לי גם קישור אליה'));
+      expect(toolResult(1)).toMatchObject({ ok: true });
+      expect(t.llm.toolRequests[0].system).toContain(found);
+      await webhook(message(chatId, 'החלף טיול'));
+      expect(await connection.collection('telegram_agent_memory').findOne({ chatId })).toBeNull();
+    });
+  });
+
+  describe('a question that waits for the trip choice', () => {
+    /** A linked user with two trips and no choice yet. */
+    const twoTrips = async () => {
+      const user = await newUser();
+      const first = await newTrip(user.auth);
+      await newTrip(user.auth, { startDate: '2027-03-01', endDate: '2027-03-02' });
+      const chatId = await link(user.auth);
+      t.telegram.reset();
+      t.llm.reset();
+      return { ...user, first, chatId };
+    };
+
+    afterEach(() => {
+      bot.now = () => NOW;
+    });
+
+    it('is answered for the chosen trip right after the choice', async () => {
+      const { chatId, first } = await twoTrips();
+      await webhook(message(chatId, 'מה יש לי מחר?'));
+      expect(texts(chatId)).toEqual([TEXTS.chooseTrip]);
+      expect(t.llm.toolRequests).toHaveLength(0);
+      t.llm.scriptTools({ type: 'text', text: 'מחר יום חופשי.' });
+      await webhook(callback(chatId, `t:${first}`));
+      expect(t.llm.toolRequests[0].messages).toEqual([{ role: 'user', content: 'מה יש לי מחר?' }]);
+      expect(t.llm.toolRequests[0].system).toContain('Dates: 2026-12-01 to 2026-12-03');
+      expect(texts(chatId).at(-1)).toBe('מחר יום חופשי.');
+      // Asked once only.
+      await webhook(callback(chatId, `t:${first}`));
+      expect(t.llm.toolRequests).toHaveLength(1);
+    });
+
+    it('an expired question is ignored (the choice only confirms)', async () => {
+      const { chatId, first } = await twoTrips();
+      await webhook(message(chatId, 'מה יש לי מחר?'));
+      bot.now = () => new Date(NOW.getTime() + PENDING_TTL_MS + 1000);
+      await webhook(callback(chatId, `t:${first}`));
+      expect(t.llm.toolRequests).toHaveLength(0);
+      expect(texts(chatId)).toEqual([TEXTS.chooseTrip]);
+    });
+
+    it('another chat cannot pick it up', async () => {
+      const a = await twoTrips();
+      const b = await twoTrips();
+      await webhook(message(a.chatId, 'שאלה של א'));
+      t.llm.reset();
+      await webhook(callback(b.chatId, `t:${b.first}`));
+      expect(t.llm.toolRequests).toHaveLength(0);
+      // Nor with A's trip id: it is not B's trip.
+      await webhook(callback(b.chatId, `t:${a.first}`));
+      expect(t.llm.toolRequests).toHaveLength(0);
+    });
+
+    it('a newer message or "ניתוק" drops it', async () => {
+      const { chatId, first } = await twoTrips();
+      await webhook(message(chatId, 'שאלה ראשונה'));
+      await webhook(message(chatId, 'שאלה שנייה'));
+      t.llm.scriptTools({ type: 'text', text: 'תשובה' });
+      await webhook(callback(chatId, `t:${first}`));
+      expect(t.llm.toolRequests[0].messages).toEqual([{ role: 'user', content: 'שאלה שנייה' }]);
+
+      const other = await twoTrips();
+      await webhook(message(other.chatId, 'שאלה'));
+      await webhook(message(other.chatId, 'ניתוק'));
+      await link(other.auth, other.chatId);
+      t.llm.reset();
+      await webhook(callback(other.chatId, `t:${other.first}`));
+      expect(t.llm.toolRequests).toHaveLength(0);
+    });
+  });
+
   describe('memory and counters in MongoDB', () => {
     it('stores only the user text and the final answer, capped at 6, with a 30-minute TTL index', async () => {
       const { chatId } = await ready();
@@ -361,6 +479,7 @@ describe('Telegram agent (e2e)', () => {
         'chatId',
         'expiresAt',
         'messages',
+        'placeIds',
         'tripId',
         'userId',
       ]);
@@ -390,17 +509,17 @@ describe('Telegram agent (e2e)', () => {
       const say = async () => {
         t.llm.scriptTools({ type: 'text', text: 'ok' });
         await webhook(message(chatId, 'שאלה'));
-        expect(await store.load(chatId, id, tripId)).toHaveLength(2);
+        expect((await store.load(chatId, id, tripId)).messages).toHaveLength(2);
       };
       await say();
       await webhook(message(chatId, 'החלף טיול'));
-      expect(await store.load(chatId, id, tripId)).toEqual([]);
+      expect((await store.load(chatId, id, tripId)).messages).toEqual([]);
       // Two trips: choose one, ask, then choosing (even the same trip) starts over.
       await newTrip(auth, { startDate: '2027-01-01', endDate: '2027-01-02' });
       await webhook(callback(chatId, `t:${tripId}`));
       await say();
       await webhook(callback(chatId, `t:${tripId}`));
-      expect(await store.load(chatId, id, tripId)).toEqual([]);
+      expect((await store.load(chatId, id, tripId)).messages).toEqual([]);
       await say();
       await webhook(message(chatId, 'ניתוק'));
       expect(await connection.collection('telegram_agent_memory').findOne({ chatId })).toBeNull();

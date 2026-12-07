@@ -75,6 +75,8 @@ export abstract class AgentData {
   abstract schedule(trip: AgentTrip): Promise<AgentScheduleItem[]>;
   /** Known places among `placeIds` (memory first, then capped lookups). Never throws. */
   abstract places(trip: AgentTrip, placeIds: readonly string[]): Promise<Map<string, AgentPlace>>;
+  /** Places among `placeIds` the server already has in memory (no lookup, no Google call). */
+  abstract knownPlaces(trip: AgentTrip, placeIds: readonly string[]): Map<string, AgentPlace>;
   /** Place details (hours, rating...) through the details service and its caps. */
   abstract details(placeId: string): Promise<PlaceDetailsResponse>;
   /** Verified places near the hotel. Throws GoogleLimitError when a cap is used up. */
@@ -175,6 +177,12 @@ export class ServiceAgentData extends AgentData {
       this.logger.warn(`agent place names unavailable (${(err as Error)?.name ?? 'Error'})`);
     }
     return found;
+  }
+
+  knownPlaces(trip: AgentTrip, placeIds: readonly string[]): Map<string, AgentPlace> {
+    return new Map(
+      this.tripPlaces.find(trip.id, placeIds).map((place) => [place.id, toAgentPlace(place)]),
+    );
   }
 
   details(placeId: string): Promise<PlaceDetailsResponse> {

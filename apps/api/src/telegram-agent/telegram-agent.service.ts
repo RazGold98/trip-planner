@@ -7,7 +7,7 @@ import { readTelegramConfig } from '../telegram/telegram.config';
 import { dateInZone } from '../telegram/telegram-dates';
 import { AGENT_GOOGLE_SOURCE, TEXTS } from '../telegram/telegram-texts';
 import type { AgentTrip } from './agent-data';
-import { AgentMemoryStore, MEMORY_TTL_MS } from './agent-memory';
+import { AgentMemoryStore, mergePlaceIds } from './agent-memory';
 import { buildSystemPrompt, timeInZone } from './agent-prompt';
 import {
   AgentTools,
@@ -16,6 +16,7 @@ import {
   type ToolRun,
   toolResultText,
 } from './agent-tools';
+import { stripUnknownUrls } from './maps-link';
 import {
   AgentUsageStore,
   BOT_QUOTA_REACHED_MESSAGE,
@@ -31,7 +32,6 @@ export const MAX_TOOL_CALLS = 6;
 export const MAX_QUESTION_LENGTH = 500;
 /** Longest answer sent (characters; Telegram allows 4096). */
 export const MAX_ANSWER_LENGTH = 3500;
-const CHATS_TRACKED_MAX = 5000;
 
 export type AgentOutcome = 'answered' | 'fallback' | 'too_long' | 'user_limit' | 'bot_limit';
 
@@ -60,8 +60,6 @@ export type AgentQuestion = {
 export class TelegramAgentService {
   private readonly logger = new Logger('TelegramAgent');
   private readonly timeZone: string;
-  /** Per chat: the place ids search_nearby returned (memory only, 30 minutes). */
-  private readonly nearby = new Map<number, { key: string; ids: Set<string>; expiresAt: number }>();
   /** Tests set the clock. */
   now: () => Date = () => new Date();
 
@@ -78,7 +76,6 @@ export class TelegramAgentService {
 
   /** Forgets the conversation (trip switched, chat unlinked). */
   async reset(chatId: number): Promise<void> {
-    this.nearby.delete(chatId);
     await this.memory.reset(chatId);
   }
 
@@ -103,22 +100,20 @@ export class TelegramAgentService {
       }
 
       const { chatId, userId, trip } = question;
-      const history = await this.memory.load(chatId, userId, trip.id);
-      const system = buildSystemPrompt(trip, {
-        date: day,
-        time: timeInZone(now, this.timeZone),
-        timeZone: this.timeZone,
-      });
+      const memory = await this.memory.load(chatId, userId, trip.id);
+      const system = buildSystemPrompt(
+        trip,
+        { date: day, time: timeInZone(now, this.timeZone), timeZone: this.timeZone },
+        this.tools.rememberedPlaces(trip, memory.placeIds),
+      );
       const messages: LlmChatMessage[] = [
-        ...history.map((m) => ({ role: m.role, content: m.text }) as LlmChatMessage),
+        ...memory.messages.map((m) => ({ role: m.role, content: m.text }) as LlmChatMessage),
         { role: 'user', content: text },
       ];
-      const context = {
-        userId,
-        tripId: trip.id,
-        nearbyIds: this.nearbyIds(chatId, userId, trip.id),
-      };
+      const context = { userId, tripId: trip.id, knownIds: new Set(memory.placeIds) };
       let placeData = false;
+      /** The links tools returned in this question: the only ones the answer may keep. */
+      const urls = new Set<string>();
 
       for (let i = 0; i < MAX_ITERATIONS; i += 1) {
         const last = i === MAX_ITERATIONS - 1;
@@ -135,12 +130,27 @@ export class TelegramAgentService {
         }
 
         if (result.type === 'text') {
-          const answer = finalText(result.text, placeData);
+          // Links the model wrote itself are removed: only tool links stay.
+          const checked = stripUnknownUrls(result.text, urls);
+          if (checked.removed > 0) {
+            this.logger.warn(`agent answer: removed ${checked.removed} link(s) not from a tool`);
+          }
+          const answer = finalText(checked.text, placeData);
           if (!answer) return reply(TEXTS.agentFallback, 'fallback');
-          await this.memory.append(chatId, userId, trip.id, [
-            { role: 'user', text },
-            { role: 'assistant', text: answer },
-          ]);
+          // Newest first: the last tool call's places lead the remembered list.
+          const turnIds = [...runs]
+            .reverse()
+            .flatMap((run) => (run.result.ok ? (run.result.placeIds ?? []) : []));
+          await this.memory.append(
+            chatId,
+            userId,
+            trip.id,
+            [
+              { role: 'user', text },
+              { role: 'assistant', text: answer },
+            ],
+            mergePlaceIds(turnIds, memory.placeIds),
+          );
           return reply(answer, 'answered');
         }
         // The last call may not use tools: asking again means no answer.
@@ -158,6 +168,10 @@ export class TelegramAgentService {
               : await this.tools.run(call, context);
           runs.push({ name: call.name, arguments: call.arguments, result: outcome });
           if (outcome.ok && outcome.placeData) placeData = true;
+          if (outcome.ok) {
+            for (const url of outcome.urls ?? []) urls.add(url);
+            for (const id of outcome.placeIds ?? []) context.knownIds.add(id);
+          }
           messages.push({ role: 'tool', toolCallId: call.id, content: toolResultText(outcome) });
         }
       }
@@ -167,22 +181,6 @@ export class TelegramAgentService {
       this.logger.warn(`agent failed (${(err as Error)?.name ?? 'Error'})`);
       return reply(TEXTS.agentFallback, 'fallback');
     }
-  }
-
-  /** This conversation's nearby results (same user and trip; otherwise a fresh set). */
-  private nearbyIds(chatId: number, userId: string, tripId: string): Set<string> {
-    const key = `${userId}|${tripId}`;
-    const now = this.now().getTime();
-    const entry = this.nearby.get(chatId);
-    const ids = entry && entry.key === key && entry.expiresAt > now ? entry.ids : new Set<string>();
-    this.nearby.delete(chatId);
-    this.nearby.set(chatId, { key, ids, expiresAt: now + MEMORY_TTL_MS });
-    while (this.nearby.size > CHATS_TRACKED_MAX) {
-      const oldest = this.nearby.keys().next().value;
-      if (oldest === undefined) break;
-      this.nearby.delete(oldest);
-    }
-    return ids;
   }
 }
 
@@ -202,14 +200,15 @@ function isQuotaError(err: unknown): boolean {
 }
 
 /**
- * The model's answer as plain text: markdown marks removed, cut to MAX_ANSWER_LENGTH, and
+ * The model's answer as plain text (unknown links already removed): markdown marks removed, cut to MAX_ANSWER_LENGTH, and
  * the Google source line added when place data was used and the model left it out.
  * Empty when nothing is left.
  */
 export function finalText(raw: string, placeData: boolean): string {
   let text = raw
     .replace(/```[a-z]*\n?/gi, '')
-    .replace(/\*\*|__/g, '')
+    // Bold marks, but never inside a link (a place id may hold "__").
+    .replace(/(\b(?:https?:\/\/|www\.)[^\s<>"'`]+)|\*\*|__/gi, (match, url?: string) => url ?? '')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/^\s*\|?\s*:?-{3,}.*$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
