@@ -1,4 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { toAgentTrip } from '../telegram-agent/agent-data';
+import {
+  type AgentReply,
+  MAX_QUESTION_LENGTH,
+  TelegramAgentService,
+} from '../telegram-agent/telegram-agent.service';
 import { TripsService } from '../trips/trips.service';
 import type { TripDocument } from '../trips/trip.schema';
 import { TelegramLinkService } from './telegram-link.service';
@@ -9,7 +15,7 @@ import {
   TelegramClient,
 } from './telegram.client';
 import { addDays, dateInZone, shortDate, tripDayIndex } from './telegram-dates';
-import { parseDayCallback } from './telegram-format';
+import { escapeHtml, parseDayCallback } from './telegram-format';
 import {
   buttonAction,
   chosenTripText,
@@ -39,11 +45,14 @@ const CHAT_RATE_WINDOW_MS = 60_000;
 const CHATS_TRACKED_MAX = 5000;
 /** A command waiting for "על איזה טיול מדובר?" runs only if the trip is chosen within this time. */
 export const PENDING_TTL_MS = 10 * 60 * 1000;
+/** Telegram shows "typing..." for about 5 seconds: sent again this often while the agent works. */
+export const TYPING_REFRESH_MS = 4000;
 
 type TripAction = 'today' | 'tomorrow' | 'schedule';
 
 /**
- * Handles webhook updates (no AI: links, fixed commands and day buttons). The controller
+ * Handles webhook updates: links, the Hebrew buttons, day and trip buttons, and free text
+ * (the AI agent, read-only). The controller
  * answers Telegram at once; the work runs here in the background, and a failure is only
  * logged (by event name, never the message text or a token).
  */
@@ -58,12 +67,14 @@ export class TelegramBotService {
   private readonly pending = new Map<number, { action: TripAction; at: number }>();
   /** Tests set the clock. */
   now: () => Date = () => new Date();
+  typingRefreshMs = TYPING_REFRESH_MS;
 
   constructor(
     private readonly client: TelegramClient,
     private readonly links: TelegramLinkService,
     private readonly telegram: TelegramService,
     private readonly trips: TripsService,
+    private readonly agent: TelegramAgentService,
   ) {}
 
   /** Starts handling an authenticated update (never throws, never waits for the work). */
@@ -154,6 +165,7 @@ export class TelegramBotService {
       case 'stop':
         await this.links.unlinkChat(chatId);
         this.pending.delete(chatId);
+        await this.agent.reset(chatId);
         this.logger.log('telegram link removed (stop)');
         return say(TEXTS.stopped, { removeKeyboard: true });
       case 'schedule':
@@ -163,8 +175,54 @@ export class TelegramBotService {
       case 'switchTrip':
         return this.switchTrip(chatId);
       default:
-        return say(TEXTS.unknown);
+        // An unknown slash command gets the short help; any other text is a question.
+        if (parsed || !update.text.trim()) return say(TEXTS.unknown);
+        return this.askAgent(chatId, update.text);
     }
+  }
+
+  /**
+   * A free-text question for the AI agent, about the selected trip (several trips and no
+   * valid choice: the trip question first). "typing..." is shown while it works.
+   */
+  private async askAgent(chatId: number, text: string): Promise<void> {
+    if (Array.from(text.trim()).length > MAX_QUESTION_LENGTH) {
+      await this.client.sendMessage(chatId, TEXTS.agentTooLong);
+      return;
+    }
+    const context = await this.chatTrips(chatId);
+    if (!context) {
+      await this.client.sendMessage(chatId, TEXTS.notLinked);
+      return;
+    }
+    const { selection, withYear } = context;
+    if (selection.kind === 'none') {
+      await this.client.sendMessage(chatId, TEXTS.noTrips);
+      return;
+    }
+    if (selection.kind === 'choose') {
+      this.pending.delete(chatId);
+      await this.sendTripChoice(chatId, selection.options, withYear);
+      return;
+    }
+
+    const typing = () => {
+      this.client.sendChatAction(chatId, 'typing').catch(() => undefined);
+    };
+    typing();
+    const timer = setInterval(typing, this.typingRefreshMs);
+    let reply: AgentReply;
+    try {
+      reply = await this.agent.answer({
+        chatId,
+        userId: context.userId,
+        trip: toAgentTrip(selection.trip),
+        text,
+      });
+    } finally {
+      clearInterval(timer);
+    }
+    await this.client.sendMessage(chatId, escapeHtml(reply.text));
   }
 
   /** The chat's trips and which one the bot talks about (null when not linked any more). */
@@ -220,6 +278,8 @@ export class TelegramBotService {
     }
     const { trips, withYear } = context;
     this.pending.delete(chatId);
+    // Another trip may come next: the conversation starts over.
+    await this.agent.reset(chatId);
     if (trips.length === 0) {
       await this.client.sendMessage(chatId, TEXTS.noTrips);
       return;
@@ -339,6 +399,7 @@ export class TelegramBotService {
   ): Promise<void> {
     await this.client.answerCallbackQuery(update.callbackId);
     await this.links.selectTrip(userId, String(trip._id));
+    await this.agent.reset(update.chatId);
     const label = tripLabel(trip, withYear);
     const text = chosenTripText(label);
     if (!(await this.edit(update, text))) await this.client.sendMessage(update.chatId, text);

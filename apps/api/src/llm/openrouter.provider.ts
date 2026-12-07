@@ -8,7 +8,15 @@ import type { ConfigService } from '@nestjs/config';
 import { LlmQuotaService } from './llm-quota.service';
 import { readLlmConfig } from './llm.config';
 import { LlmProvider } from './llm.provider';
-import type { LlmResult, ResolvedLlmRequest } from './llm.types';
+import type {
+  LlmChatMessage,
+  LlmResult,
+  LlmToolCall,
+  LlmToolResult,
+  LlmUsage,
+  ResolvedLlmRequest,
+  ResolvedLlmToolRequest,
+} from './llm.types';
 
 export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 export const LLM_UPSTREAM_ERROR_MESSAGE = 'LLM provider request failed';
@@ -21,7 +29,7 @@ export const DEFAULT_RETRY_DELAY_MS = 500;
 /** A content part, when content comes back as an array (only 'text' parts are used). */
 type ContentPart = { type?: string; text?: unknown };
 
-type OpenRouterResponse = {
+export type OpenRouterResponse = {
   model?: string;
   choices?: {
     message?: Record<string, unknown> & { content?: unknown };
@@ -35,8 +43,11 @@ type OpenRouterResponse = {
 };
 
 /** One attempt's outcome: a result, or whether trying again could help. */
-type Attempt =
-  { ok: true; result: LlmResult } | { ok: false; retryable: boolean; error: Error; detail: string };
+type Attempt<T> =
+  { ok: true; result: T } | { ok: false; retryable: boolean; error: Error; detail: string };
+
+/** Reads the answer out of a response; undefined when it has nothing usable. */
+type ReadAnswer<T> = (data: OpenRouterResponse, usage: LlmUsage, model: string) => T | undefined;
 
 /**
  * OpenRouter chat completions over fetch. It:
@@ -65,9 +76,7 @@ export class OpenRouterProvider extends LlmProvider {
   }
 
   async complete(request: ResolvedLlmRequest): Promise<LlmResult> {
-    if (!this.key || !this.model) {
-      throw new ServiceUnavailableException(LLM_NOT_CONFIGURED_MESSAGE);
-    }
+    this.checkConfigured();
 
     const body = JSON.stringify({
       model: this.model,
@@ -80,18 +89,55 @@ export class OpenRouterProvider extends LlmProvider {
       ...(request.json ? { response_format: { type: 'json_object' } } : {}),
     });
 
-    const first = await this.attempt(body);
+    return this.send(body, (data, usage, model) => {
+      const text = contentText(data.choices?.[0]?.message?.content);
+      return text === undefined
+        ? undefined
+        : { text, model, usage, finishReason: data.choices?.[0]?.finish_reason ?? undefined };
+    });
+  }
+
+  /**
+   * One step with native tool calling (OpenAI-compatible `tools` / `tool_calls`). Same
+   * quota, timeout, retry and logging rules as complete().
+   */
+  async chatWithTools(request: ResolvedLlmToolRequest): Promise<LlmToolResult> {
+    this.checkConfigured();
+    const body = JSON.stringify({
+      model: this.model,
+      messages: [{ role: 'system', content: request.system }, ...request.messages.map(toWire)],
+      tools: request.tools.map((tool) => ({
+        type: 'function',
+        function: { name: tool.name, description: tool.description, parameters: tool.parameters },
+      })),
+      tool_choice: request.toolChoice,
+      temperature: request.temperature,
+      max_tokens: request.maxTokens,
+      reasoning: { effort: request.reasoning, exclude: true },
+    });
+    return this.send(body, (data, usage, model) => readToolAnswer(data, usage, model));
+  }
+
+  private checkConfigured(): void {
+    if (!this.key || !this.model) {
+      throw new ServiceUnavailableException(LLM_NOT_CONFIGURED_MESSAGE);
+    }
+  }
+
+  /** One request, retried once on a network error or a 5xx. */
+  private async send<T>(body: string, read: ReadAnswer<T>): Promise<T> {
+    const first = await this.attempt(body, read);
     if (first.ok) return first.result;
     if (!first.retryable) throw first.error;
 
     this.logger.warn(`openrouter: ${first.detail}, retrying once`);
     await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs));
-    const second = await this.attempt(body);
+    const second = await this.attempt(body, read);
     if (second.ok) return second.result;
     throw second.error;
   }
 
-  private async attempt(body: string): Promise<Attempt> {
+  private async attempt<T>(body: string, read: ReadAnswer<T>): Promise<Attempt<T>> {
     this.quota.consume();
 
     const controller = new AbortController();
@@ -147,14 +193,16 @@ export class OpenRouterProvider extends LlmProvider {
       }
 
       const choice = data.choices?.[0];
-      const text = contentText(choice?.message?.content);
       const usage = {
         promptTokens: numberOrUndefined(data.usage?.prompt_tokens),
         completionTokens: numberOrUndefined(data.usage?.completion_tokens),
         reasoningTokens: numberOrUndefined(data.usage?.completion_tokens_details?.reasoning_tokens),
       };
       const finishReason = choice?.finish_reason ?? undefined;
-      if (text === undefined) {
+      const model =
+        typeof data.model === 'string' && data.model ? data.model : (this.model as string);
+      const result = read(data, usage, model);
+      if (result === undefined) {
         // Why it is empty, without the prompt, the answer or the key. With finish_reason
         // 'length' and many reasoning tokens, thinking used up the max_tokens budget.
         const message = choice?.message;
@@ -167,15 +215,7 @@ export class OpenRouterProvider extends LlmProvider {
         return { ok: false, retryable: false, error: this.upstreamError(), detail: 'no content' };
       }
 
-      return {
-        ok: true,
-        result: {
-          text,
-          model: typeof data.model === 'string' && data.model ? data.model : (this.model as string),
-          usage,
-          finishReason,
-        },
-      };
+      return { ok: true, result };
     } catch {
       // The body read was cut off by the timeout.
       this.logger.warn(`openrouter: timed out after ${this.timeoutMs} ms`);
@@ -220,4 +260,68 @@ function contentText(content: unknown): string | undefined {
       .join('');
   }
   return text !== undefined && text.trim() !== '' ? text : undefined;
+}
+
+/** Our message shape as OpenRouter (OpenAI-compatible) expects it. */
+function toWire(message: LlmChatMessage): Record<string, unknown> {
+  if (message.role === 'tool') {
+    return { role: 'tool', tool_call_id: message.toolCallId, content: message.content };
+  }
+  if (message.role === 'assistant' && message.toolCalls?.length) {
+    return {
+      role: 'assistant',
+      content: message.content,
+      tool_calls: message.toolCalls.map((call) => ({
+        id: call.id,
+        type: 'function',
+        function: { name: call.name, arguments: call.arguments },
+      })),
+    };
+  }
+  return { role: message.role, content: message.content ?? '' };
+}
+
+/**
+ * The tool calls of a response, or its text; undefined when it has neither. Lenient on
+ * shape: a call without an id gets one, a call without a name gets '' (the caller treats
+ * it as an unknown tool), and object arguments are turned back into JSON text.
+ */
+export function readToolAnswer(
+  data: OpenRouterResponse,
+  usage: LlmUsage,
+  model: string,
+): LlmToolResult | undefined {
+  const choice = data.choices?.[0];
+  const message = choice?.message;
+  const finishReason = choice?.finish_reason ?? undefined;
+  const text = contentText(message?.content);
+  const rawCalls = message?.tool_calls;
+  if (Array.isArray(rawCalls) && rawCalls.length > 0) {
+    const calls = rawCalls.map((raw, index): LlmToolCall => {
+      const call = (raw && typeof raw === 'object' ? raw : {}) as {
+        id?: unknown;
+        function?: { name?: unknown; arguments?: unknown };
+      };
+      const args = call.function?.arguments;
+      return {
+        id: typeof call.id === 'string' && call.id ? call.id : `call_${index}`,
+        name: typeof call.function?.name === 'string' ? call.function.name : '',
+        arguments:
+          typeof args === 'string'
+            ? args
+            : args && typeof args === 'object'
+              ? JSON.stringify(args)
+              : '',
+      };
+    });
+    return {
+      type: 'tool_calls',
+      calls,
+      ...(text !== undefined ? { text } : {}),
+      model,
+      usage,
+      finishReason,
+    };
+  }
+  return text === undefined ? undefined : { type: 'text', text, model, usage, finishReason };
 }

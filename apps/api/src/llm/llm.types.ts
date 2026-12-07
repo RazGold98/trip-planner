@@ -45,3 +45,40 @@ export type LlmResult = {
   /** e.g. 'stop', 'length'; undefined when the provider did not say. */
   finishReason?: string;
 };
+
+/** A tool the model may call (OpenAI-compatible function tool). `parameters` is a JSON schema. */
+export type LlmToolDefinition = {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+};
+
+/** One tool call from the model. `arguments` is the raw JSON text: callers must parse and check it. */
+export type LlmToolCall = { id: string; name: string; arguments: string };
+
+/** A message of a tool-using conversation (after the system prompt). */
+export type LlmChatMessage =
+  | { role: 'user'; content: string }
+  | { role: 'assistant'; content: string | null; toolCalls?: LlmToolCall[] }
+  | { role: 'tool'; toolCallId: string; content: string };
+
+/** What callers send to LlmService.chatWithTools(). */
+export type LlmToolRequest = {
+  system: string;
+  /** Oldest first. At least one message. */
+  messages: LlmChatMessage[];
+  tools: LlmToolDefinition[];
+  /** 'none' forces a text answer (the tools stay listed). Default 'auto'. */
+  toolChoice?: 'auto' | 'none';
+  temperature?: number;
+  maxTokens?: number;
+  reasoning?: LlmReasoningEffort;
+};
+
+/** The tool request after LlmService has applied the defaults. */
+export type ResolvedLlmToolRequest = Required<LlmToolRequest>;
+
+/** A text answer, or the tools the model wants to call (with any text it sent along). */
+export type LlmToolResult = (
+  { type: 'text'; text: string } | { type: 'tool_calls'; calls: LlmToolCall[]; text?: string }
+) & { model: string; usage: LlmUsage; finishReason?: string };

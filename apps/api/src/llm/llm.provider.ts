@@ -1,4 +1,9 @@
-import type { LlmResult, ResolvedLlmRequest } from './llm.types';
+import type {
+  LlmResult,
+  LlmToolResult,
+  ResolvedLlmRequest,
+  ResolvedLlmToolRequest,
+} from './llm.types';
 
 /**
  * Contract for any LLM backend (fake, OpenRouter...). The abstract class is the
@@ -10,4 +15,7 @@ export abstract class LlmProvider {
    * 502 upstream failure, 503 daily cap reached or not configured, 504 timeout.
    */
   abstract complete(request: ResolvedLlmRequest): Promise<LlmResult>;
+
+  /** One step of a tool-using conversation (native tool calling). Same errors as complete(). */
+  abstract chatWithTools(request: ResolvedLlmToolRequest): Promise<LlmToolResult>;
 }

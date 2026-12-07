@@ -35,6 +35,10 @@ export const TEXTS = {
     `${BUTTONS.help} - ההודעה הזו`,
     `${BUTTONS.switchTrip} - בחירת הטיול שאני מראה`,
     '',
+    'אפשר גם לכתוב לי שאלה חופשית על הטיול, למשל:',
+    '״המוזיאון פתוח ב-20:00?״',
+    '״מה יש לי מחר?״',
+    '',
     `<i>כדי לנתק את הצ׳אט מהאתר, שלחו ״${UNLINK_WORD}״.</i>`,
   ].join('\n'),
   unknown: 'לא הבנתי 🙂 לחצו על אחד הכפתורים למטה: היום, מחר, כל הלוז, עזרה או החלף טיול.',
@@ -44,7 +48,16 @@ export const TEXTS = {
   pickDay: 'לאיזה יום לחזור? בחרו יום:',
   tripGone: 'הטיול הזה כבר לא זמין',
   failed: 'משהו השתבש. נסו שוב בעוד רגע.',
+  agentFallback: 'לא הצלחתי לענות על זה כרגע, אפשר לנסות לנסח אחרת',
+  agentTooLong: 'ההודעה ארוכה מדי 🙂 אפשר לקצר לעד 500 תווים ולשלוח שוב.',
+  agentUserLimit:
+    'הגעת למכסת השאלות היומית שלך. אפשר לשאול שוב מחר, ובינתיים הכפתורים למטה עובדים כרגיל.',
+  agentDailyLimit:
+    'הגעתי למכסת השאלות של היום. אפשר לנסות שוב מחר, ובינתיים הכפתורים למטה עובדים כרגיל.',
 } as const;
+
+/** The last line of an agent answer that uses place data. */
+export const AGENT_GOOGLE_SOURCE = 'מקור: Google Maps';
 
 /** "הלוז לטיול לרומא מוכן 🎒" */
 export function scheduleReadyText(destination: string): string {

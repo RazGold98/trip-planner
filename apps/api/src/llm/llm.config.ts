@@ -5,6 +5,8 @@ export const LLM_PROVIDERS = ['fake', 'openrouter'] as const;
 export type LlmProviderName = (typeof LLM_PROVIDERS)[number];
 
 export const DEFAULT_LLM_MAX_REQUESTS_PER_DAY = 100;
+/** The Telegram bot's own daily cap on LLM calls (on top of LLM_MAX_REQUESTS_PER_DAY). */
+export const DEFAULT_LLM_BOT_MAX_REQUESTS_PER_DAY = 200;
 export const DEFAULT_LLM_TIMEOUT_MS = 30_000;
 export const DEFAULT_LLM_MAX_OUTPUT_TOKENS = 800;
 export const DEFAULT_LLM_TEMPERATURE = 0.2;
@@ -19,6 +21,8 @@ export type LlmConfig = {
   /** No default: required when provider is 'openrouter' (checked at startup). */
   openRouterModel: string | undefined;
   maxRequestsPerDay: number;
+  /** LLM_BOT_MAX_REQUESTS_PER_DAY: every LLM call of the Telegram agent. */
+  botMaxRequestsPerDay: number;
   timeoutMs: number;
   maxOutputTokens: number;
   reasoningEffort: LlmReasoningEffort;
@@ -38,6 +42,10 @@ export function readLlmConfig(config: ConfigService): LlmConfig {
     maxRequestsPerDay: positiveInt(
       config.get('LLM_MAX_REQUESTS_PER_DAY'),
       DEFAULT_LLM_MAX_REQUESTS_PER_DAY,
+    ),
+    botMaxRequestsPerDay: positiveInt(
+      config.get('LLM_BOT_MAX_REQUESTS_PER_DAY'),
+      DEFAULT_LLM_BOT_MAX_REQUESTS_PER_DAY,
     ),
     timeoutMs: positiveInt(config.get('LLM_TIMEOUT_MS'), DEFAULT_LLM_TIMEOUT_MS),
     maxOutputTokens: positiveInt(

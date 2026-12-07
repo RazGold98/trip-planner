@@ -12,6 +12,7 @@ import {
   FAKE_LLM_MODEL,
   FakeLlmProvider,
 } from '../src/llm/fake-llm.provider';
+import { readLlmConfig } from '../src/llm/llm.config';
 import { LlmModule } from '../src/llm/llm.module';
 import { LlmProvider } from '../src/llm/llm.provider';
 import { LlmService } from '../src/llm/llm.service';
@@ -212,11 +213,24 @@ describe('LLM env validation (unit)', () => {
     );
   });
 
-  it.each(['LLM_MAX_REQUESTS_PER_DAY', 'LLM_TIMEOUT_MS', 'LLM_MAX_OUTPUT_TOKENS'])(
-    'rejects a non-positive %s',
-    (key) => {
-      expect(() => validateEnv({ ...base, [key]: '0' })).toThrow(new RegExp(key));
-      expect(() => validateEnv({ ...base, [key]: 'abc' })).toThrow(new RegExp(key));
-    },
-  );
+  it.each([
+    'LLM_MAX_REQUESTS_PER_DAY',
+    'LLM_BOT_MAX_REQUESTS_PER_DAY',
+    'LLM_TIMEOUT_MS',
+    'LLM_MAX_OUTPUT_TOKENS',
+  ])('rejects a non-positive %s', (key) => {
+    expect(() => validateEnv({ ...base, [key]: '0' })).toThrow(new RegExp(key));
+    expect(() => validateEnv({ ...base, [key]: 'abc' })).toThrow(new RegExp(key));
+  });
+});
+
+describe('LLM_BOT_MAX_REQUESTS_PER_DAY', () => {
+  const base = { MONGODB_URI: 'mongodb://localhost/test', JWT_SECRET: 'secret' };
+  it('defaults to 200 and reads a positive whole number', () => {
+    expect(readLlmConfig(stubConfig()).botMaxRequestsPerDay).toBe(200);
+    expect(
+      readLlmConfig(stubConfig({ LLM_BOT_MAX_REQUESTS_PER_DAY: '15' })).botMaxRequestsPerDay,
+    ).toBe(15);
+    expect(() => validateEnv({ ...base, LLM_BOT_MAX_REQUESTS_PER_DAY: '15' })).not.toThrow();
+  });
 });

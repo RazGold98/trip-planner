@@ -114,7 +114,12 @@ function validateLlmEnv(config: Record<string, unknown>): void {
     throw new Error(`LLM_REASONING_EFFORT must be one of: ${LLM_REASONING_EFFORTS.join(', ')}.`);
   }
 
-  for (const key of ['LLM_MAX_REQUESTS_PER_DAY', 'LLM_TIMEOUT_MS', 'LLM_MAX_OUTPUT_TOKENS']) {
+  for (const key of [
+    'LLM_MAX_REQUESTS_PER_DAY',
+    'LLM_BOT_MAX_REQUESTS_PER_DAY',
+    'LLM_TIMEOUT_MS',
+    'LLM_MAX_OUTPUT_TOKENS',
+  ]) {
     const value = config[key];
     if (!isBlank(value) && !/^[1-9]\d*$/.test(String(value).trim())) {
       throw new Error(`${key} must be a positive whole number.`);

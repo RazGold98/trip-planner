@@ -7,7 +7,10 @@ import {
   type LlmReasoningEffort,
   type LlmRequest,
   type LlmResult,
+  type LlmToolRequest,
+  type LlmToolResult,
   type ResolvedLlmRequest,
+  type ResolvedLlmToolRequest,
 } from './llm.types';
 
 /**
@@ -43,10 +46,45 @@ export class LlmService {
     return result;
   }
 
+  /**
+   * One step of a tool-using conversation: the model answers with text or asks for tool
+   * calls. The caller runs the tools (checking every argument) and calls again.
+   */
+  async chatWithTools(request: LlmToolRequest): Promise<LlmToolResult> {
+    if (!request.messages?.length) {
+      throw new BadRequestException('LLM request needs at least one message');
+    }
+    const resolved: ResolvedLlmToolRequest = {
+      system: request.system,
+      messages: request.messages,
+      tools: request.tools,
+      toolChoice: request.toolChoice ?? 'auto',
+      ...this.tuning(request),
+    };
+    const result = await this.provider.chatWithTools(resolved);
+    this.logger.debug(
+      `llm tool step: model=${result.model} type=${result.type} prompt=${result.usage.promptTokens ?? '?'} ` +
+        `completion=${result.usage.completionTokens ?? '?'} finish=${result.finishReason ?? '?'}`,
+    );
+    return result;
+  }
+
   private resolve(request: LlmRequest): ResolvedLlmRequest {
     if (!request.messages?.length) {
       throw new BadRequestException('LLM request needs at least one message');
     }
+    return {
+      system: request.system,
+      messages: request.messages,
+      ...this.tuning(request),
+      json: request.json === true,
+    };
+  }
+
+  /** Temperature, token cap and reasoning effort, with the defaults applied and checked. */
+  private tuning(
+    request: Pick<LlmRequest, 'temperature' | 'maxTokens' | 'reasoning'>,
+  ): Pick<ResolvedLlmRequest, 'temperature' | 'maxTokens' | 'reasoning'> {
     const temperature = request.temperature ?? DEFAULT_LLM_TEMPERATURE;
     if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
       throw new BadRequestException('LLM temperature must be between 0 and 2');
@@ -62,12 +100,9 @@ export class LlmService {
       );
     }
     return {
-      system: request.system,
-      messages: request.messages,
       temperature,
       // Callers may ask for less than the configured cap, never more.
       maxTokens: Math.min(asked, this.maxOutputTokens),
-      json: request.json === true,
       reasoning,
     };
   }

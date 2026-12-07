@@ -89,6 +89,8 @@ export abstract class TelegramClient {
     options?: SendMessageOptions,
   ): Promise<void>;
   abstract answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void>;
+  /** "typing..." in the chat for about 5 seconds (or until the next message). */
+  abstract sendChatAction(chatId: number, action: 'typing'): Promise<void>;
   abstract setWebhook(params: SetWebhookParams): Promise<void>;
   abstract getWebhookInfo(): Promise<WebhookInfo>;
 }
@@ -159,6 +161,10 @@ export class HttpTelegramClient extends TelegramClient {
     });
   }
 
+  async sendChatAction(chatId: number, action: 'typing'): Promise<void> {
+    await this.call('sendChatAction', { chat_id: chatId, action });
+  }
+
   async setWebhook(params: SetWebhookParams): Promise<void> {
     await this.call('setWebhook', {
       url: params.url,
@@ -221,6 +227,9 @@ export class DisabledTelegramClient extends TelegramClient {
   }
   answerCallbackQuery(): Promise<void> {
     return this.fail('answerCallbackQuery');
+  }
+  sendChatAction(): Promise<void> {
+    return this.fail('sendChatAction');
   }
   setWebhook(): Promise<void> {
     return this.fail('setWebhook');

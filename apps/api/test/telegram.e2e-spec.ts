@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection, Types } from 'mongoose';
 import request from 'supertest';
+import { FAKE_AGENT_TEXT } from '../src/llm/fake-llm.provider';
 import { FAKE_CENTER } from '../src/places/fake-places.provider';
 import { PlaceLookupSource } from '../src/places/place-lookup.source';
 import { TelegramBotService } from '../src/telegram/telegram-bot.service';
@@ -369,11 +370,14 @@ describe('Telegram bot (e2e)', () => {
       expect(texts(chatId)).toHaveLength(20);
     });
 
-    it('answers unknown text with a short help when linked, and asks to connect when not', async () => {
+    it('answers an unknown command with a short help when linked, and asks to connect when not', async () => {
       const { auth } = await newUser();
       const chatId = await link(auth);
-      await webhook(message(chatId, 'מה נשמע?'));
+      await webhook(message(chatId, '/nothing'));
       expect(texts(chatId).at(-1)).toBe(TEXTS.unknown);
+      // Free text is a question for the agent: without trips, the no-trips answer.
+      await webhook(message(chatId, 'מה נשמע?'));
+      expect(texts(chatId).at(-1)).toBe(TEXTS.noTrips);
       const stranger = nextChat++;
       for (const text of ['/today', '/tomorrow', '/schedule', '/stop', 'hello']) {
         await webhook(message(stranger, text));
@@ -560,8 +564,9 @@ describe('Telegram bot (e2e)', () => {
       expect(texts(chatId)).toHaveLength(5);
       expect(texts(chatId).at(-1)).toBe(TEXTS.pickDay);
       t.telegram.reset();
+      // Not a button: a free question for the agent (the fake model's answer).
       await webhook(message(chatId, 'היום בבוקר'));
-      expect(texts(chatId)).toEqual([TEXTS.unknown]);
+      expect(texts(chatId)).toEqual([FAKE_AGENT_TEXT]);
     });
 
     it('"ניתוק" unlinks and removes the keyboard', async () => {

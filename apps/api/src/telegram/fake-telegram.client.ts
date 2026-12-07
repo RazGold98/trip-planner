@@ -17,6 +17,7 @@ export type FakeTelegramCall =
       options: SendMessageOptions;
     }
   | { method: 'answerCallbackQuery'; callbackQueryId: string; text?: string }
+  | { method: 'sendChatAction'; chatId: number; action: string }
   | { method: 'setWebhook'; params: SetWebhookParams }
   | { method: 'getWebhookInfo' };
 
@@ -76,6 +77,11 @@ export class FakeTelegramClient extends TelegramClient {
   async answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void> {
     this.maybeFail('answerCallbackQuery');
     this.calls.push({ method: 'answerCallbackQuery', callbackQueryId, text });
+  }
+
+  async sendChatAction(chatId: number, action: 'typing'): Promise<void> {
+    this.maybeFail('sendChatAction');
+    this.calls.push({ method: 'sendChatAction', chatId, action });
   }
 
   async setWebhook(params: SetWebhookParams): Promise<void> {

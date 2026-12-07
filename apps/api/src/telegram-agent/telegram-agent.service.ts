@@ -1,0 +1,222 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { LLM_QUOTA_REACHED_MESSAGE } from '../llm/llm-quota.service';
+import { LlmService } from '../llm/llm.service';
+import type { LlmChatMessage, LlmToolRequest, LlmToolResult } from '../llm/llm.types';
+import { readTelegramConfig } from '../telegram/telegram.config';
+import { dateInZone } from '../telegram/telegram-dates';
+import { AGENT_GOOGLE_SOURCE, TEXTS } from '../telegram/telegram-texts';
+import type { AgentTrip } from './agent-data';
+import { AgentMemoryStore, MEMORY_TTL_MS } from './agent-memory';
+import { buildSystemPrompt, timeInZone } from './agent-prompt';
+import {
+  AgentTools,
+  TOOL_DEFINITIONS,
+  type ToolResult,
+  type ToolRun,
+  toolResultText,
+} from './agent-tools';
+import {
+  AgentUsageStore,
+  BOT_QUOTA_REACHED_MESSAGE,
+  LlmBotQuotaService,
+  USER_DAILY_MESSAGES,
+} from './agent-usage';
+
+/** LLM calls per question at most; the last one must answer in text. */
+export const MAX_ITERATIONS = 4;
+/** Tool calls per question at most (each may reach Google: see the report on cost). */
+export const MAX_TOOL_CALLS = 6;
+/** Longest question accepted (characters). */
+export const MAX_QUESTION_LENGTH = 500;
+/** Longest answer sent (characters; Telegram allows 4096). */
+export const MAX_ANSWER_LENGTH = 3500;
+const CHATS_TRACKED_MAX = 5000;
+
+export type AgentOutcome = 'answered' | 'fallback' | 'too_long' | 'user_limit' | 'bot_limit';
+
+export type AgentReply = {
+  /** Plain text (the caller escapes it for Telegram HTML). */
+  text: string;
+  outcome: AgentOutcome;
+  llmCalls: number;
+  tools: ToolRun[];
+};
+
+export type AgentQuestion = {
+  chatId: number;
+  userId: string;
+  /** The selected trip (from the linked chat; ownership is checked again by every tool). */
+  trip: AgentTrip;
+  text: string;
+};
+
+/**
+ * The Telegram AI agent (read-only): answers a free-text question about the selected trip
+ * with up to MAX_ITERATIONS LLM calls and the read-only tools. Never throws: every
+ * failure becomes a short Hebrew answer. Logs counts and names only, never the text.
+ */
+@Injectable()
+export class TelegramAgentService {
+  private readonly logger = new Logger('TelegramAgent');
+  private readonly timeZone: string;
+  /** Per chat: the place ids search_nearby returned (memory only, 30 minutes). */
+  private readonly nearby = new Map<number, { key: string; ids: Set<string>; expiresAt: number }>();
+  /** Tests set the clock. */
+  now: () => Date = () => new Date();
+
+  constructor(
+    config: ConfigService,
+    private readonly llm: LlmService,
+    private readonly tools: AgentTools,
+    private readonly memory: AgentMemoryStore,
+    private readonly usage: AgentUsageStore,
+    private readonly botQuota: LlmBotQuotaService,
+  ) {
+    this.timeZone = readTelegramConfig(config).timezone;
+  }
+
+  /** Forgets the conversation (trip switched, chat unlinked). */
+  async reset(chatId: number): Promise<void> {
+    this.nearby.delete(chatId);
+    await this.memory.reset(chatId);
+  }
+
+  async answer(question: AgentQuestion): Promise<AgentReply> {
+    const runs: ToolRun[] = [];
+    let llmCalls = 0;
+    const reply = (text: string, outcome: AgentOutcome): AgentReply => {
+      this.logger.log(
+        `agent ${outcome}: llm=${llmCalls} tools=${runs.map((r) => r.name).join(',') || '-'}`,
+      );
+      return { text, outcome, llmCalls, tools: runs };
+    };
+
+    const text = question.text.trim();
+    if (Array.from(text).length > MAX_QUESTION_LENGTH) return reply(TEXTS.agentTooLong, 'too_long');
+
+    try {
+      const now = this.now();
+      const day = dateInZone(now, this.timeZone);
+      if (!(await this.usage.consume(question.userId, day, USER_DAILY_MESSAGES))) {
+        return reply(TEXTS.agentUserLimit, 'user_limit');
+      }
+
+      const { chatId, userId, trip } = question;
+      const history = await this.memory.load(chatId, userId, trip.id);
+      const system = buildSystemPrompt(trip, {
+        date: day,
+        time: timeInZone(now, this.timeZone),
+        timeZone: this.timeZone,
+      });
+      const messages: LlmChatMessage[] = [
+        ...history.map((m) => ({ role: m.role, content: m.text }) as LlmChatMessage),
+        { role: 'user', content: text },
+      ];
+      const context = {
+        userId,
+        tripId: trip.id,
+        nearbyIds: this.nearbyIds(chatId, userId, trip.id),
+      };
+      let placeData = false;
+
+      for (let i = 0; i < MAX_ITERATIONS; i += 1) {
+        const last = i === MAX_ITERATIONS - 1;
+        let result: LlmToolResult;
+        try {
+          // The bot's own daily cap, then the app-wide one (inside the provider).
+          this.botQuota.consume();
+          llmCalls += 1;
+          result = await this.llm.chatWithTools(request(system, messages, last));
+        } catch (err) {
+          if (isQuotaError(err)) return reply(TEXTS.agentDailyLimit, 'bot_limit');
+          this.logger.warn(`agent llm call failed (${(err as Error)?.name ?? 'Error'})`);
+          return reply(TEXTS.agentFallback, 'fallback');
+        }
+
+        if (result.type === 'text') {
+          const answer = finalText(result.text, placeData);
+          if (!answer) return reply(TEXTS.agentFallback, 'fallback');
+          await this.memory.append(chatId, userId, trip.id, [
+            { role: 'user', text },
+            { role: 'assistant', text: answer },
+          ]);
+          return reply(answer, 'answered');
+        }
+        // The last call may not use tools: asking again means no answer.
+        if (last) break;
+
+        messages.push({ role: 'assistant', content: result.text ?? null, toolCalls: result.calls });
+        for (const call of result.calls) {
+          const outcome: ToolResult =
+            runs.length >= MAX_TOOL_CALLS
+              ? {
+                  ok: false,
+                  error: 'too_many_tool_calls',
+                  message: 'Too many tool calls for one question. Answer with what you have.',
+                }
+              : await this.tools.run(call, context);
+          runs.push({ name: call.name, arguments: call.arguments, result: outcome });
+          if (outcome.ok && outcome.placeData) placeData = true;
+          messages.push({ role: 'tool', toolCallId: call.id, content: toolResultText(outcome) });
+        }
+      }
+      return reply(TEXTS.agentFallback, 'fallback');
+    } catch (err) {
+      // Mongo or anything unexpected: a calm answer, never a crash.
+      this.logger.warn(`agent failed (${(err as Error)?.name ?? 'Error'})`);
+      return reply(TEXTS.agentFallback, 'fallback');
+    }
+  }
+
+  /** This conversation's nearby results (same user and trip; otherwise a fresh set). */
+  private nearbyIds(chatId: number, userId: string, tripId: string): Set<string> {
+    const key = `${userId}|${tripId}`;
+    const now = this.now().getTime();
+    const entry = this.nearby.get(chatId);
+    const ids = entry && entry.key === key && entry.expiresAt > now ? entry.ids : new Set<string>();
+    this.nearby.delete(chatId);
+    this.nearby.set(chatId, { key, ids, expiresAt: now + MEMORY_TTL_MS });
+    while (this.nearby.size > CHATS_TRACKED_MAX) {
+      const oldest = this.nearby.keys().next().value;
+      if (oldest === undefined) break;
+      this.nearby.delete(oldest);
+    }
+    return ids;
+  }
+}
+
+function request(system: string, messages: LlmChatMessage[], last: boolean): LlmToolRequest {
+  return {
+    system,
+    // A copy: the loop keeps adding to its own list.
+    messages: [...messages],
+    tools: TOOL_DEFINITIONS,
+    toolChoice: last ? 'none' : 'auto',
+  };
+}
+
+function isQuotaError(err: unknown): boolean {
+  const message = (err as Error)?.message;
+  return message === LLM_QUOTA_REACHED_MESSAGE || message === BOT_QUOTA_REACHED_MESSAGE;
+}
+
+/**
+ * The model's answer as plain text: markdown marks removed, cut to MAX_ANSWER_LENGTH, and
+ * the Google source line added when place data was used and the model left it out.
+ * Empty when nothing is left.
+ */
+export function finalText(raw: string, placeData: boolean): string {
+  let text = raw
+    .replace(/```[a-z]*\n?/gi, '')
+    .replace(/\*\*|__/g, '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*\|?\s*:?-{3,}.*$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (!text) return '';
+  const chars = Array.from(text);
+  if (chars.length > MAX_ANSWER_LENGTH) text = `${chars.slice(0, MAX_ANSWER_LENGTH - 1).join('')}…`;
+  if (placeData && !text.includes('Google Maps')) text = `${text}\n\n${AGENT_GOOGLE_SOURCE}`;
+  return text;
+}
