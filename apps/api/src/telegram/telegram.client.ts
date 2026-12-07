@@ -89,6 +89,8 @@ export abstract class TelegramClient {
     options?: SendMessageOptions,
   ): Promise<void>;
   abstract answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void>;
+  /** Removes the inline buttons of a message (they cannot be tapped again). */
+  abstract removeInlineKeyboard(chatId: number, messageId: number): Promise<void>;
   /** "typing..." in the chat for about 5 seconds (or until the next message). */
   abstract sendChatAction(chatId: number, action: 'typing'): Promise<void>;
   abstract setWebhook(params: SetWebhookParams): Promise<void>;
@@ -161,6 +163,14 @@ export class HttpTelegramClient extends TelegramClient {
     });
   }
 
+  async removeInlineKeyboard(chatId: number, messageId: number): Promise<void> {
+    await this.call('editMessageReplyMarkup', {
+      chat_id: chatId,
+      message_id: messageId,
+      reply_markup: { inline_keyboard: [] },
+    });
+  }
+
   async sendChatAction(chatId: number, action: 'typing'): Promise<void> {
     await this.call('sendChatAction', { chat_id: chatId, action });
   }
@@ -230,6 +240,9 @@ export class DisabledTelegramClient extends TelegramClient {
   }
   sendChatAction(): Promise<void> {
     return this.fail('sendChatAction');
+  }
+  removeInlineKeyboard(): Promise<void> {
+    return this.fail('editMessageReplyMarkup');
   }
   setWebhook(): Promise<void> {
     return this.fail('setWebhook');

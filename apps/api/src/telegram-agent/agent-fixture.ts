@@ -6,6 +6,8 @@ import {
   type AgentTrip,
   GoogleLimitError,
   type NearbyRequest,
+  type SaveOutcome,
+  type ScheduleSnapshot,
 } from './agent-data';
 
 /**
@@ -120,16 +122,87 @@ export const FIXTURE_PLACES: FixturePlace[] = [
   },
 ];
 
+/** Item ids of the fixture schedule, in order (UUIDs like the server makes). */
+export const fixtureItemId = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
 /** In the schedule (the rest are only found by search_nearby). */
 export const FIXTURE_SCHEDULE: AgentScheduleItem[] = [
-  { dayIndex: 0, order: 0, kind: 'place', placeId: 'fx-museum', time: '09:30' },
-  { dayIndex: 0, order: 1, kind: 'block', blockType: 'REST', time: '13:00' },
-  { dayIndex: 0, order: 2, kind: 'place', placeId: 'fx-bar', time: '20:00', note: 'להזמין מקום' },
-  { dayIndex: 1, order: 0, kind: 'place', placeId: 'fx-market', time: '10:00' },
-  { dayIndex: 1, order: 1, kind: 'block', blockType: 'CUSTOM', title: 'קניות', time: '14:00' },
-  { dayIndex: 1, order: 2, kind: 'place', placeId: 'fx-trattoria', time: '21:00' },
-  { dayIndex: 2, order: 0, kind: 'place', placeId: 'fx-cafe', time: '08:00' },
-  { dayIndex: 2, order: 1, kind: 'block', blockType: 'NAP', time: '15:00' },
+  {
+    itemId: '00000000-0000-4000-8000-000000000001',
+    dayIndex: 0,
+    order: 0,
+    kind: 'place',
+    placeId: 'fx-museum',
+    time: '09:30',
+  },
+  {
+    itemId: '00000000-0000-4000-8000-000000000002',
+    dayIndex: 0,
+    order: 1,
+    kind: 'block',
+    blockType: 'REST',
+    time: '13:00',
+  },
+  {
+    itemId: '00000000-0000-4000-8000-000000000003',
+    dayIndex: 0,
+    order: 2,
+    kind: 'place',
+    placeId: 'fx-bar',
+    time: '20:00',
+    note: 'להזמין מקום',
+  },
+  {
+    itemId: '00000000-0000-4000-8000-000000000004',
+    dayIndex: 1,
+    order: 0,
+    kind: 'place',
+    placeId: 'fx-market',
+    time: '10:00',
+  },
+  {
+    itemId: '00000000-0000-4000-8000-000000000005',
+    dayIndex: 1,
+    order: 1,
+    kind: 'block',
+    blockType: 'CUSTOM',
+    title: 'קניות',
+    time: '14:00',
+  },
+  {
+    itemId: '00000000-0000-4000-8000-000000000006',
+    dayIndex: 1,
+    order: 2,
+    kind: 'place',
+    placeId: 'fx-trattoria',
+    time: '21:00',
+  },
+  {
+    itemId: '00000000-0000-4000-8000-000000000007',
+    dayIndex: 2,
+    order: 0,
+    kind: 'place',
+    placeId: 'fx-cafe',
+    time: '08:00',
+  },
+  {
+    itemId: '00000000-0000-4000-8000-000000000008',
+    dayIndex: 2,
+    order: 1,
+    kind: 'block',
+    blockType: 'NAP',
+    time: '15:00',
+  },
+  // A second rest (two "מנוחה" items: an ambiguous request in the eval).
+  {
+    itemId: '00000000-0000-4000-8000-000000000009',
+    dayIndex: 1,
+    order: 3,
+    kind: 'block',
+    blockType: 'REST',
+    time: '23:30',
+  },
 ];
 
 const NEARBY_ONLY = new Set(['fx-pizza', 'fx-gelato']);
@@ -145,9 +218,43 @@ export class FixtureAgentData extends AgentData {
     return userId === FIXTURE_USER_ID && tripId === FIXTURE_TRIP_ID ? { ...FIXTURE_TRIP } : null;
   }
 
-  async schedule(): Promise<AgentScheduleItem[]> {
+  /** The fixture's own copy of the schedule (saves change it, like the real service). */
+  items: AgentScheduleItem[] = FIXTURE_SCHEDULE.map((item) => ({ ...item }));
+  version = 1;
+  /** Tests: the next save answers this instead of saving. */
+  saveResult: SaveOutcome | undefined;
+  readonly saves: { baseVersion: number; items: AgentScheduleItem[] }[] = [];
+
+  async snapshot(): Promise<ScheduleSnapshot> {
     this.maybeFail();
-    return FIXTURE_SCHEDULE.map((item) => ({ ...item }));
+    // Like the schedule service: items after the last trip day are not shown, only counted.
+    const inTrip = this.items.filter((item) => item.dayIndex < FIXTURE_TRIP.dayCount);
+    return {
+      version: this.version,
+      items: inTrip.map((item) => ({ ...item })),
+      outsideTrip: this.items.length - inTrip.length,
+    };
+  }
+
+  async saveSchedule(
+    userId: string,
+    tripId: string,
+    baseVersion: number,
+    items: readonly AgentScheduleItem[],
+  ): Promise<SaveOutcome> {
+    if (!(await this.trip(userId, tripId))) return 'trip_not_available';
+    const forced = this.saveResult;
+    this.saveResult = undefined;
+    if (forced) return forced;
+    if (baseVersion !== this.version) return 'conflict';
+    this.saves.push({ baseVersion, items: items.map((item) => ({ ...item })) });
+    let next = 900;
+    this.items = items.map((item) => ({
+      ...item,
+      itemId: item.itemId ?? `00000000-0000-4000-8000-${String((next += 1)).padStart(12, '0')}`,
+    }));
+    this.version += 1;
+    return 'saved';
   }
 
   async places(_trip: AgentTrip, placeIds: readonly string[]): Promise<Map<string, AgentPlace>> {
@@ -173,6 +280,10 @@ export class FixtureAgentData extends AgentData {
     if (this.detailsLimit) {
       return { available: false, reason: 'DAILY_LIMIT', message: 'אין פרטים זמינים כרגע' };
     }
+    return this.detailsFor(placeId);
+  }
+
+  private detailsFor(placeId: string): PlaceDetailsResponse {
     const place = FIXTURE_PLACES.find((p) => p.id === placeId);
     if (!place)
       return { available: false, reason: 'NOT_AVAILABLE', message: 'אין פרטים זמינים כרגע' };

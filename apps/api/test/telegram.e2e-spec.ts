@@ -535,7 +535,11 @@ describe('Telegram bot (e2e)', () => {
       const chatId = await link(auth);
       expect(texts(chatId)).toEqual([TEXTS.welcome]);
       expect(lastOptions(chatId)).toEqual({ replyKeyboard: MAIN_KEYBOARD });
-      expect(MAIN_KEYBOARD).toEqual([['היום', 'מחר'], ['כל הלוז', 'עזרה'], ['החלף טיול']]);
+      expect(MAIN_KEYBOARD).toEqual([
+        ['היום', 'מחר'],
+        ['כל הלוז', 'עזרה'],
+        ['החלף טיול', 'שיחה חדשה'],
+      ]);
       await webhook(message(chatId, '/start'));
       expect(lastOptions(chatId)).toEqual({ replyKeyboard: MAIN_KEYBOARD });
       for (const text of ['/help', 'עזרה']) {

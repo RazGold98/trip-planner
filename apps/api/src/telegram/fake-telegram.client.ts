@@ -18,6 +18,7 @@ export type FakeTelegramCall =
     }
   | { method: 'answerCallbackQuery'; callbackQueryId: string; text?: string }
   | { method: 'sendChatAction'; chatId: number; action: string }
+  | { method: 'removeInlineKeyboard'; chatId: number; messageId: number }
   | { method: 'setWebhook'; params: SetWebhookParams }
   | { method: 'getWebhookInfo' };
 
@@ -77,6 +78,11 @@ export class FakeTelegramClient extends TelegramClient {
   async answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void> {
     this.maybeFail('answerCallbackQuery');
     this.calls.push({ method: 'answerCallbackQuery', callbackQueryId, text });
+  }
+
+  async removeInlineKeyboard(chatId: number, messageId: number): Promise<void> {
+    this.maybeFail('removeInlineKeyboard');
+    this.calls.push({ method: 'removeInlineKeyboard', chatId, messageId });
   }
 
   async sendChatAction(chatId: number, action: 'typing'): Promise<void> {

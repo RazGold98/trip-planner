@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { getConnectionToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
+import type { Connection } from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { App } from 'supertest/types';
 import { configureApp } from '../../src/app.setup';
@@ -209,6 +211,10 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
   // The same helmet / CORS / trust proxy setup as main.ts.
   configureApp(app);
   await app.init();
+  // Mongoose builds indexes in the background; tests that rely on a unique index (e.g. the
+  // search-plan cooldown) must not run before it exists.
+  const connection = app.get<Connection>(getConnectionToken());
+  await Promise.all(Object.values(connection.models).map((model) => model.init()));
 
   return {
     app: app as unknown as INestApplication<App>,

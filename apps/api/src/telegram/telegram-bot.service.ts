@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { toAgentTrip } from '../telegram-agent/agent-data';
 import { sanitizeMemoryText } from '../telegram-agent/agent-memory';
+import { ProposalService } from '../telegram-agent/proposal.service';
+import { parseProposalCallback, proposalCallbackData } from '../telegram-agent/proposals';
 import {
   type AgentReply,
   MAX_QUESTION_LENGTH,
@@ -22,6 +24,7 @@ import {
   chosenTripText,
   MAIN_KEYBOARD,
   onlyTripText,
+  PROPOSAL_TEXTS,
   outsideTripText,
   scheduleReadyText,
   TEXTS,
@@ -81,6 +84,7 @@ export class TelegramBotService {
     private readonly telegram: TelegramService,
     private readonly trips: TripsService,
     private readonly agent: TelegramAgentService,
+    private readonly proposals: ProposalService,
   ) {}
 
   /** Starts handling an authenticated update (never throws, never waits for the work). */
@@ -171,7 +175,7 @@ export class TelegramBotService {
       case 'stop':
         await this.links.unlinkChat(chatId);
         this.pending.delete(chatId);
-        await this.agent.reset(chatId);
+        await this.resetConversation(chatId);
         this.logger.log('telegram link removed (stop)');
         return say(TEXTS.stopped, { removeKeyboard: true });
       case 'schedule':
@@ -180,6 +184,12 @@ export class TelegramBotService {
         return this.runForTrip(chatId, command);
       case 'switchTrip':
         return this.switchTrip(chatId);
+      case 'newChat':
+        // A fresh conversation: memory, waiting question and pending proposal go; the
+        // link and the selected trip stay.
+        this.pending.delete(chatId);
+        await this.resetConversation(chatId);
+        return say(TEXTS.newChat, withButtons);
       default:
         // An unknown slash command gets the short help; any other text is a question.
         if (parsed || !update.text.trim()) return say(TEXTS.unknown);
@@ -236,7 +246,49 @@ export class TelegramBotService {
     } finally {
       clearInterval(timer);
     }
-    await this.client.sendMessage(chatId, escapeHtml(reply.text));
+    // A proposal: the code-built preview with "אשר ✓" / "בטל".
+    const keyboard = reply.proposalId
+      ? [
+          [
+            {
+              text: PROPOSAL_TEXTS.approve,
+              callback_data: proposalCallbackData('ok', reply.proposalId),
+            },
+            {
+              text: PROPOSAL_TEXTS.cancel,
+              callback_data: proposalCallbackData('no', reply.proposalId),
+            },
+          ],
+        ]
+      : undefined;
+    const sent = await this.client.sendMessage(
+      chatId,
+      escapeHtml(reply.text),
+      keyboard ? { keyboard } : {},
+    );
+    if (reply.proposalId) await this.proposals.attachMessage(reply.proposalId, sent.message_id);
+    // The proposal this one replaced can no longer be approved: take its buttons away.
+    await this.removeButtons(chatId, reply.supersededMessageIds ?? []);
+  }
+
+  /** Forgets the conversation; the buttons of a cancelled proposal are removed. */
+  private async resetConversation(chatId: number): Promise<void> {
+    await this.removeButtons(chatId, await this.agent.reset(chatId));
+  }
+
+  /**
+   * Removes the inline buttons of these messages. Telegram may refuse (message too old,
+   * already edited): logged, never a failure; a later tap is answered as not valid.
+   */
+  private async removeButtons(chatId: number, messageIds: readonly number[]): Promise<void> {
+    for (const messageId of messageIds) {
+      try {
+        await this.client.removeInlineKeyboard(chatId, messageId);
+      } catch (err) {
+        const kind = err instanceof TelegramApiError ? err.kind : ((err as Error)?.name ?? 'Error');
+        this.logger.warn(`telegram proposal buttons not removed (${kind})`);
+      }
+    }
   }
 
   /** The chat's trips and which one the bot talks about (null when not linked any more). */
@@ -293,7 +345,7 @@ export class TelegramBotService {
     const { trips, withYear } = context;
     this.pending.delete(chatId);
     // Another trip may come next: the conversation starts over.
-    await this.agent.reset(chatId);
+    await this.resetConversation(chatId);
     if (trips.length === 0) {
       await this.client.sendMessage(chatId, TEXTS.noTrips);
       return;
@@ -373,6 +425,8 @@ export class TelegramBotService {
    * trip of the user linked to this chat; anything else gets a neutral answer.
    */
   private async handleCallback(update: Extract<ParsedUpdate, { type: 'callback' }>): Promise<void> {
+    const proposal = parseProposalCallback(update.data);
+    if (proposal) return this.answerProposal(update, proposal);
     const context = await this.chatTrips(update.chatId);
     if (!context) {
       await this.client.answerCallbackQuery(update.callbackId, TEXTS.notLinked);
@@ -404,6 +458,31 @@ export class TelegramBotService {
     await this.telegram.sendSeries(update.chatId, messages, keyboard);
   }
 
+  /**
+   * "אשר ✓" / "בטל" under a proposal (no LLM call). The proposal service checks that it
+   * belongs to this chat and its linked user, applies it once, and refuses anything stale.
+   * The buttons are removed in every case so they cannot be tapped again.
+   */
+  private async answerProposal(
+    update: Extract<ParsedUpdate, { type: 'callback' }>,
+    target: { answer: 'ok' | 'no'; proposalId: string },
+  ): Promise<void> {
+    await this.client.answerCallbackQuery(update.callbackId);
+    const userId = await this.links.userFor(update.chatId);
+    if (!userId) {
+      await this.client.sendMessage(update.chatId, TEXTS.notLinked);
+      return;
+    }
+    const result = await this.proposals.answer(
+      update.chatId,
+      userId,
+      target.proposalId,
+      target.answer,
+    );
+    await this.removeButtons(update.chatId, [update.messageId]);
+    await this.client.sendMessage(update.chatId, escapeHtml(result.text));
+  }
+
   /** A trip button: remember it, say so, then run the command that waited for it. */
   private async chooseTrip(
     update: Extract<ParsedUpdate, { type: 'callback' }>,
@@ -413,7 +492,7 @@ export class TelegramBotService {
   ): Promise<void> {
     await this.client.answerCallbackQuery(update.callbackId);
     await this.links.selectTrip(userId, String(trip._id));
-    await this.agent.reset(update.chatId);
+    await this.resetConversation(update.chatId);
     const label = tripLabel(trip, withYear);
     const text = chosenTripText(label);
     if (!(await this.edit(update, text))) await this.client.sendMessage(update.chatId, text);

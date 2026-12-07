@@ -12,11 +12,14 @@ import { buildSystemPrompt, timeInZone } from './agent-prompt';
 import {
   AgentTools,
   TOOL_DEFINITIONS,
+  PROPOSE_TOOLS,
+  type ToolContext,
   type ToolResult,
   type ToolRun,
   toolResultText,
 } from './agent-tools';
 import { stripUnknownUrls } from './maps-link';
+import { ProposalStore } from './proposals';
 import {
   AgentUsageStore,
   BOT_QUOTA_REACHED_MESSAGE,
@@ -33,7 +36,8 @@ export const MAX_QUESTION_LENGTH = 500;
 /** Longest answer sent (characters; Telegram allows 4096). */
 export const MAX_ANSWER_LENGTH = 3500;
 
-export type AgentOutcome = 'answered' | 'fallback' | 'too_long' | 'user_limit' | 'bot_limit';
+export type AgentOutcome =
+  'answered' | 'proposal' | 'fallback' | 'too_long' | 'user_limit' | 'bot_limit';
 
 export type AgentReply = {
   /** Plain text (the caller escapes it for Telegram HTML). */
@@ -41,6 +45,10 @@ export type AgentReply = {
   outcome: AgentOutcome;
   llmCalls: number;
   tools: ToolRun[];
+  /** outcome 'proposal': the text is the code-built preview; the bot adds the buttons. */
+  proposalId?: string;
+  /** Preview messages of proposals the new one replaced: the bot removes their buttons. */
+  supersededMessageIds?: number[];
 };
 
 export type AgentQuestion = {
@@ -70,23 +78,30 @@ export class TelegramAgentService {
     private readonly memory: AgentMemoryStore,
     private readonly usage: AgentUsageStore,
     private readonly botQuota: LlmBotQuotaService,
+    private readonly proposals: ProposalStore,
   ) {
     this.timeZone = readTelegramConfig(config).timezone;
   }
 
   /** Forgets the conversation (trip switched, chat unlinked). */
-  async reset(chatId: number): Promise<void> {
+  /**
+   * Forgets the conversation and cancels its pending proposal. Returns the preview
+   * messages whose buttons should be removed.
+   */
+  async reset(chatId: number): Promise<number[]> {
+    const cancelled = await this.proposals.cancelPending(chatId);
     await this.memory.reset(chatId);
+    return cancelled.flatMap((p) => (p.messageId !== undefined ? [p.messageId] : []));
   }
 
   async answer(question: AgentQuestion): Promise<AgentReply> {
     const runs: ToolRun[] = [];
     let llmCalls = 0;
-    const reply = (text: string, outcome: AgentOutcome): AgentReply => {
+    const reply = (text: string, outcome: AgentOutcome, proposalId?: string): AgentReply => {
       this.logger.log(
         `agent ${outcome}: llm=${llmCalls} tools=${runs.map((r) => r.name).join(',') || '-'}`,
       );
-      return { text, outcome, llmCalls, tools: runs };
+      return { text, outcome, llmCalls, tools: runs, ...(proposalId ? { proposalId } : {}) };
     };
 
     const text = question.text.trim();
@@ -110,7 +125,15 @@ export class TelegramAgentService {
         ...memory.messages.map((m) => ({ role: m.role, content: m.text }) as LlmChatMessage),
         { role: 'user', content: text },
       ];
-      const context = { userId, tripId: trip.id, knownIds: new Set(memory.placeIds) };
+      const context: ToolContext = {
+        chatId,
+        userId,
+        tripId: trip.id,
+        knownIds: new Set(memory.placeIds),
+      };
+      /** Ids of this question's tool results, newest first, for the memory. */
+      const turnIds = () =>
+        [...runs].reverse().flatMap((run) => (run.result.ok ? (run.result.placeIds ?? []) : []));
       let placeData = false;
       /** The links tools returned in this question: the only ones the answer may keep. */
       const urls = new Set<string>();
@@ -137,10 +160,6 @@ export class TelegramAgentService {
           }
           const answer = finalText(checked.text, placeData);
           if (!answer) return reply(TEXTS.agentFallback, 'fallback');
-          // Newest first: the last tool call's places lead the remembered list.
-          const turnIds = [...runs]
-            .reverse()
-            .flatMap((run) => (run.result.ok ? (run.result.placeIds ?? []) : []));
           await this.memory.append(
             chatId,
             userId,
@@ -149,7 +168,7 @@ export class TelegramAgentService {
               { role: 'user', text },
               { role: 'assistant', text: answer },
             ],
-            mergePlaceIds(turnIds, memory.placeIds),
+            mergePlaceIds(turnIds(), memory.placeIds),
           );
           return reply(answer, 'answered');
         }
@@ -158,6 +177,8 @@ export class TelegramAgentService {
 
         messages.push({ role: 'assistant', content: result.text ?? null, toolCalls: result.calls });
         for (const call of result.calls) {
+          // After a proposal, other calls of the same batch are not run (one per question).
+          if (context.proposalId && !PROPOSE_TOOLS.has(call.name)) continue;
           const outcome: ToolResult =
             runs.length >= MAX_TOOL_CALLS
               ? {
@@ -173,6 +194,26 @@ export class TelegramAgentService {
             for (const id of outcome.placeIds ?? []) context.knownIds.add(id);
           }
           messages.push({ role: 'tool', toolCallId: call.id, content: toolResultText(outcome) });
+        }
+        // A proposal ends the question: the preview (built by code) goes to the user with
+        // the buttons. The model writes nothing about it, so it cannot claim it is done.
+        const proposed = runs.find((run) => run.result.ok && run.result.proposal);
+        if (proposed?.result.ok && proposed.result.proposal) {
+          const { proposalId, preview } = proposed.result.proposal;
+          await this.memory.append(
+            chatId,
+            userId,
+            trip.id,
+            [
+              { role: 'user', text },
+              { role: 'assistant', text: preview },
+            ],
+            mergePlaceIds(turnIds(), memory.placeIds),
+          );
+          const answer = reply(preview, 'proposal', proposalId);
+          return context.supersededMessageIds?.length
+            ? { ...answer, supersededMessageIds: context.supersededMessageIds }
+            : answer;
         }
       }
       return reply(TEXTS.agentFallback, 'fallback');

@@ -124,6 +124,12 @@ The bot "יוני מדריך הטיולים" (`@YoniTripGuideBot`) gets the sche
 answers /today, /tomorrow and /schedule. Without the `TELEGRAM_*` settings it is off and the
 button stays "בקרוב".
 
+Free-text messages go to the AI agent (it uses the `LLM_*` settings). It can read the trip and
+**propose** schedule changes; a change is saved only after the user taps "אשר ✓" under the
+preview, and only if the schedule did not change in the meantime (otherwise the user is asked
+to request it again). The website shows the change on its next load. After a deploy that adds
+keyboard buttons (such as "שיחה חדשה"), users see them after their next /start or "עזרה".
+
 1. In Render → _Environment_, add `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` and
    `TELEGRAM_BOT_USERNAME` (and `TELEGRAM_DEFAULT_TIMEZONE` if not Asia/Jerusalem), then
    redeploy. The API refuses to start if only some of the three are set.

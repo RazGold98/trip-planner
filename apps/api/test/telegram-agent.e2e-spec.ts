@@ -256,9 +256,17 @@ describe('Telegram agent (e2e)', () => {
       await webhook(message(chatId, 'מה בלוז?'));
       const result = toolResult(1);
       expect(result.ok).toBe(true);
+      const uuid = expect.stringMatching(/^[0-9a-f-]{36}$/);
       expect(result.data.days[0].items).toEqual([
-        { kind: 'place', placeId: 'fake-03', name: 'Fake Museum of Old Coins', time: '10:00' },
-        { kind: 'block', blockType: 'REST', time: '14:00' },
+        {
+          itemId: uuid,
+          order: 0,
+          kind: 'place',
+          placeId: 'fake-03',
+          name: 'Fake Museum of Old Coins',
+          time: '10:00',
+        },
+        { itemId: uuid, order: 1, kind: 'block', blockType: 'REST', time: '14:00' },
       ]);
       expect(result.data.days[1].items[0]).toMatchObject({
         name: 'Fake Coffee Corner',

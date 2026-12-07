@@ -6,6 +6,24 @@
  */
 
 export const NO_NAME_TEXT = 'מקום ללא שם';
+/** Text from Google (names, addresses, hours) is cut to this length. */
+export const MAX_UNTRUSTED_TEXT = 120;
+
+/** Removes control and direction characters, folds whitespace and cuts the length. */
+export function cleanText(text: string, max: number): string {
+  const clean = text
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chars = Array.from(clean);
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : clean;
+}
+
+/** A Google place name, cleaned; "מקום ללא שם" when nothing sensible is left. */
+export function placeName(text: string): string {
+  return stripInstructions(cleanText(text, MAX_UNTRUSTED_TEXT)) || NO_NAME_TEXT;
+}
 
 /** A whole sentence holding one of these is dropped. */
 const INSTRUCTION_PATTERNS: RegExp[] = [

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { isValidObjectId } from 'mongoose';
 import { TripPlacesMemory } from '../descriptions/trip-places.memory';
 import type { PlaceDetailsResponse } from '../places/place-details.service';
@@ -34,6 +34,8 @@ export type AgentTrip = {
 };
 
 export type AgentScheduleItem = {
+  /** Server-made UUID; missing only on an item that is about to be added. */
+  itemId?: string;
   dayIndex: number;
   order: number;
   kind: 'place' | 'block';
@@ -54,6 +56,20 @@ export type AgentPlace = {
   rating?: number;
 };
 
+/** The stored schedule and its version (for the optimistic check on approve). */
+/**
+ * The stored schedule and its version (for the optimistic check on approve). `items` are
+ * the trip's days only; `outsideTrip` counts stored items on days after the trip's last
+ * day (left when the dates were shortened): a save from here would drop them.
+ */
+export type ScheduleSnapshot = {
+  version: number;
+  items: AgentScheduleItem[];
+  outsideTrip: number;
+};
+
+export type SaveOutcome = 'saved' | 'conflict' | 'trip_not_available' | 'invalid';
+
 export type NearbyRequest = { query?: string; category?: TripInterest; maxResults: number };
 
 /** Thrown when a Google daily cap is used up (the tool tells the model so). */
@@ -72,7 +88,22 @@ export abstract class AgentData {
   /** The trip when it belongs to the user, else null (checked on every tool call). */
   abstract trip(userId: string, tripId: string): Promise<AgentTrip | null>;
   /** The stored schedule items, ordered by day and order. */
-  abstract schedule(trip: AgentTrip): Promise<AgentScheduleItem[]>;
+  async schedule(trip: AgentTrip): Promise<AgentScheduleItem[]> {
+    return (await this.snapshot(trip)).items;
+  }
+  /** The schedule items with the stored version. */
+  abstract snapshot(trip: AgentTrip): Promise<ScheduleSnapshot>;
+  /**
+   * Replaces the schedule through the schedule service (its checks and its version test),
+   * after checking again that the trip belongs to the user. Never writes the collection
+   * directly.
+   */
+  abstract saveSchedule(
+    userId: string,
+    tripId: string,
+    baseVersion: number,
+    items: readonly AgentScheduleItem[],
+  ): Promise<SaveOutcome>;
   /** Known places among `placeIds` (memory first, then capped lookups). Never throws. */
   abstract places(trip: AgentTrip, placeIds: readonly string[]): Promise<Map<string, AgentPlace>>;
   /** Places among `placeIds` the server already has in memory (no lookup, no Google call). */
@@ -142,13 +173,14 @@ export class ServiceAgentData extends AgentData {
     return doc ? toAgentTrip(doc) : null;
   }
 
-  async schedule(trip: AgentTrip): Promise<AgentScheduleItem[]> {
+  async snapshot(trip: AgentTrip): Promise<ScheduleSnapshot> {
     const view = await this.schedules.get({
       _id: trip.id,
       startDate: new Date(trip.startDate),
       endDate: new Date(trip.endDate),
     });
-    return view.items.map((item) => ({
+    const items = view.items.map((item): AgentScheduleItem => ({
+      itemId: item.itemId,
       dayIndex: item.dayIndex,
       order: item.order,
       kind: isBlock(item) ? 'block' : 'place',
@@ -158,6 +190,7 @@ export class ServiceAgentData extends AgentData {
         ? { blockType: item.blockType ?? 'CUSTOM', ...(item.title ? { title: item.title } : {}) }
         : { placeId: item.placeId ?? '' }),
     }));
+    return { version: view.version, items, outsideTrip: view.droppedCount };
   }
 
   async places(trip: AgentTrip, placeIds: readonly string[]): Promise<Map<string, AgentPlace>> {
@@ -183,6 +216,40 @@ export class ServiceAgentData extends AgentData {
     return new Map(
       this.tripPlaces.find(trip.id, placeIds).map((place) => [place.id, toAgentPlace(place)]),
     );
+  }
+
+  async saveSchedule(
+    userId: string,
+    tripId: string,
+    baseVersion: number,
+    items: readonly AgentScheduleItem[],
+  ): Promise<SaveOutcome> {
+    const trip = await this.document(userId, tripId);
+    if (!trip) return 'trip_not_available';
+    try {
+      await this.schedules.save(trip, userId, {
+        version: baseVersion,
+        items: items.map((item) => ({
+          ...(item.itemId ? { itemId: item.itemId } : {}),
+          kind: item.kind,
+          dayIndex: item.dayIndex,
+          order: item.order,
+          ...(item.time ? { time: item.time } : {}),
+          ...(item.note ? { note: item.note } : {}),
+          ...(item.kind === 'place'
+            ? { placeId: item.placeId }
+            : {
+                blockType: item.blockType as never,
+                ...(item.blockType === 'CUSTOM' && item.title ? { title: item.title } : {}),
+              }),
+        })),
+      });
+      return 'saved';
+    } catch (err) {
+      if (err instanceof ConflictException) return 'conflict';
+      if (err instanceof BadRequestException) return 'invalid';
+      throw err;
+    }
   }
 
   details(placeId: string): Promise<PlaceDetailsResponse> {
