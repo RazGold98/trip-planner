@@ -12,15 +12,27 @@ import type { TripInterest } from '../trips/trip-options';
 
 export const DEFAULT_ARRIVAL_TIME = '12:00';
 export const DEFAULT_DEPARTURE_TIME = '18:00';
-/** First day: places start at least this long after landing. */
-export const ARRIVAL_GAP_MINUTES = 120;
+/** First day: no activity starts earlier than this after landing (arrival + rest). */
+export const ARRIVAL_SETTLE_MINUTES = 150;
+/** First day: the late lunch only when it starts before this time. */
+export const LATE_LUNCH_LATEST = 16 * 60;
+/** First day: the late lunch not earlier than the usual lunch. */
+export const LUNCH_EARLIEST = 13 * 60 + 30;
+/** Landing at or after this time is a late arrival: only dinner (and maybe the evening). */
+export const LATE_ARRIVAL = 18 * 60;
+/** Late arrival: dinner not before 20:00, and only when it starts by 23:00. */
+export const DINNER_EARLIEST = 20 * 60;
+export const LATE_SLOT_LATEST = 23 * 60;
+/** Two rest-type blocks (REST / NAP) are never closer than this, on any day. */
+export const REST_SPACING_MINUTES = 180;
 /** Last day: places end at least this long before the flight. */
 export const DEPARTURE_GAP_MINUTES = 240;
 /** Last day: the "יציאה לשדה" block, this long before the flight. */
 export const LEAVE_FOR_AIRPORT_MINUTES = 180;
 export const LEAVE_FOR_AIRPORT_TITLE = 'יציאה לשדה';
-/** First day: the REST block, this long after landing. */
+/** First day: the REST block, this long after landing (a late arrival rests sooner). */
 export const REST_AFTER_ARRIVAL_MINUTES = 60;
+export const LATE_REST_AFTER_ARRIVAL_MINUTES = 45;
 /** Closeness weight: exp(-distance / this). */
 export const HOP_DECAY_METERS = 800;
 /** The first place of a day is near the hotel, with a softer decay (more variety). */
@@ -200,10 +212,48 @@ export function ratingFactor(rating: number | undefined): number {
   return Math.max(0.3, 1 + (rating - 4) * 0.8);
 }
 
+const templateSlot = (key: TemplateSlot['key']) =>
+  DAY_TEMPLATE.find((slot) => slot.key === key) as TemplateSlot;
+
 /**
- * The template slots for one day after the first/last day rules. A first day keeps only
- * slots that start 2 hours after landing; a last day only slots that end 4 hours before
- * the flight (a one-day trip both).
+ * The arrival day's slots (the REST block after landing replaces the nap; no breakfast):
+ * - normal arrival: a late lunch at the later of 13:30 and landing + 2:30 (only before
+ *   16:00), then the afternoon, dinner and evening slots that start after landing + 2:30;
+ * - late arrival (18:00 or later): only dinner, not before landing + 2:30, and the evening
+ *   slot when it still fits after dinner.
+ */
+export function arrivalDaySlots(arrival: number): TemplateSlot[] {
+  const settled = arrival + ARRIVAL_SETTLE_MINUTES;
+  if (arrival >= LATE_ARRIVAL) {
+    const dinnerStart = Math.max(DINNER_EARLIEST, settled);
+    if (dinnerStart > LATE_SLOT_LATEST) return [];
+    const dinner = templateSlot('dinner');
+    const slots: TemplateSlot[] = [{ ...dinner, time: toTime(dinnerStart) } as TemplateSlot];
+    const eveningStart = Math.max(
+      parseTime(templateSlot('evening').time) as number,
+      dinnerStart + dinner.minutes,
+    );
+    if (eveningStart <= LATE_SLOT_LATEST) {
+      slots.push({ ...templateSlot('evening'), time: toTime(eveningStart) } as TemplateSlot);
+    }
+    return slots;
+  }
+  const slots: TemplateSlot[] = [];
+  const lunchStart = Math.max(LUNCH_EARLIEST, settled);
+  if (lunchStart < LATE_LUNCH_LATEST) {
+    slots.push({ ...templateSlot('lunch'), time: toTime(lunchStart) } as TemplateSlot);
+  }
+  for (const key of ['afternoon', 'dinner', 'evening'] as const) {
+    const slot = templateSlot(key);
+    if ((parseTime(slot.time) as number) >= settled) slots.push(slot);
+  }
+  return slots;
+}
+
+/**
+ * The slots for one day after the first/last day rules: the arrival day has its own
+ * slots (arrivalDaySlots); a last day keeps only slots that end 4 hours before the flight
+ * (a one-day trip both).
  */
 export function slotsForDay(
   isFirst: boolean,
@@ -211,12 +261,26 @@ export function slotsForDay(
   arrival: number,
   departure: number,
 ): TemplateSlot[] {
-  return DAY_TEMPLATE.filter((slot) => {
+  const day = isFirst ? arrivalDaySlots(arrival) : [...DAY_TEMPLATE];
+  return day.filter((slot) => {
     const start = parseTime(slot.time) as number;
-    if (isFirst && start < arrival + ARRIVAL_GAP_MINUTES) return false;
-    if (isLast && start + slot.minutes > departure - DEPARTURE_GAP_MINUTES) return false;
-    return true;
+    return !isLast || start + slot.minutes <= departure - DEPARTURE_GAP_MINUTES;
   });
+}
+
+/** Drops NAP slots that would start within 3 hours of another rest-type block. */
+export function spaceRestBlocks(slots: readonly TemplateSlot[], restMinutes: readonly number[]) {
+  const kept: TemplateSlot[] = [];
+  const rests = [...restMinutes];
+  for (const slot of slots) {
+    if (slot.key === 'nap') {
+      const start = parseTime(slot.time) as number;
+      if (rests.some((rest) => Math.abs(rest - start) < REST_SPACING_MINUTES)) continue;
+      rests.push(start);
+    }
+    kept.push(slot);
+  }
+  return kept;
 }
 
 /** Seeded weighted pick (index), or -1 for an empty list. */
@@ -260,9 +324,11 @@ export function generateSchedule(input: GeneratorInput): GeneratorResult {
     const blocks: { blockType: BlockType; title?: string; minutes: number }[] = [];
     if (isFirst) {
       blocks.push({ blockType: 'AIRPORT_ARRIVAL', minutes: arrival });
+      const restAfter =
+        arrival >= LATE_ARRIVAL ? LATE_REST_AFTER_ARRIVAL_MINUTES : REST_AFTER_ARRIVAL_MINUTES;
       blocks.push({
         blockType: 'REST',
-        minutes: Math.min(arrival + REST_AFTER_ARRIVAL_MINUTES, MINUTES_IN_DAY - 1),
+        minutes: Math.min(arrival + restAfter, MINUTES_IN_DAY - 1),
       });
     }
     if (isLast) {
@@ -272,7 +338,11 @@ export function generateSchedule(input: GeneratorInput): GeneratorResult {
         minutes: Math.max(0, departure - LEAVE_FOR_AIRPORT_MINUTES),
       });
     }
-    return { slots: slotsForDay(isFirst, isLast, arrival, departure), blocks };
+    const rests = blocks.flatMap((block) => (block.blockType === 'REST' ? [block.minutes] : []));
+    return {
+      slots: spaceRestBlocks(slotsForDay(isFirst, isLast, arrival, departure), rests),
+      blocks,
+    };
   });
 
   // Keep within the item limits: drop the least important slots on every day, then cut.

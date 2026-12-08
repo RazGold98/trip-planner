@@ -90,21 +90,93 @@ describe('generateSchedule', () => {
     for (const item of items) expect(item.itemId).toMatch(UUID);
   });
 
-  it('first day: arrival block, rest, then only slots 2 hours after landing', () => {
-    const { items } = generateSchedule(base({ arrivalTime: '12:00' }));
-    const first = day(items, 0);
-    expect(first[0]).toMatchObject({ kind: 'block', blockType: 'AIRPORT_ARRIVAL', time: '12:00' });
-    expect(first[1]).toMatchObject({ kind: 'block', blockType: 'REST', time: '13:00' });
-    const rest = first.slice(2);
-    expect(rest.map((item) => item.time)).toEqual(['15:30', '17:00', '20:00', '22:00']);
-    for (const item of rest) expect(minutes(item.time)).toBeGreaterThanOrEqual(14 * 60);
+  /** No two REST / NAP blocks within 3 hours, on any day. */
+  const expectRestsSpaced = (items: GeneratedItem[]) => {
+    const rests = items.filter(
+      (item) => item.kind === 'block' && (item.blockType === 'REST' || item.blockType === 'NAP'),
+    );
+    for (const a of rests) {
+      for (const b of rests) {
+        if (a !== b && a.dayIndex === b.dayIndex) {
+          expect(Math.abs(minutes(a.time) - minutes(b.time))).toBeGreaterThanOrEqual(180);
+        }
+      }
+    }
+  };
+  const timeline = (items: GeneratedItem[], dayIndex = 0) =>
+    day(items, dayIndex).map((item) =>
+      item.kind === 'place' ? `${item.time} place` : `${item.time} ${item.blockType}`,
+    );
+
+  it.each([
+    [
+      '12:00',
+      [
+        '12:00 AIRPORT_ARRIVAL',
+        '13:00 REST',
+        '14:30 place',
+        '17:00 place',
+        '20:00 place',
+        '22:00 place',
+      ],
+    ],
+    [
+      '09:00',
+      [
+        '09:00 AIRPORT_ARRIVAL',
+        '10:00 REST',
+        '13:30 place',
+        '17:00 place',
+        '20:00 place',
+        '22:00 place',
+      ],
+    ],
+    ['15:00', ['15:00 AIRPORT_ARRIVAL', '16:00 REST', '20:00 place', '22:00 place']],
+    ['18:00', ['18:00 AIRPORT_ARRIVAL', '18:45 REST', '20:30 place', '22:00 place']],
+    ['19:30', ['19:30 AIRPORT_ARRIVAL', '20:15 REST', '22:00 place']],
+    ['20:00', ['20:00 AIRPORT_ARRIVAL', '20:45 REST', '22:30 place']],
+  ])(
+    'arrival day at %s: rest replaces the nap, late lunch, nothing before landing + 2:30',
+    (arrival, expected) => {
+      const { items } = generateSchedule(base({ arrivalTime: arrival }));
+      expect(timeline(items)).toEqual(expected);
+      expectRestsSpaced(items);
+      const first = day(items, 0);
+      expect(first.some((item) => item.kind === 'block' && item.blockType === 'NAP')).toBe(false);
+      for (const item of first.filter((i) => i.kind === 'place')) {
+        expect(minutes(item.time)).toBeGreaterThanOrEqual(minutes(arrival) + 150);
+      }
+      // No breakfast cafe; the first meal comes from the lunch (or dinner) places.
+      const firstPlace = first.find((item) => item.kind === 'place');
+      expect(['restaurants', 'street_food']).toContain(categoryOf(firstPlace!));
+    },
+  );
+
+  it('the arrival-day timeline for 12:00 with seed 42 (the report example)', () => {
+    const { items } = generateSchedule(base({ arrivalTime: '12:00', seed: 42 }));
+    const first = day(items, 0).map((item) =>
+      item.kind === 'place'
+        ? `${item.time} ${categoryOf(item)} (${item.placeId})`
+        : `${item.time} ${item.blockType}`,
+    );
+    expect(first).toEqual([
+      '12:00 AIRPORT_ARRIVAL',
+      '13:00 REST',
+      '14:30 restaurants (restaurants-14)',
+      '17:00 coffee_and_cafes (coffee_and_cafes-12)',
+      '20:00 restaurants (restaurants-16)',
+      '22:00 bars_and_cocktails (bars_and_cocktails-08)',
+    ]);
   });
 
-  it('first day with an early landing keeps breakfast; a late landing keeps only the night', () => {
-    const early = day(generateSchedule(base({ arrivalTime: '06:00' })).items, 0);
-    expect(early.map((item) => item.time)).toContain('09:30');
-    const late = day(generateSchedule(base({ arrivalTime: '19:30' })).items, 0);
-    expect(late.map((item) => item.time)).toEqual(['19:30', '20:30', '22:00']);
+  it('middle days keep the nap, and rests are spaced on every day', () => {
+    for (const seed of [1, 2, 3]) {
+      const { items } = generateSchedule(base({ seed }));
+      expectRestsSpaced(items);
+      expect(day(items, 1).find((item) => item.time === '15:30')).toMatchObject({
+        blockType: 'NAP',
+      });
+    }
   });
 
   it('last day: only slots that end 4 hours before the flight, and "יציאה לשדה" 3 hours before', () => {
@@ -143,12 +215,11 @@ describe('generateSchedule', () => {
     expect(only.map((item) => [item.time, item.kind])).toEqual([
       ['07:00', 'block'],
       ['08:00', 'block'],
-      ['09:30', 'place'],
       ['13:30', 'place'],
-      ['15:30', 'block'],
       ['17:00', 'place'],
       ['20:00', 'block'],
     ]);
+    expectRestsSpaced(items);
     expect(only.at(-1)).toMatchObject({ blockType: 'CUSTOM', title: LEAVE_FOR_AIRPORT_TITLE });
   });
 
@@ -157,6 +228,12 @@ describe('generateSchedule', () => {
     expect(new Set(items.map((item) => item.dayIndex))).toEqual(new Set([0, 1]));
     expect(day(items, 0)[0]).toMatchObject({ blockType: 'AIRPORT_ARRIVAL' });
     expect(day(items, 1).at(-1)).toMatchObject({ blockType: 'CUSTOM' });
+    expectRestsSpaced(items);
+    const ids = placeIds(items);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(generateSchedule(base({ dates: ['2026-12-01', '2026-12-02'] }))).toEqual(
+      generateSchedule(base({ dates: ['2026-12-01', '2026-12-02'] })),
+    );
   });
 
   it('never uses a place twice in the trip', () => {
