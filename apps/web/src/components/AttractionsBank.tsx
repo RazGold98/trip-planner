@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ApiError } from '../api/request';
-import { getTripPlaces, type Place } from '../api/trips';
+import { getTripPlaces, removeCustomPlace, type Place } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import {
   interestGroups,
@@ -20,11 +20,14 @@ import { PlaceDetailsDialog } from './PlaceDetailsDialog';
 import {
   CheckBadgeIcon,
   ChevronLeftIcon,
+  CloseIcon,
   HelpCircleIcon,
   MapPinIcon,
   StarIcon,
 } from './icons/Icons';
 import { hiddenPlacesText } from '../utils/hidden-places';
+import { SEARCH_TEXTS, shownToReveal, withAddedPlace, withoutPlace } from '../utils/place-search';
+import { PlaceSearch } from './PlaceSearch';
 import './AttractionsBank.css';
 
 const RADIUS_OPTIONS_KM = [1, 2, 3, 5, 10] as const;
@@ -35,6 +38,11 @@ const PLACES_LIMIT = 200;
 const PAGE_SIZE = 24;
 const ALL = 'all';
 const RESTAURANTS = 'restaurants';
+/** How long a card stays highlighted after "הצג בבנק" or adding it. */
+const HIGHLIGHT_MS = 2500;
+
+/** The id of a card's open button (place ids are letters, digits, _ and - only). */
+const cardButtonId = (placeId: string) => `bank-card-${placeId}`;
 
 /** The extra cuisine searches: loaded once per radius, when "מסעדות" is first opened. */
 type CuisineStatus = 'idle' | 'loading' | 'loaded' | 'error';
@@ -105,6 +113,12 @@ export function AttractionsBank({ token, tripId }: Props) {
   const [state, setState] = useState<PlacesState>({ status: 'loading' });
   const [cuisineStatus, setCuisineStatus] = useState<CuisineStatus>('idle');
   const cuisineAbortRef = useRef<AbortController | null>(null);
+  /** The card to bring into view and highlight (after adding, or "הצג בבנק"). */
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  /** The custom card whose "להסיר מהבנק?" question is open. */
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Stop a cuisine request when the bank goes away.
   useEffect(() => () => cuisineAbortRef.current?.abort(), []);
@@ -215,6 +229,61 @@ export function AttractionsBank({ token, tripId }: Props) {
   const restaurantCount = categories.find(([key]) => key === RESTAURANTS)?.[1] ?? 0;
   const showsGoogleContent = places.some((place) => place.source === 'google');
 
+  // Bring the highlighted card into view and focus it, then let the highlight fade.
+  useEffect(() => {
+    if (!highlightId) return;
+    const button = document.getElementById(cardButtonId(highlightId));
+    if (button) {
+      button.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      button.focus({ preventScroll: true });
+    }
+    const timer = window.setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
+
+  /** Shows the card of `placeId`: all categories, enough pages, then highlight. */
+  function reveal(placeId: string, list: readonly Place[]) {
+    setCategory(ALL);
+    setSubcategory(ALL);
+    const ordered = ratingSortActive ? [...list].sort(byRating) : list;
+    const index = ordered.findIndex((place) => place.id === placeId);
+    if (index >= 0) setShown((current) => shownToReveal(index, current, PAGE_SIZE));
+    setHighlightId(placeId);
+  }
+
+  function handleAdded(place: Place) {
+    const list = withAddedPlace(places, place);
+    setState((current) =>
+      current.status === 'ready'
+        ? { ...current, places: withAddedPlace(current.places, place) }
+        : current,
+    );
+    setNotice(null);
+    reveal(place.id, list);
+  }
+
+  async function handleRemove(place: Place) {
+    setRemoving(place.id);
+    try {
+      const { usedInSchedule } = await removeCustomPlace(token, tripId, place.id);
+      setState((current) =>
+        current.status === 'ready'
+          ? { ...current, places: withoutPlace(current.places, place.id) }
+          : current,
+      );
+      setNotice(usedInSchedule ? SEARCH_TEXTS.removedButScheduled : null);
+      setConfirmRemove(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        logout();
+        return;
+      }
+      setNotice(SEARCH_TEXTS.removeFailed);
+    } finally {
+      setRemoving(null);
+    }
+  }
+
   function handleRadiusChange(value: string) {
     setRadiusKm(Number(value));
     setState({ status: 'loading' });
@@ -275,6 +344,22 @@ export function AttractionsBank({ token, tripId }: Props) {
           </div>
         </div>
       </div>
+
+      {state.status === 'ready' && (
+        <PlaceSearch
+          token={token}
+          tripId={tripId}
+          onAdded={handleAdded}
+          onShowInBank={(placeId) => reveal(placeId, places)}
+          onUnauthorized={logout}
+        />
+      )}
+
+      {notice && (
+        <p className="bank-notice" role="status">
+          {notice}
+        </p>
+      )}
 
       {state.status === 'ready' && (showsGoogleContent || hiddenPlacesText(state.hidden)) && (
         <p className="bank-verified">
@@ -387,7 +472,9 @@ export function AttractionsBank({ token, tripId }: Props) {
               <DraggablePlace
                 key={place.id}
                 place={place}
-                className="bank-place animate-in"
+                className={`bank-place animate-in${place.custom ? ' is-custom' : ''}${
+                  highlightId === place.id ? ' is-highlighted' : ''
+                }`}
                 // Stagger only the newest page of cards.
                 style={{ '--i': index % PAGE_SIZE } as CSSProperties}
               >
@@ -395,6 +482,7 @@ export function AttractionsBank({ token, tripId }: Props) {
                   {/* Covers the whole card (::after): a click anywhere, or Enter / Space. */}
                   <button
                     type="button"
+                    id={cardButtonId(place.id)}
                     className="bank-place-open"
                     aria-haspopup="dialog"
                     onClick={() => setOpenPlace(place)}
@@ -402,6 +490,49 @@ export function AttractionsBank({ token, tripId }: Props) {
                     {place.name}
                   </button>
                 </h3>
+                {place.custom && (
+                  <button
+                    type="button"
+                    className="bank-place-remove"
+                    aria-label={`${SEARCH_TEXTS.remove}: ${place.name}`}
+                    title={SEARCH_TEXTS.remove}
+                    aria-expanded={confirmRemove === place.id}
+                    onClick={() =>
+                      setConfirmRemove((current) => (current === place.id ? null : place.id))
+                    }
+                  >
+                    <CloseIcon size={14} />
+                  </button>
+                )}
+                {place.custom && (
+                  <BadgeTooltip className="bank-custom" text={SEARCH_TEXTS.customTagTooltip}>
+                    {SEARCH_TEXTS.customTag}
+                  </BadgeTooltip>
+                )}
+                {confirmRemove === place.id && (
+                  <div
+                    className="bank-remove-confirm"
+                    role="group"
+                    aria-label={SEARCH_TEXTS.removeConfirm}
+                  >
+                    <span>{SEARCH_TEXTS.removeConfirm}</span>
+                    <button
+                      type="button"
+                      className="bank-chip"
+                      disabled={removing === place.id}
+                      onClick={() => void handleRemove(place)}
+                    >
+                      {SEARCH_TEXTS.removeYes}
+                    </button>
+                    <button
+                      type="button"
+                      className="bank-chip"
+                      onClick={() => setConfirmRemove(null)}
+                    >
+                      {SEARCH_TEXTS.removeNo}
+                    </button>
+                  </div>
+                )}
                 {place.personalized && (
                   <BadgeTooltip className="bank-personalized" text={BADGE_TOOLTIPS.personalized}>
                     מותאם לטיול שלך
@@ -413,12 +544,16 @@ export function AttractionsBank({ token, tripId }: Props) {
                     {interestLabel(place.category)}
                     {place.subcategory && ` · ${restaurantSubcategoryLabel(place.subcategory)}`}
                   </span>
-                  <span aria-hidden="true" className="bank-place-sep">
-                    ·
-                  </span>
-                  <span className="bank-place-distance">
-                    {formatDistance(place.distanceMeters)}
-                  </span>
+                  {!place.nameUnavailable && (
+                    <>
+                      <span aria-hidden="true" className="bank-place-sep">
+                        ·
+                      </span>
+                      <span className="bank-place-distance">
+                        {formatDistance(place.distanceMeters)}
+                      </span>
+                    </>
+                  )}
                 </p>
                 {place.rating !== undefined && (
                   <p className="bank-place-rating">

@@ -9,6 +9,20 @@ import {
   type TripPurpose,
 } from './trip-options';
 
+/** A place the user found with the bank's search box: its Google place id ONLY (allowed to store). */
+@Schema({ _id: false })
+export class CustomPlace {
+  @Prop({ required: true, maxlength: 300 })
+  placeId: string;
+
+  @Prop({ required: true })
+  createdAt: Date;
+}
+const CustomPlaceSchema = SchemaFactory.createForClass(CustomPlace);
+
+/** Most places a user may add to one trip's bank. */
+export const MAX_CUSTOM_PLACES = 50;
+
 @Schema({ timestamps: { createdAt: true, updatedAt: false } })
 export class Trip {
   /** Owner of the trip. Every query must filter by this. */
@@ -57,6 +71,13 @@ export class Trip {
 
   @Prop({ trim: true, maxlength: TRIP_NOTES_MAX_LENGTH })
   notes?: string;
+
+  /**
+   * Places added from the bank's search box (ids only, at most MAX_CUSTOM_PLACES, no
+   * repeats). Names and details are looked up when the bank is shown, never stored.
+   */
+  @Prop({ type: [CustomPlaceSchema], default: [] })
+  customPlaces: CustomPlace[];
 
   /** Set automatically by Mongoose (timestamps). */
   createdAt: Date;

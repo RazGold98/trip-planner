@@ -548,9 +548,13 @@ export class AgentTools {
     };
   }
 
-  /** Allowed: the trip's schedule places and the places this conversation knows. */
+  /**
+   * Allowed: the trip's schedule places, the places the user added to the bank, and the
+   * places this conversation knows. `trip` is read for this call (ownership checked).
+   */
   private async allowed(trip: AgentTrip, placeId: string, context: ToolContext): Promise<boolean> {
     if (context.knownIds.has(placeId)) return true;
+    if (trip.customPlaceIds?.includes(placeId)) return true;
     const items = await this.data.schedule(trip);
     return items.some((item) => item.kind === 'place' && item.placeId === placeId);
   }

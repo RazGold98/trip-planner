@@ -49,6 +49,9 @@ import { UsersModule } from './users/users.module';
           { name: 'telegram', ttl: 60_000, limit: 5 },
           // The bot's webhook, per IP: generous (Telegram sends from a few addresses).
           { name: 'telegramWebhook', ttl: 60_000, limit: 600 },
+          // The bank's search box (a Google request on a cache miss) and adding / removing.
+          { name: 'placeSearch', ttl: 60_000, limit: 10 },
+          { name: 'customPlaces', ttl: 60_000, limit: 30 },
         ],
         errorMessage: 'Too many attempts, try again in a minute',
       }),

@@ -65,6 +65,10 @@ export type Place = {
   /** Short Hebrew description (the always-true template text from the server). */
   description?: string;
   descriptionSource?: 'template';
+  /** Added by the user from the bank's search box. */
+  custom?: boolean;
+  /** A custom place whose details are not available right now (neutral name, no distance). */
+  nameUnavailable?: boolean;
 };
 
 /** One description from POST /trips/:id/places/descriptions. */
@@ -151,4 +155,66 @@ export function getPlaceDescriptions(
     body: { placeIds },
     signal,
   });
+}
+
+/** One row of the bank's search box (GET /trips/:id/places/search). */
+export type PlaceSearchResult = {
+  placeId: string;
+  name: string;
+  /** Missing when the place fits no bank category (then it cannot be added). */
+  category?: string;
+  subcategory?: string;
+  distanceMeters: number;
+  rating?: number;
+  address?: string;
+  status: 'OPERATIONAL' | 'CLOSED_PERMANENTLY' | 'CLOSED_TEMPORARILY' | 'STATUS_UNKNOWN';
+  operational: boolean;
+  addable: boolean;
+  reason?: 'NOT_OPERATIONAL' | 'NO_CATEGORY';
+  /** Already in the trip's bank (found by its searches, or added before). */
+  inBank: boolean;
+};
+
+export type PlaceSearchResponse = { results: PlaceSearchResult[]; hidden: number };
+
+/** Up to 5 places matching `q` near the hotel. 503: the daily limit; 429: too many searches. */
+export function searchPlaces(
+  token: string,
+  tripId: string,
+  q: string,
+  { signal }: Extra = {},
+): Promise<PlaceSearchResponse> {
+  const params = new URLSearchParams({ q });
+  return apiRequest<PlaceSearchResponse>(
+    `/trips/${encodeURIComponent(tripId)}/places/search?${params.toString()}`,
+    { token, signal },
+  );
+}
+
+export type AddCustomPlaceResponse =
+  { status: 'added'; place: Place } | { status: 'already_added' } | { status: 'already_in_bank' };
+
+/** Adds a place the search just returned (the server accepts only those). */
+export function addCustomPlace(
+  token: string,
+  tripId: string,
+  placeId: string,
+): Promise<AddCustomPlaceResponse> {
+  return apiRequest<AddCustomPlaceResponse>(`/trips/${encodeURIComponent(tripId)}/custom-places`, {
+    token,
+    method: 'POST',
+    body: { placeId },
+  });
+}
+
+/** Removes an added place; a schedule item with it stays (`usedInSchedule`). */
+export function removeCustomPlace(
+  token: string,
+  tripId: string,
+  placeId: string,
+): Promise<{ removed: boolean; usedInSchedule: boolean }> {
+  return apiRequest(
+    `/trips/${encodeURIComponent(tripId)}/custom-places/${encodeURIComponent(placeId)}`,
+    { token, method: 'DELETE' },
+  );
 }

@@ -30,6 +30,7 @@ import { DescriptionService, type DescriptionsResponse } from '../descriptions/d
 import { DescribePlacesDto } from '../descriptions/dto/describe-places.dto';
 import { templateDescription } from '../descriptions/template-description';
 import { TripPlacesMemory } from '../descriptions/trip-places.memory';
+import { CustomPlacesService } from '../custom-places/custom-places.service';
 import {
   PersonalizedPlacesService,
   type TripPlacesResponse,
@@ -52,6 +53,7 @@ export class TripsController {
     private readonly placeDetails: PlaceDetailsService,
     private readonly descriptions: DescriptionService,
     private readonly tripPlaces: TripPlacesMemory,
+    private readonly customPlaces: CustomPlacesService,
   ) {}
 
   /**
@@ -184,13 +186,17 @@ export class TripsController {
       throw new BadRequestException('Trip has no coordinates yet');
     }
 
-    const result = await this.personalizedPlaces.findPlaces(trip, {
+    const found = await this.personalizedPlaces.findPlaces(trip, {
       lat: location.lat,
       lng: location.lng,
       radiusMeters: query.radiusMeters,
       limit: query.limit,
       cuisines: query.cuisines,
     });
+    // The places the user added from the search box (not with the cuisine searches).
+    const result = query.cuisines
+      ? found
+      : await this.customPlaces.mergeIntoBank(trip, location, found);
     // Remembered for the descriptions endpoint (memory only), with the template text.
     this.tripPlaces.remember(id, result.places);
     return {

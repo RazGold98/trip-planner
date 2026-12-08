@@ -21,6 +21,12 @@ export const DEFAULT_GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY = 30;
  */
 export const DEFAULT_GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY = 40;
 
+/**
+ * The bank's search box ("find a place by name": one Text Search per search, cached 10
+ * minutes). Its own small cap, on top of the shared daily cap.
+ */
+export const DEFAULT_GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY = 60;
+
 /** Place photos ("Place Details Photos", $7 per 1000 after 1,000 free a month). */
 export const DEFAULT_GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY = 80;
 
@@ -44,6 +50,8 @@ export type PlacesConfig = {
   googlePhotosMaxRequestsPerDay: number;
   /** Daily cap on schedule place lookups (also counted in googleMaxRequestsPerDay). */
   googleResolveMaxRequestsPerDay: number;
+  /** GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY: the bank search box (also in the shared cap). */
+  googlePlaceSearchMaxRequestsPerDay: number;
 };
 
 export function readPlacesConfig(config: ConfigService): PlacesConfig {
@@ -83,6 +91,10 @@ export function readPlacesConfig(config: ConfigService): PlacesConfig {
     googlePhotosMaxRequestsPerDay: positive(
       config.get('GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY'),
       DEFAULT_GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY,
+    ),
+    googlePlaceSearchMaxRequestsPerDay: positive(
+      config.get('GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY'),
+      DEFAULT_GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY,
     ),
   };
 }

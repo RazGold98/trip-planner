@@ -197,6 +197,11 @@ const FAKE_PLACES = [
 
 type FakePlace = (typeof FAKE_PLACES)[number];
 
+/** Every fake place, the hidden (not operational) ones too: the fake name search reads it. */
+export function allFakePlaces(): readonly FakePlace[] {
+  return FAKE_PLACES;
+}
+
 /** One fake place by id (with its business status), for the fake place lookup. */
 export function findFakePlace(id: string): FakePlace | undefined {
   return FAKE_PLACES.find((place) => place.id === id);

@@ -214,8 +214,13 @@ export class FixtureAgentData extends AgentData {
   detailsLimit = false;
   failNext: Error | undefined;
 
+  /** Places "added from the bank's search box" (ids only), like Trip.customPlaces. */
+  customPlaceIds: string[] = [];
+
   async trip(userId: string, tripId: string): Promise<AgentTrip | null> {
-    return userId === FIXTURE_USER_ID && tripId === FIXTURE_TRIP_ID ? { ...FIXTURE_TRIP } : null;
+    return userId === FIXTURE_USER_ID && tripId === FIXTURE_TRIP_ID
+      ? { ...FIXTURE_TRIP, customPlaceIds: [...this.customPlaceIds] }
+      : null;
   }
 
   /** The fixture's own copy of the schedule (saves change it, like the real service). */

@@ -21,6 +21,7 @@ import {
   MEMORY_TTL_MS,
   sanitizeMemoryText,
 } from '../src/telegram-agent/agent-memory';
+import { toAgentTrip } from '../src/telegram-agent/agent-data';
 import { buildSystemPrompt } from '../src/telegram-agent/agent-prompt';
 import { buildMapsUrl } from '../src/telegram-agent/maps-link';
 import { InMemoryProposalStore } from '../src/telegram-agent/proposals';
@@ -831,5 +832,87 @@ describe('remembered place ids', () => {
     t.script(call('get_maps_link', { placeId: 'fx-gelato' }), text('x'));
     await t.ask('?');
     expect(t.toolResult(1)).toMatchObject({ ok: false, error: 'place_not_allowed' });
+  });
+});
+
+describe('custom places (added from the bank search box)', () => {
+  it('count as allowed ids for the place tools (read from the trip on every call)', async () => {
+    const t = setup();
+    t.script(call('get_maps_link', { placeId: 'fx-gelato' }), text('x'));
+    await t.ask('?');
+    expect(t.toolResult(1)).toMatchObject({ ok: false, error: 'place_not_allowed' });
+
+    t.data.customPlaceIds = ['fx-gelato'];
+    t.fake.reset();
+    t.script(
+      {
+        type: 'tool_calls',
+        calls: [
+          { name: 'get_maps_link', arguments: { placeId: 'fx-gelato' } },
+          {
+            name: 'check_opening_hours',
+            arguments: { placeId: 'fx-gelato', dayIndex: 0, time: '12:00' },
+          },
+          { name: 'get_place_info', arguments: { placeId: 'fx-gelato' } },
+        ],
+      },
+      text('x'),
+    );
+    await t.ask('?');
+    expect([0, 1, 2].map((i) => t.toolResult(1, i).ok)).toEqual([true, true, true]);
+
+    // Removed from the bank: not allowed any more (no stale permission).
+    t.data.customPlaceIds = [];
+    await t.agent.reset(CHAT);
+    t.fake.reset();
+    t.script(call('get_place_info', { placeId: 'fx-gelato' }), text('x'));
+    await t.ask('?');
+    expect(t.toolResult(1)).toMatchObject({ ok: false, error: 'place_not_allowed' });
+  });
+
+  it('can be proposed for the schedule', async () => {
+    const t = setup();
+    t.data.customPlaceIds = ['fx-gelato'];
+    t.script(call('propose_add', { placeId: 'fx-gelato', dayIndex: 1, time: '15:00' }));
+    const reply = await t.ask('תוסיף את הגלידרייה ביום השני');
+    expect(reply.outcome).toBe('proposal');
+    expect(reply.text).toContain('Gelateria Fixture');
+  });
+
+  it('toAgentTrip reads the ids from the trip document', () => {
+    const trip = toAgentTrip({
+      _id: FIXTURE_TRIP_ID,
+      destinationCity: 'Rome',
+      destinationCountry: 'Italy',
+      hotelName: 'H',
+      startDate: new Date('2026-12-10T00:00:00Z'),
+      endDate: new Date('2026-12-12T00:00:00Z'),
+      interests: [],
+      customPlaces: [{ placeId: 'ChIJ1', createdAt: new Date() }],
+    } as never);
+    expect(trip.customPlaceIds).toEqual(['ChIJ1']);
+  });
+});
+
+describe('off-topic questions', () => {
+  it('the prompt limits the agent to the trip, with one short Hebrew sentence for anything else', () => {
+    const prompt = buildSystemPrompt(FIXTURE_TRIP, {
+      date: '2026-12-10',
+      time: '09:00',
+      timeZone: 'Europe/Rome',
+    });
+    expect(prompt).toContain('You help ONLY with this trip');
+    expect(prompt).toMatch(/general knowledge, sports, news, trivia/);
+    expect(prompt).toContain('Do not answer it and do not call tools for it.');
+    expect(prompt).toContain('אני יכול לעזור רק בענייני הטיול');
+  });
+
+  it('a short refusal from the model is sent as is: no tools, no source line', async () => {
+    const t = setup();
+    const refusal = 'אני יכול לעזור רק בענייני הטיול 🙂 אפשר לשאול למשל: מה יש לי מחר?';
+    t.script(text(refusal));
+    const reply = await t.ask('מי זכה במונדיאל 2022?');
+    expect(reply).toMatchObject({ outcome: 'answered', text: refusal, tools: [] });
+    expect(t.fake.toolRequests[0].system).toContain('You help ONLY with this trip');
   });
 });

@@ -31,6 +31,8 @@ export type AgentTrip = {
   endDate: Date | string;
   dayCount: number;
   interests: TripInterest[];
+  /** Places the user added to the bank with its search box (ids only). */
+  customPlaceIds?: string[];
 };
 
 export type AgentScheduleItem = {
@@ -126,6 +128,7 @@ export function toAgentTrip(trip: TripDocument): AgentTrip {
     endDate: trip.endDate,
     dayCount: tripDayCount(trip.startDate, trip.endDate),
     interests: [...(trip.interests ?? [])],
+    customPlaceIds: (trip.customPlaces ?? []).map((entry) => entry.placeId),
   };
 }
 

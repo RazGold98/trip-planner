@@ -8,7 +8,7 @@ import {
   restaurantSubcategoryFor,
 } from '../places/google-type-map';
 import { type LookedUpPlace, PlaceLookupSource } from '../places/place-lookup.source';
-import { verifyPlace } from '../places/place-verification';
+import { type VerificationReason, verifyPlace } from '../places/place-verification';
 import type { Place } from '../places/place.types';
 import { TRIP_INTERESTS, type TripInterest } from '../trips/trip-options';
 
@@ -18,6 +18,16 @@ const LOOKUP_CACHE_MAX = 500;
 
 export type ResolveResult =
   { placeId: string; place: Place } | { placeId: string; unavailable: true };
+
+/**
+ * resolveDetailed(): why a place is missing. `hidden`: Google answered and the place
+ * fails the verification rule (or fits no category); `lookupFailed`: no answer this time
+ * (cap reached, Google down), so nothing is known about it.
+ */
+export type DetailedResolveResult =
+  | { placeId: string; place: Place }
+  | { placeId: string; hidden: VerificationReason | 'NO_CATEGORY' }
+  | { placeId: string; lookupFailed: true };
 
 /**
  * Restores schedule items the server no longer has in memory (after a restart, or
@@ -58,26 +68,77 @@ export class ScheduleResolveService {
     return results;
   }
 
+  /**
+   * Like resolve(), but says why a place is missing (the bank's custom places: a hidden
+   * place is counted, a failed lookup is shown with a neutral name). Never throws.
+   */
+  async resolveDetailed(
+    tripId: string,
+    origin: { lat: number; lng: number },
+    interests: readonly TripInterest[],
+    placeIds: readonly string[],
+  ): Promise<DetailedResolveResult[]> {
+    const results: DetailedResolveResult[] = [];
+    for (const placeId of [...new Set(placeIds)]) {
+      const [known] = this.tripPlaces.find(tripId, [placeId]);
+      if (known) {
+        results.push({ placeId, place: known });
+        continue;
+      }
+      const found = await this.lookupFound(placeId);
+      if (found === 'failed') {
+        results.push({ placeId, lookupFailed: true });
+        continue;
+      }
+      if (!found) {
+        results.push({ placeId, hidden: 'MISSING_DATA' });
+        continue;
+      }
+      const check = verifyPlace({
+        id: found.id,
+        name: found.name,
+        lat: found.lat,
+        lng: found.lng,
+        businessStatus: found.businessStatus,
+      });
+      if (!check.verified) {
+        results.push({ placeId, hidden: check.reason });
+        continue;
+      }
+      const place = toPlace(found, origin, interests);
+      if (!place) {
+        results.push({ placeId, hidden: 'NO_CATEGORY' });
+        continue;
+      }
+      this.tripPlaces.remember(tripId, [place]);
+      results.push({ placeId, place });
+    }
+    return results;
+  }
+
   private async lookupPlace(
     placeId: string,
     origin: { lat: number; lng: number },
     interests: readonly TripInterest[],
   ): Promise<Place | null> {
-    let found: LookedUpPlace | null;
+    const found = await this.lookupFound(placeId);
+    return found && found !== 'failed' ? toPlace(found, origin, interests) : null;
+  }
+
+  /** The looked-up place (10-minute cache), null when it does not exist, 'failed' on errors. */
+  private async lookupFound(placeId: string): Promise<LookedUpPlace | null | 'failed'> {
     const cached = this.cache.get(placeId);
-    if (cached && cached.expiresAt > Date.now()) {
-      found = cached.value;
-    } else {
-      try {
-        found = await this.source.lookup(placeId);
-      } catch (err) {
-        // Cap reached, quota, Google down: unavailable this time (not cached).
-        this.logger.warn(`schedule place lookup failed (${(err as Error)?.name ?? 'Error'})`);
-        return null;
-      }
-      this.remember(placeId, found);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+    let found: LookedUpPlace | null;
+    try {
+      found = await this.source.lookup(placeId);
+    } catch (err) {
+      // Cap reached, quota, Google down: unavailable this time (not cached).
+      this.logger.warn(`schedule place lookup failed (${(err as Error)?.name ?? 'Error'})`);
+      return 'failed';
     }
-    return found ? toPlace(found, origin, interests) : null;
+    this.remember(placeId, found);
+    return found;
   }
 
   private remember(placeId: string, value: LookedUpPlace | null): void {

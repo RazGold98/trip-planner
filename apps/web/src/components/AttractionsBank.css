@@ -561,3 +561,269 @@
     transition: none;
   }
 }
+
+/* ---------- Search box: find a specific place by name ---------- */
+
+.place-search {
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.place-search-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.place-search-label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.place-search-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.place-search-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.place-search-icon {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.place-search-field input {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  padding: var(--space-2) calc(var(--space-3) + 22px);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.place-search-field input:hover {
+  border-color: var(--color-ink);
+}
+
+.place-search-field input:focus-visible {
+  outline: none;
+  border-color: var(--color-ink);
+  box-shadow: var(--focus-ring);
+}
+
+.place-search-field input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+/* Our own clear button; the browser's one would sit on the wrong side in RTL. */
+.place-search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.place-search-clear {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  display: inline-flex;
+  padding: var(--space-1);
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.place-search-clear:hover {
+  color: var(--color-ink);
+}
+
+.place-search-clear:focus-visible {
+  outline: var(--focus-outline);
+}
+
+.place-search-submit {
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+}
+
+.place-search-hint,
+.place-search-message {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.place-search-hint,
+.place-search-error,
+.place-search-row-error {
+  color: var(--color-error);
+}
+
+.place-search-results {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.place-search-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.place-search-result + .place-search-result {
+  border-top: 1px solid var(--color-border);
+}
+
+.place-search-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.place-search-name {
+  font-weight: 600;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.place-search-meta {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.place-search-star {
+  vertical-align: -1px;
+  color: var(--color-highlight);
+}
+
+.place-search-row-error {
+  font-size: var(--font-size-sm);
+}
+
+.place-search-result.is-disabled .place-search-name {
+  color: var(--color-text-muted);
+}
+
+.place-search-action {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.place-search-add {
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-pill);
+}
+
+.place-search-reason,
+.place-search-in-bank {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.place-search-attribution {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-align: end;
+}
+
+.bank-notice {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-ink);
+}
+
+/* ---------- Places the user added ---------- */
+
+.bank-place.is-custom .bank-place-name {
+  padding-inline-end: var(--space-6);
+}
+
+.bank-custom {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-accent-contrast);
+  background: var(--color-ink);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-2);
+}
+
+.bank-place-remove {
+  position: absolute;
+  top: var(--space-3);
+  inset-inline-end: var(--space-3);
+  z-index: 1;
+  display: inline-flex;
+  padding: var(--space-1);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.bank-place-remove:hover,
+.bank-place-remove[aria-expanded='true'] {
+  color: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+.bank-place-remove:focus-visible {
+  outline: var(--focus-outline);
+}
+
+.bank-remove-confirm {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.bank-place.is-highlighted {
+  border-color: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-ink);
+  transition: box-shadow var(--duration-base) var(--ease-out);
+}
+
+@media (max-width: 600px) {
+  .place-search-result {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .place-search-action {
+    justify-content: flex-start;
+  }
+}

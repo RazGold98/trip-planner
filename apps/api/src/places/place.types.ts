@@ -33,6 +33,10 @@ export type Place = {
   description?: string;
   /** 'template': the always-true sentence; AI wording comes from the descriptions endpoint. */
   descriptionSource?: 'template';
+  /** Added by the user from the bank's search box (GET /trips/:id/places). */
+  custom?: boolean;
+  /** A custom place whose details could not be looked up now: a neutral name, no distance. */
+  nameUnavailable?: boolean;
 };
 
 /**
