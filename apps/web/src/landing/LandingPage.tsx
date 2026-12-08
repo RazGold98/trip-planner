@@ -9,7 +9,7 @@ import { useAuth } from '../auth/useAuth';
 import { CheckBadgeIcon, HeartIcon, MapPinIcon, PencilIcon } from '../components/icons/Icons';
 import { AuthModal } from './AuthModal';
 import { type AuthMode, initialAuthModal, redirectTarget } from './auth-route';
-import { HERO_CREDIT } from './hero-credit';
+import { HERO_CREDIT, isCreditShown } from './hero-credit';
 import { Reveal } from './Reveal';
 import { BankMock, DetailsMock, PhoneMock, ScheduleMock } from './StoryMocks';
 import './LandingPage.css';
@@ -181,7 +181,7 @@ export function LandingPage() {
               </div>
             </div>
           </div>
-          {HERO_CREDIT.text && HERO_CREDIT.url && (
+          {isCreditShown(HERO_CREDIT) && (
             <a
               className="lp-credit"
               href={HERO_CREDIT.url}

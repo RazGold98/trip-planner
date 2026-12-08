@@ -13,6 +13,7 @@ import {
 } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
+import { TripFormBackdrop, TripFormCredit } from '../components/backdrop/TripFormBackdrop';
 import type { CanonicalDestination } from '../api/destinations';
 import { DestinationAutocomplete } from '../components/DestinationAutocomplete';
 import { HotelAutocomplete, type SelectedHotel } from '../components/HotelAutocomplete';
@@ -112,6 +113,7 @@ export function EditTripPage() {
   return (
     <>
       <AppHeader />
+      <TripFormBackdrop />
       <main className="page trip-form-page" dir="rtl">
         {state.status === 'loading' && (
           <section className="card trip-form-card trip-form-skeleton" role="status">
@@ -132,6 +134,7 @@ export function EditTripPage() {
             </Link>
           </section>
         )}
+        <TripFormCredit />
       </main>
     </>
   );
@@ -308,6 +311,7 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
   return (
     <>
       <AppHeader />
+      <TripFormBackdrop />
       <main className="page trip-form-page">
         <section
           className="card trip-form-card animate-in"
@@ -602,6 +606,7 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
             </div>
           </form>
         </section>
+        <TripFormCredit />
       </main>
     </>
   );

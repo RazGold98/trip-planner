@@ -1,0 +1,71 @@
+/*
+ * Trip form background photo. A fixed layer (not background-attachment: fixed, which
+ * breaks on mobile) under the page content; the sidebar (z-index 60) stays above it.
+ * Plain ink while the photo loads.
+ */
+.trip-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-ink);
+}
+
+/* Desktop: beside the sidebar, so the photo is centered in the content area. */
+@media (min-width: 901px) {
+  body:has(.app-sidebar) .trip-backdrop {
+    right: var(--sidebar-width);
+  }
+}
+
+.trip-backdrop-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Keep the camper and the fire in view on narrow screens. */
+  object-position: 45% 70%;
+}
+
+/* A flat scrim: calmer photo, so the white card stands out. */
+.trip-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 10, 10, 0.28);
+}
+
+/* The page content sits above the photo layer. */
+.trip-form-page {
+  position: relative;
+  z-index: 1;
+}
+
+.trip-backdrop-credit-row {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 680px;
+  margin: var(--space-4) auto 0;
+}
+
+/* Same look as the landing hero credit. */
+.trip-backdrop-credit {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-ink);
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: 999px;
+}
+
+.trip-backdrop-credit:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+.trip-backdrop-credit:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}

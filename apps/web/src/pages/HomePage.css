@@ -99,12 +99,14 @@
   text-decoration: none;
   background: var(--color-bg-tint);
   border-radius: var(--radius-xl);
-  transition: transform var(--duration-base) var(--ease-out);
+  transition:
+    transform 240ms var(--ease-out),
+    box-shadow 240ms var(--ease-out),
+    background-color 240ms var(--ease-out);
 }
 
 .trip-card:hover {
   color: var(--color-ink);
-  transform: translateY(-2px);
 }
 
 .trip-card:focus-visible {
@@ -120,7 +122,9 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 500ms var(--ease-out);
+  transition:
+    opacity 500ms var(--ease-out),
+    transform 300ms var(--ease-out);
 }
 
 /*
@@ -145,6 +149,7 @@
   inset: 0;
   z-index: -1;
   background: rgba(10, 10, 10, 0.58);
+  transition: background-color 240ms var(--ease-out);
 }
 
 .trip-card-body {
@@ -205,6 +210,97 @@
   color: var(--color-text-muted);
 }
 
+/* "Open" arrow beside the title (points left: forward in RTL); shown on hover / focus. */
+.trip-card-arrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-inline-start: calc(-1 * var(--space-1));
+  opacity: 0;
+  transform: translateX(8px);
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 240ms var(--ease-out);
+}
+
+/*
+ * Hover (pointer devices only) and keyboard focus: a flat shadow, a stronger scrim and
+ * the arrow. Movement (lift, photo zoom, arrow slide) only without reduced motion.
+ */
+@media (hover: hover) {
+  .trip-card:hover {
+    box-shadow: 0 14px 28px -18px rgba(10, 10, 10, 0.55);
+  }
+
+  .trip-card-frame:not(.has-photo) .trip-card:hover {
+    background-color: var(--color-accent-soft-strong);
+  }
+
+  .has-photo .trip-card:hover::after {
+    background-color: rgba(10, 10, 10, 0.68);
+  }
+
+  .trip-card:hover .trip-card-arrow {
+    opacity: 1;
+  }
+}
+
+.trip-card:focus-visible {
+  box-shadow: 0 14px 28px -18px rgba(10, 10, 10, 0.55);
+}
+
+.trip-card-frame:not(.has-photo) .trip-card:focus-visible {
+  background-color: var(--color-accent-soft-strong);
+}
+
+.has-photo .trip-card:focus-visible::after {
+  background-color: rgba(10, 10, 10, 0.68);
+}
+
+.trip-card:focus-visible .trip-card-arrow {
+  opacity: 1;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .trip-card:hover {
+    transform: translateY(-4px);
+  }
+
+  .trip-card:hover .trip-card-photo {
+    transform: scale(1.06);
+  }
+
+  .trip-card:hover .trip-card-arrow {
+    transform: none;
+  }
+
+  /* The credit is beside the link (not inside it): it lifts with the card. */
+  .trip-card-frame:has(.trip-card:hover) .photo-credit {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trip-card-frame .photo-credit {
+    transition: transform 240ms var(--ease-out);
+  }
+
+  .trip-card-frame:has(.trip-card:focus-visible) .photo-credit {
+    transform: translateY(-4px);
+  }
+
+  .trip-card:focus-visible {
+    transform: translateY(-4px);
+  }
+
+  .trip-card:focus-visible .trip-card-photo {
+    transform: scale(1.06);
+  }
+
+  .trip-card:focus-visible .trip-card-arrow {
+    transform: none;
+  }
+}
+
 /* The photo credit: a tiny pill in the card's bottom corner (left in RTL). */
 .trip-card-frame .photo-credit {
   bottom: var(--space-2);
@@ -255,7 +351,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .trip-card,
-  .trip-card-photo {
+  .trip-card-photo,
+  .trip-card-arrow {
     transition: none;
+  }
+
+  /* No slide: the arrow only appears. */
+  .trip-card-arrow {
+    transform: none;
   }
 }

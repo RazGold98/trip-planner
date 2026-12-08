@@ -8,7 +8,13 @@ import { DeleteTripButton } from '../components/DeleteTripButton';
 import { PhotoCredit } from '../components/destinations/DestinationPhoto';
 import { useDestinationImage } from '../components/destinations/useDestinationImage';
 import { FlagChip } from '../components/flags/CountryFlag';
-import { BedIcon, CalendarIcon, HelpCircleIcon, PlusIcon } from '../components/icons/Icons';
+import {
+  BedIcon,
+  CalendarIcon,
+  ChevronLeftIcon,
+  HelpCircleIcon,
+  PlusIcon,
+} from '../components/icons/Icons';
 import { TripIntroModal } from '../components/TripIntroModal';
 import { formatErrorMessage } from '../utils/errors';
 import { formatTripDate as formatDate } from '../utils/format';
@@ -219,6 +225,9 @@ function TripCard({ trip }: { trip: Trip }) {
           <div className="trip-card-destination">
             <FlagChip trip={trip} />
             <h3 className="trip-card-title">{destinationTitle(trip).city}</h3>
+            <span className="trip-card-arrow" aria-hidden="true">
+              <ChevronLeftIcon size={24} />
+            </span>
           </div>
           <p className="trip-card-country">{destinationTitle(trip).country}</p>
           <p className="trip-card-meta">
