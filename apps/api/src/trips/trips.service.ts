@@ -31,12 +31,15 @@ export class TripsService {
     }
 
     // lat/lng are never stored on the Trip; they go to TripLocation (expires after 25 days).
-    const { lat: dtoLat, lng: dtoLng, arrivalTime, departureTime, ...rest } = dto;
+    const { lat: dtoLat, lng: dtoLng, arrivalTime, departureTime, ...withDestination } = dto;
+    const rest = withoutDestinationFields(withDestination);
     // A time sent as null (none) is simply not stored.
     const tripFields = {
       ...rest,
       ...(arrivalTime ? { arrivalTime } : {}),
       ...(departureTime ? { departureTime } : {}),
+      // The picked city: its canonical fields, and the city/country from its Hebrew names.
+      ...(dto.destinationPlaceId ? canonicalDestination(dto) : {}),
     };
     let lat = dtoLat;
     let lng = dtoLng;
@@ -108,13 +111,21 @@ export class TripsService {
       throw new BadRequestException('endDate must not be before startDate');
     }
 
-    const { lat, lng, ...fields } = dto;
+    const { lat, lng, ...withDestination } = dto;
+    const fields = withoutDestinationFields(withDestination);
     const set: Record<string, unknown> = {};
     const unset: Record<string, ''> = {};
     for (const [key, value] of Object.entries(fields)) {
       if (value === undefined) continue;
       if (CLEARABLE_FIELDS.has(key) && (value === null || value === '')) unset[key] = '';
       else set[key] = value;
+    }
+    if (dto.destinationPlaceId) {
+      // A newly picked (or the same) city: canonical fields and the names from them.
+      Object.assign(set, canonicalDestination(dto));
+    } else if (dto.destinationPlaceId === null || dto.destinationCity !== undefined) {
+      // Cleared, or a city typed without picking: the old canonical fields no longer apply.
+      for (const key of CANONICAL_FIELDS) unset[key] = '';
     }
     if (dto.startDate) set.startDate = startDate;
     if (dto.endDate) set.endDate = endDate;
@@ -165,6 +176,62 @@ export class TripsService {
   }
 }
 
+/** The canonical destination's stored fields (set together, cleared together). */
+const CANONICAL_FIELDS = [
+  'destinationPlaceId',
+  'destinationCityHe',
+  'destinationCityEn',
+  'destinationCountryHe',
+  'destinationCountryEn',
+  'destinationCountryCode',
+  'destinationLat',
+  'destinationLng',
+  'destinationLocationExpiresAt',
+] as const;
+
+/** Destination coordinates are kept 25 days (Google allows caching them for 30). */
+export const DESTINATION_LOCATION_TTL_MS = 25 * 24 * 60 * 60 * 1000;
+
+/** The DTO without the canonical fields (they are handled by canonicalDestination). */
+function withoutDestinationFields<T extends object>(
+  dto: T,
+): Omit<T, (typeof CANONICAL_FIELDS)[number]> {
+  const copy: Record<string, unknown> = { ...(dto as Record<string, unknown>) };
+  for (const key of CANONICAL_FIELDS) delete copy[key];
+  return copy as Omit<T, (typeof CANONICAL_FIELDS)[number]>;
+}
+
+/**
+ * The fields to store for a picked city: the canonical names, the coordinates with their
+ * expiry, and destinationCity / destinationCountry from the Hebrew names (400 when incomplete).
+ */
+function canonicalDestination(dto: CreateTripDto | UpdateTripDto): Record<string, unknown> {
+  const { destinationCityHe, destinationCountryHe, destinationLat, destinationLng } = dto;
+  if (
+    !destinationCityHe ||
+    !destinationCountryHe ||
+    destinationLat === undefined ||
+    destinationLng === undefined
+  ) {
+    throw new BadRequestException(
+      'destinationPlaceId needs destinationCityHe, destinationCountryHe, destinationLat and destinationLng',
+    );
+  }
+  return {
+    destinationPlaceId: dto.destinationPlaceId,
+    destinationCityHe,
+    destinationCountryHe,
+    ...(dto.destinationCityEn ? { destinationCityEn: dto.destinationCityEn } : {}),
+    ...(dto.destinationCountryEn ? { destinationCountryEn: dto.destinationCountryEn } : {}),
+    ...(dto.destinationCountryCode ? { destinationCountryCode: dto.destinationCountryCode } : {}),
+    destinationLat,
+    destinationLng,
+    destinationLocationExpiresAt: new Date(Date.now() + DESTINATION_LOCATION_TTL_MS),
+    destinationCity: destinationCityHe,
+    destinationCountry: destinationCountryHe,
+  };
+}
+
 /** Optional text fields that PATCH can clear with "" or null. */
 const CLEARABLE_FIELDS = new Set([
   'hotelAddress',
@@ -188,6 +255,11 @@ const LOCATION_FIELDS = [
  * the returned document only; the database is changed the next time the trip is updated.
  */
 function withCurrentInterests(trip: TripDocument): TripDocument {
+  // Destination coordinates past their 25 days are not handed out (Google caching terms).
+  if (trip.destinationLocationExpiresAt && trip.destinationLocationExpiresAt <= new Date()) {
+    trip.destinationLat = undefined;
+    trip.destinationLng = undefined;
+  }
   const current = normalizeInterests(trip.interests) as TripInterest[];
   if (current.length !== trip.interests.length || current.some((v, i) => v !== trip.interests[i])) {
     trip.interests = current;

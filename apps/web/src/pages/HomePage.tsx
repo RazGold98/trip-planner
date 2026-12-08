@@ -14,6 +14,7 @@ import { formatErrorMessage } from '../utils/errors';
 import { formatTripDate as formatDate } from '../utils/format';
 import { hasSeenIntro } from '../utils/intro-storage';
 import './HomePage.css';
+import { destinationTitle } from '../utils/destination-form';
 
 type TripsState =
   { status: 'loading' } | { status: 'ready'; trips: Trip[] } | { status: 'error'; message: string };
@@ -217,9 +218,9 @@ function TripCard({ trip }: { trip: Trip }) {
         <div className="trip-card-body">
           <div className="trip-card-destination">
             <FlagChip trip={trip} />
-            <h3 className="trip-card-title">{trip.destinationCity}</h3>
+            <h3 className="trip-card-title">{destinationTitle(trip).city}</h3>
           </div>
-          <p className="trip-card-country">{trip.destinationCountry}</p>
+          <p className="trip-card-country">{destinationTitle(trip).country}</p>
           <p className="trip-card-meta">
             <CalendarIcon size={15} />
             <span>

@@ -2,6 +2,7 @@ import { BadGatewayException, GatewayTimeoutException, Logger } from '@nestjs/co
 import {
   commonsFileFromUrl,
   isFreeLicense,
+  isScenicChoice,
   looksLikePhoto,
   MAX_REQUESTS_PER_LOOKUP,
   plainText,
@@ -45,6 +46,8 @@ type FakeWikimedia = {
   files?: Record<string, FileSpec>;
   /** Commons search text (without " filetype:bitmap") -> file names. */
   commonsSearch?: Record<string, string[]>;
+  /** en.wikipedia GeoSearch answer, nearest first. */
+  geo?: { title: string; description?: string; lead?: string }[];
 };
 
 function infoFor(file: string, spec: FileSpec) {
@@ -100,6 +103,18 @@ function fakeWikimedia(fake: FakeWikimedia): jest.SpyInstance {
     if (wiki && url.pathname === '/w/rest.php/v1/search/title') {
       return jsonResponse({
         pages: (wiki.search?.[p.get('q') ?? ''] ?? []).map((key) => ({ key })),
+      });
+    }
+    if (url.host === 'en.wikipedia.org' && p.get('generator') === 'geosearch') {
+      return jsonResponse({
+        query: {
+          pages: (fake.geo ?? []).map((page, index) => ({
+            title: page.title,
+            index: index + 1,
+            ...(page.description ? { description: page.description } : {}),
+            ...(page.lead ? { original: { source: original(page.lead) } } : {}),
+          })),
+        },
       });
     }
     if (wiki && p.get('action') === 'query') {
@@ -444,6 +459,121 @@ describe('WikimediaImageSource (unit, mocked fetch)', () => {
       /^TripPlanner\/1\.0 \(ops@example\.com\) Node\.js\//,
     );
     expect(init.redirect).toBe('manual');
+  });
+});
+
+describe('WikimediaImageSource coordinates and country steps (unit, mocked fetch)', () => {
+  beforeEach(() => {
+    for (const m of ['log', 'warn', 'debug'] as const) {
+      jest.spyOn(Logger.prototype, m).mockImplementation(() => undefined);
+    }
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const RIO_GEO = [
+    {
+      title: 'Centro (Rio de Janeiro)',
+      description: 'Neighborhood in Rio de Janeiro',
+      lead: 'Centro.jpg',
+    },
+    { title: 'Theatro Municipal', description: 'Theatre building', lead: 'Theatro.jpg' },
+    {
+      title: 'Rio de Janeiro',
+      description: 'Capital city of the state of Rio de Janeiro, Brazil',
+      lead: 'Rio de Janeiro skyline.jpg',
+    },
+  ];
+
+  it('uses the lead image of the nearest city article (2 requests), with attribution', async () => {
+    const spy = fakeWikimedia({
+      geo: RIO_GEO,
+      files: {
+        'Centro.jpg': {},
+        'Theatro.jpg': {},
+        'Rio de Janeiro skyline.jpg': {},
+      },
+    });
+    const image = await build().source.findByCoordinates(-22.9068, -43.1729);
+    expect(image).toMatchObject({
+      title: 'Rio de Janeiro skyline.jpg',
+      author: 'Jane Doe',
+      license: 'CC BY-SA 4.0',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Rio_de_Janeiro_skyline.jpg',
+    });
+    expect(spy).toHaveBeenCalledTimes(2);
+    const geo = new URL(String(spy.mock.calls[0][0]));
+    expect(geo.host).toBe('en.wikipedia.org');
+    expect(geo.searchParams.get('ggscoord')).toBe('-22.9068|-43.1729');
+    expect(geo.searchParams.get('ggsradius')).toBe('10000');
+    // Only the city's file is asked from Commons.
+    const info = new URL(String(spy.mock.calls[1][0]));
+    expect(info.searchParams.get('titles')).toBe('File:Rio de Janeiro skyline.jpg');
+  });
+
+  it('keeps the size, orientation and license checks', async () => {
+    fakeWikimedia({
+      geo: [RIO_GEO[2]],
+      files: { 'Rio de Janeiro skyline.jpg': { width: 2000, height: 3000 } },
+    });
+    await expect(build().source.findByCoordinates(-22.9, -43.17)).resolves.toBeNull();
+    jest.restoreAllMocks();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    fakeWikimedia({
+      geo: [RIO_GEO[2]],
+      files: {
+        'Rio de Janeiro skyline.jpg': { license: 'cc-by-nc-4.0', licenseShort: 'CC BY-NC 4.0' },
+      },
+    });
+    await expect(build().source.findByCoordinates(-22.9, -43.17)).resolves.toBeNull();
+  });
+
+  it('returns null (one request) when no city article is near', async () => {
+    const spy = fakeWikimedia({ geo: RIO_GEO.slice(0, 2) });
+    await expect(build().source.findByCoordinates(-22.9, -43.17)).resolves.toBeNull();
+    expect(hosts(spy)).toEqual(['en.wikipedia.org']);
+  });
+
+  it('throws on a Wikimedia error (so the chain does not cache "no image")', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}, 500));
+    await expect(build().source.findByCoordinates(1, 2)).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+  });
+
+  it('accepts a country photo only when it is scored as a city view or landscape', async () => {
+    fakeWikimedia({
+      en: {
+        summaries: { Brazil: { title: 'Brazil', lead: 'Brazil skyline panorama.jpg' } },
+      },
+      files: { 'Brazil skyline panorama.jpg': { description: 'Skyline panorama of Brazil' } },
+    });
+    const scenic = await build().source.findCountry('Brazil');
+    expect(scenic?.title).toBe('Brazil skyline panorama.jpg');
+
+    jest.restoreAllMocks();
+    for (const m of ['log', 'warn', 'debug'] as const) {
+      jest.spyOn(Logger.prototype, m).mockImplementation(() => undefined);
+    }
+    fakeWikimedia({
+      en: { summaries: { Brazil: { title: 'Brazil', lead: 'Brazil 2019.jpg' } } },
+      files: { 'Brazil 2019.jpg': { description: 'Brazil' } },
+    });
+    await expect(build().source.findCountry('Brazil')).resolves.toBeNull();
+  });
+
+  it('isScenicChoice: curated or scenic reasons only', () => {
+    const image = { title: 'x' } as never;
+    const report = (reasons: string[]) => ({
+      image,
+      chosen: { file: 'x', sources: [], reasons },
+      candidates: [],
+      names: [],
+      requests: 1,
+    });
+    expect(isScenicChoice(report(['curated']))).toBe(true);
+    expect(isScenicChoice(report(['+10 scenic: skyline']))).toBe(true);
+    expect(isScenicChoice(report(['+20 names the city']))).toBe(false);
+    expect(isScenicChoice({ ...report(['curated']), image: null })).toBe(false);
   });
 });
 

@@ -2,9 +2,9 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
 import type { DestinationImage } from './destination-image.types';
 
-/** A found photo is looked up again after 30 days; "no photo" after 3 days. */
+/** A found photo is looked up again after 30 days; "no photo" after 6 hours. */
 export const POSITIVE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-export const NEGATIVE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+export const NEGATIVE_TTL_MS = 6 * 60 * 60 * 1000;
 
 /**
  * Cached Wikimedia lookups per destination. Only freely licensed Wikimedia data

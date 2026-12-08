@@ -23,17 +23,14 @@ import {
   type TripInterest,
   type TripPurpose,
 } from '../trip-options';
-
-/** Trims strings before validation, so "   " fails @IsNotEmpty. */
-export const trim = ({ value }: TransformFnParams): unknown =>
-  typeof value === 'string' ? value.trim() : value;
+import { DestinationFieldsDto } from './destination-fields.dto';
+import { emptyToNull, trim } from './create-trip.dto.shared';
 
 /**
  * Maps removed interest values (e.g. fine_dining) to current ones, so old clients still work.
  * Only duplicates created by that mapping are dropped; real duplicates still fail @ArrayUnique.
  */
-/** An empty time ("") means no time (null). */
-export const emptyToNull = ({ value }: TransformFnParams): unknown => (value === '' ? null : value);
+export { emptyToNull, trim };
 
 export const mapLegacyInterests = ({ value }: TransformFnParams): unknown => {
   if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) return value;
@@ -41,7 +38,7 @@ export const mapLegacyInterests = ({ value }: TransformFnParams): unknown => {
   return hasLegacy ? normalizeInterests(value) : value;
 };
 
-export class CreateTripDto {
+export class CreateTripDto extends DestinationFieldsDto {
   @Transform(trim)
   @IsString()
   @IsNotEmpty()

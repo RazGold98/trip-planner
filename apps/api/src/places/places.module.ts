@@ -15,15 +15,32 @@ import {
 import { readPlacesConfig } from './places.config';
 import { PlacesController } from './places.controller';
 import { PlacesProvider } from './places.provider';
+import {
+  DestinationSearchSource,
+  FakeDestinationSearchSource,
+  GoogleDestinationSearchSource,
+} from './destination-search.source';
+import { DestinationSearchService } from './destination-search.service';
+import { DestinationsSearchController } from './destinations-search.controller';
 
 @Module({
-  controllers: [PlacesController],
+  controllers: [PlacesController, DestinationsSearchController],
   providers: [
     // One shared counter and one HTTP client for every Google call.
     GoogleQuotaService,
     GoogleApiClient,
     GeocodingService,
     HotelAutocompleteService,
+    // The trip form's city search (fake sample cities with PLACES_PROVIDER=fake).
+    {
+      provide: DestinationSearchSource,
+      inject: [ConfigService, GoogleApiClient],
+      useFactory: (config: ConfigService, google: GoogleApiClient): DestinationSearchSource =>
+        readPlacesConfig(config).provider === 'google'
+          ? new GoogleDestinationSearchSource(google, config)
+          : new FakeDestinationSearchSource(),
+    },
+    DestinationSearchService,
     // Callers inject PlacesProvider; PLACES_PROVIDER (default 'fake') decides which one they get.
     {
       provide: PlacesProvider,

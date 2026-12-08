@@ -137,10 +137,31 @@ export class FakeDestinationImageSource extends DestinationImageSource {
     return this.images.get(city.toLowerCase()) ?? null;
   }
 
+  /** findByCoordinates calls, and its answer (keyed by "lat,lng" rounded to 2 decimals). */
+  readonly coordinateCalls: { lat: number; lng: number }[] = [];
+  coordinateImages = new Map<string, DestinationImage>();
+  /** findCountry calls, and its answer (keyed by lower-case country). */
+  readonly countryCalls: string[] = [];
+  countryImages = new Map<string, DestinationImage>();
+
+  async findByCoordinates(lat: number, lng: number): Promise<DestinationImage | null> {
+    this.coordinateCalls.push({ lat, lng });
+    return this.coordinateImages.get(`${lat.toFixed(2)},${lng.toFixed(2)}`) ?? null;
+  }
+
+  async findCountry(country: string): Promise<DestinationImage | null> {
+    this.countryCalls.push(country);
+    return this.countryImages.get(country.toLowerCase()) ?? null;
+  }
+
   reset(): void {
     this.calls.length = 0;
     this.images.clear();
     this.error = undefined;
+    this.coordinateCalls.length = 0;
+    this.coordinateImages.clear();
+    this.countryCalls.length = 0;
+    this.countryImages.clear();
   }
 }
 

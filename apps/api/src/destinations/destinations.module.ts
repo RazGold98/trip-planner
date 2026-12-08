@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { TripLocation, TripLocationSchema } from '../trips/trip-location.schema';
+import { Trip, TripSchema } from '../trips/trip.schema';
 import { DestinationImageCache, DestinationImageCacheSchema } from './destination-image.schema';
 import { DestinationImageSource, NoDestinationImageSource } from './destination-image.types';
 import { readDestinationImagesConfig } from './destination-images.config';
@@ -13,6 +15,9 @@ import { WikimediaClient } from './wikimedia.client';
   imports: [
     MongooseModule.forFeature([
       { name: DestinationImageCache.name, schema: DestinationImageCacheSchema },
+      // Read only: a trip's stored names and coordinates for the image fallback chain.
+      { name: Trip.name, schema: TripSchema },
+      { name: TripLocation.name, schema: TripLocationSchema },
     ]),
   ],
   controllers: [DestinationsController],

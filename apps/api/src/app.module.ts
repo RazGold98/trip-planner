@@ -55,6 +55,8 @@ import { UsersModule } from './users/users.module';
           { name: 'customPlaces', ttl: 60_000, limit: 30 },
           // "בנה לי לוז": 20 builds a minute per user.
           { name: 'generate', ttl: 60_000, limit: GENERATE_RATE_LIMIT_PER_MINUTE },
+          // The trip form's destination search (typing, debounced): 40 a minute per user.
+          { name: 'destinationSearch', ttl: 60_000, limit: 40 },
         ],
         errorMessage: 'Too many attempts, try again in a minute',
       }),

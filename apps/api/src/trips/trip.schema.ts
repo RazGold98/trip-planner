@@ -73,6 +73,42 @@ export class Trip {
   @Prop({ trim: true, maxlength: TRIP_NOTES_MAX_LENGTH })
   notes?: string;
 
+  /**
+   * The canonical destination picked in the city search (missing on old trips and on
+   * trips saved with a free-text city). destinationCity / destinationCountry hold the
+   * Hebrew names then.
+   */
+  @Prop({ trim: true, maxlength: 300 })
+  destinationPlaceId?: string;
+
+  @Prop({ trim: true, maxlength: 100 })
+  destinationCityHe?: string;
+
+  @Prop({ trim: true, maxlength: 100 })
+  destinationCityEn?: string;
+
+  @Prop({ trim: true, maxlength: 100 })
+  destinationCountryHe?: string;
+
+  @Prop({ trim: true, maxlength: 100 })
+  destinationCountryEn?: string;
+
+  @Prop({ type: String, match: /^[A-Z]{2}$/ })
+  destinationCountryCode?: string;
+
+  /**
+   * The city's coordinates from Google: kept for at most 25 days (Google allows caching
+   * coordinates for 30), so they are hidden after destinationLocationExpiresAt.
+   */
+  @Prop({ min: -90, max: 90 })
+  destinationLat?: number;
+
+  @Prop({ min: -180, max: 180 })
+  destinationLng?: number;
+
+  @Prop()
+  destinationLocationExpiresAt?: Date;
+
   /** Optional: landing time on the first day ("HH:mm", local). Missing = 12:00 for the schedule builder. */
   @Prop({ type: String, match: TRIP_TIME_PATTERN })
   arrivalTime?: string;

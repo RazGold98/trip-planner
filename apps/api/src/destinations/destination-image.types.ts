@@ -22,6 +22,25 @@ export type DestinationImage = {
 export abstract class DestinationImageSource {
   /** The best photo, or null when none is suitable. Throws on upstream failure (not cached). */
   abstract find(city: string, country: string | undefined): Promise<DestinationImage | null>;
+
+  /**
+   * The lead photo of the city article nearest to these coordinates (Wikipedia GeoSearch),
+   * or null. Sources without a geo lookup return null.
+   */
+  findByCoordinates(lat: number, lng: number): Promise<DestinationImage | null> {
+    void lat;
+    void lng;
+    return Promise.resolve(null);
+  }
+
+  /**
+   * A country-level photo, only when it is clearly a city view or a landscape (the last
+   * step of the chain), or null.
+   */
+  findCountry(country: string): Promise<DestinationImage | null> {
+    void country;
+    return Promise.resolve(null);
+  }
 }
 
 /** DESTINATION_IMAGES=off: never any photo, no network. */

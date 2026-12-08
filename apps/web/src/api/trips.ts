@@ -1,3 +1,4 @@
+import type { DestinationBody } from '../utils/destination-form';
 import { apiRequest } from './request';
 
 /** A trip as the API returns it: a MongoDB document, so the id is `_id` and dates are ISO strings. */
@@ -6,6 +7,19 @@ export type Trip = {
   userId: string;
   destinationCity: string;
   destinationCountry: string;
+  /**
+   * The city picked in the destination search (missing on old and free-text trips).
+   * destinationCity / destinationCountry then hold its Hebrew names. The coordinates
+   * disappear after 25 days (Google caching terms).
+   */
+  destinationPlaceId?: string;
+  destinationCityHe?: string;
+  destinationCityEn?: string;
+  destinationCountryHe?: string;
+  destinationCountryEn?: string;
+  destinationCountryCode?: string;
+  destinationLat?: number;
+  destinationLng?: number;
   hotelName: string;
   hotelAddress?: string;
   /** Google place id of the hotel the user picked. Coordinates are not part of a trip. */
@@ -23,9 +37,7 @@ export type Trip = {
 };
 
 /** Body for POST /trips. Dates are ISO strings such as "2026-12-01". */
-export type CreateTripBody = {
-  destinationCity: string;
-  destinationCountry: string;
+export type CreateTripBody = DestinationBody & {
   hotelName: string;
   hotelAddress?: string;
   /** From the hotel picked in the autocomplete. Send lat and lng together with it. */
@@ -44,6 +56,7 @@ export type CreateTripBody = {
 /**
  * Body for PATCH /trips/:id: any CreateTripBody fields. For hotelAddress, googlePlaceId,
  * notes, arrivalTime and departureTime, an empty string removes the stored value.
+ * A destinationCity sent without destinationPlaceId removes the canonical destination.
  */
 export type UpdateTripBody = Partial<CreateTripBody>;
 

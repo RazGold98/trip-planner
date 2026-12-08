@@ -27,6 +27,12 @@ export const DEFAULT_GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY = 40;
  */
 export const DEFAULT_GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY = 60;
 
+/**
+ * The trip form's destination search: Autocomplete (New) requests (free when the session
+ * ends with a details request) and the Essentials details of the picked city.
+ */
+export const DEFAULT_GOOGLE_AUTOCOMPLETE_MAX_REQUESTS_PER_DAY = 200;
+
 /** Place photos ("Place Details Photos", $7 per 1000 after 1,000 free a month). */
 export const DEFAULT_GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY = 80;
 
@@ -52,6 +58,8 @@ export type PlacesConfig = {
   googleResolveMaxRequestsPerDay: number;
   /** GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY: the bank search box (also in the shared cap). */
   googlePlaceSearchMaxRequestsPerDay: number;
+  /** GOOGLE_AUTOCOMPLETE_MAX_REQUESTS_PER_DAY: destination search and its details (also shared). */
+  googleAutocompleteMaxRequestsPerDay: number;
 };
 
 export function readPlacesConfig(config: ConfigService): PlacesConfig {
@@ -95,6 +103,10 @@ export function readPlacesConfig(config: ConfigService): PlacesConfig {
     googlePlaceSearchMaxRequestsPerDay: positive(
       config.get('GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY'),
       DEFAULT_GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY,
+    ),
+    googleAutocompleteMaxRequestsPerDay: positive(
+      config.get('GOOGLE_AUTOCOMPLETE_MAX_REQUESTS_PER_DAY'),
+      DEFAULT_GOOGLE_AUTOCOMPLETE_MAX_REQUESTS_PER_DAY,
     ),
   };
 }

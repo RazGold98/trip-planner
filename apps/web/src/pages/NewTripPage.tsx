@@ -13,11 +13,14 @@ import {
 } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
+import type { CanonicalDestination } from '../api/destinations';
+import { DestinationAutocomplete } from '../components/DestinationAutocomplete';
 import { HotelAutocomplete, type SelectedHotel } from '../components/HotelAutocomplete';
 import { groupInterests, interestLabel, purposeLabel } from '../i18n/trip-labels';
 import { BadgeTooltip } from '../components/BadgeTooltip';
 import { HelpCircleIcon } from '../components/icons/Icons';
 import { formatErrorMessage } from '../utils/errors';
+import { checkDestination, DESTINATION_TEXTS } from '../utils/destination-form';
 import { checkFlightTimes, FLIGHT_TEXTS } from '../utils/flight-times';
 import './NewTripPage.css';
 
@@ -48,9 +51,15 @@ function toDateInput(iso: string): string {
  * PATCH body from the create body: optional fields the user emptied are sent as ""
  * so the server removes them, and a typed (not picked) hotel clears googlePlaceId.
  */
-function toUpdateBody(body: CreateTripBody): UpdateTripBody {
+function toUpdateBody(body: CreateTripBody, destinationUnchanged = false): UpdateTripBody {
+  const update: UpdateTripBody = { ...body };
+  if (destinationUnchanged) {
+    // Not sent: a destinationCity without its place id would clear the canonical fields.
+    delete update.destinationCity;
+    delete update.destinationCountry;
+  }
   return {
-    ...body,
+    ...update,
     hotelAddress: body.hotelAddress ?? '',
     notes: body.notes ?? '',
     googlePlaceId: body.googlePlaceId ?? '',
@@ -139,6 +148,23 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
   const [destinationCountry, setDestinationCountry] = useState(
     initialTrip?.destinationCountry ?? '',
   );
+  // The city picked from the suggestions (canonical names and coordinates); null when typed.
+  const [pickedDestination, setPickedDestination] = useState<CanonicalDestination | null>(null);
+  // The city search is unavailable (daily cap, network): a typed city is accepted.
+  const [searchUnavailable, setSearchUnavailable] = useState(false);
+  const initialDestination = initialTrip
+    ? {
+        destinationCity: initialTrip.destinationCity,
+        destinationCountry: initialTrip.destinationCountry,
+        destinationPlaceId: initialTrip.destinationPlaceId,
+      }
+    : undefined;
+  // Edit form with the destination untouched: the stored one is kept as it is.
+  const destinationUnchanged =
+    !pickedDestination &&
+    !!initialDestination &&
+    destinationCity.trim() === initialDestination.destinationCity.trim();
+  const showCountryInput = searchUnavailable && !pickedDestination && !destinationUnchanged;
   const [hotelName, setHotelName] = useState(initialTrip?.hotelName ?? '');
   const [hotelAddress, setHotelAddress] = useState(initialTrip?.hotelAddress ?? '');
   // The hotel picked from the suggestions (null for a typed hotel name).
@@ -193,6 +219,18 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
     if (!token) return;
     setError(null);
 
+    const destination = checkDestination({
+      text: destinationCity,
+      country: destinationCountry,
+      picked: pickedDestination,
+      fallback: searchUnavailable,
+      initial: initialDestination,
+    });
+    if (!destination.ok) {
+      setError(destination.message);
+      document.getElementById('destinationCity')?.focus();
+      return;
+    }
     if (endDate < startDate) {
       setError('תאריך הסיום לא יכול להיות לפני תאריך ההתחלה');
       return;
@@ -208,8 +246,12 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
     }
 
     const body: CreateTripBody = {
-      destinationCity: destinationCity.trim(),
-      destinationCountry: destinationCountry.trim(),
+      ...(destination.mode === 'unchanged'
+        ? {
+            destinationCity: initialTrip?.destinationCity ?? '',
+            destinationCountry: initialTrip?.destinationCountry ?? '',
+          }
+        : destination.body),
       hotelName: hotelName.trim(),
       startDate,
       endDate,
@@ -231,7 +273,11 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
     setSubmitting(true);
     try {
       const trip = initialTrip
-        ? await updateTrip(token, initialTrip._id, toUpdateBody(body))
+        ? await updateTrip(
+            token,
+            initialTrip._id,
+            toUpdateBody(body, destination.mode === 'unchanged'),
+          )
         : await createTrip(token, body);
       navigate(`/trips/${trip._id}`);
     } catch (err) {
@@ -274,30 +320,67 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
 
           <form className="trip-form" onSubmit={handleSubmit}>
             <div className="trip-field">
-              <label htmlFor="destinationCity">עיר יעד</label>
-              <input
+              <span className="trip-time-label">
+                <label htmlFor="destinationCity">{DESTINATION_TEXTS.label}</label>
+                <BadgeTooltip className="trip-time-help" text={DESTINATION_TEXTS.tooltip}>
+                  <HelpCircleIcon size={15} />
+                  <span className="sr-only">{DESTINATION_TEXTS.tooltipButton}</span>
+                </BadgeTooltip>
+              </span>
+              <DestinationAutocomplete
                 id="destinationCity"
-                name="destinationCity"
-                type="text"
-                required
                 value={destinationCity}
-                onChange={(e) => setDestinationCity(e.target.value)}
+                onChange={(text) => {
+                  setDestinationCity(text);
+                  setError(null);
+                }}
+                onPick={(picked) => {
+                  setPickedDestination(picked);
+                  if (picked) setDestinationCountry(picked.countryHe);
+                }}
+                onUnavailable={setSearchUnavailable}
+                initiallyPicked={!!initialTrip?.destinationPlaceId}
+                describedBy={showCountryInput ? 'destination-fallback-note' : undefined}
                 disabled={submitting}
               />
+              {pickedDestination && (
+                <p className="trip-hint trip-selected-hotel">
+                  {DESTINATION_TEXTS.picked}{' '}
+                  <bdi>
+                    {pickedDestination.cityHe}, {pickedDestination.countryHe}
+                  </bdi>
+                </p>
+              )}
+              {destinationUnchanged && initialTrip?.destinationPlaceId && (
+                <p className="trip-hint trip-selected-hotel">
+                  {DESTINATION_TEXTS.picked}{' '}
+                  <bdi>
+                    {initialTrip.destinationCity}, {initialTrip.destinationCountry}
+                  </bdi>
+                </p>
+              )}
+              {showCountryInput && (
+                <p id="destination-fallback-note" className="trip-hint trip-destination-note">
+                  {DESTINATION_TEXTS.fallbackNote}
+                </p>
+              )}
             </div>
 
-            <div className="trip-field">
-              <label htmlFor="destinationCountry">מדינה</label>
-              <input
-                id="destinationCountry"
-                name="destinationCountry"
-                type="text"
-                required
-                value={destinationCountry}
-                onChange={(e) => setDestinationCountry(e.target.value)}
-                disabled={submitting}
-              />
-            </div>
+            {showCountryInput && (
+              <div className="trip-field">
+                <label htmlFor="destinationCountry">{DESTINATION_TEXTS.countryLabel}</label>
+                <input
+                  id="destinationCountry"
+                  name="destinationCountry"
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={destinationCountry}
+                  onChange={(e) => setDestinationCountry(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+            )}
 
             <div className="trip-field">
               <label htmlFor="hotelName">שם המלון</label>

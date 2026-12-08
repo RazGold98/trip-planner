@@ -1,5 +1,7 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { OnlyThrottle } from '../common/guards/only-throttle';
+import type { AuthUser } from '../auth/auth.types';
+import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import type { DestinationImage } from './destination-image.types';
@@ -15,7 +17,10 @@ export class DestinationsController {
   constructor(private readonly images: DestinationImagesService) {}
 
   @Get('image')
-  image(@Query() query: DestinationImageQuery): Promise<DestinationImage> {
-    return this.images.getImage(query.city, query.country);
+  image(
+    @Query() query: DestinationImageQuery,
+    @CurrentUser() user: AuthUser,
+  ): Promise<DestinationImage> {
+    return this.images.getImage({ ...query }, user.id);
   }
 }

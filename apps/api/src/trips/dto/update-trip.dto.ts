@@ -22,6 +22,7 @@ import {
   type TripPurpose,
 } from '../trip-options';
 import { emptyToNull, mapLegacyInterests, trim } from './create-trip.dto';
+import { DestinationFieldsDto } from './destination-fields.dto';
 
 /**
  * Body of PATCH /trips/:id. Same fields and rules as CreateTripDto, all optional.
@@ -29,7 +30,7 @@ import { emptyToNull, mapLegacyInterests, trim } from './create-trip.dto';
  * or null removes the value.
  * Keep in sync with CreateTripDto (no @nestjs/mapped-types in this project).
  */
-export class UpdateTripDto {
+export class UpdateTripDto extends DestinationFieldsDto {
   @IsOptional()
   @Transform(trim)
   @IsString()

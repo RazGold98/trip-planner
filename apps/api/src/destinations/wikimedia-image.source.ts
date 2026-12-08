@@ -38,6 +38,17 @@ const RASTER_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 /** Maps, flags, coats of arms, logos... are not photos of the place. */
 const NOT_A_PHOTO =
   /map|flag|coat|arms|logo|seal|locator|diagram|location|emblem|wappen|karte|icon|symbol/i;
+/** GeoSearch: up to 10 km around the point (the API maximum), nearest articles first. */
+const GEO_RADIUS_M = 10_000;
+const GEO_LIMIT = 20;
+/** Lead images of the nearest city articles that are checked (one Commons request). */
+const GEO_CANDIDATES = 3;
+/** A Wikidata short description that marks a city or town article... */
+const CITY_DESCRIPTION =
+  /\b(city|capital|town|municipality|commune|metropolis|comune|municipio|megacity)\b/i;
+/** ...and not a part of one, or a single building or site. */
+const NOT_A_CITY_DESCRIPTION =
+  /\b(district|neighbou?rhood|borough|suburb|ward|quarter|street|avenue|road|station|airport|building|church|cathedral|museum|park|square|stadium|hotel|school|university|hospital|former)\b/i;
 const EXTMETADATA_KEYS =
   'Artist|Credit|LicenseShortName|LicenseUrl|License|UsageTerms|ImageDescription|ObjectName|Categories';
 
@@ -54,6 +65,16 @@ type PageQuery = {
       missing?: boolean;
       images?: { title?: string }[];
       langlinks?: { lang?: string; title?: string }[];
+    }[];
+  };
+};
+type GeoQuery = {
+  query?: {
+    pages?: {
+      title?: string;
+      index?: number;
+      description?: string;
+      original?: { source?: string };
     }[];
   };
 };
@@ -158,6 +179,64 @@ export class WikimediaImageSource extends DestinationImageSource {
 
   async find(city: string, country: string | undefined): Promise<DestinationImage | null> {
     return (await this.explain(city, country)).image;
+  }
+
+  /**
+   * Wikipedia GeoSearch around the coordinates (en.wikipedia, 10 km): the nearest articles
+   * whose short description says city / capital / town (and not district, building...),
+   * their lead images, then the same hard checks as find(). 2 Wikimedia requests.
+   */
+  async findByCoordinates(lat: number, lng: number): Promise<DestinationImage | null> {
+    return (await this.explainCoordinates(lat, lng)).image;
+  }
+
+  /** findByCoordinates with the articles it considered (for the check script). */
+  async explainCoordinates(
+    lat: number,
+    lng: number,
+  ): Promise<{ image: DestinationImage | null; articles: string[]; requests: number }> {
+    const budget = new Budget(this.client);
+    const result = await budget.get<GeoQuery>('en.wikipedia.org', '/w/api.php', {
+      action: 'query',
+      format: 'json',
+      formatversion: '2',
+      generator: 'geosearch',
+      ggscoord: `${lat}|${lng}`,
+      ggsradius: String(GEO_RADIUS_M),
+      ggslimit: String(GEO_LIMIT),
+      prop: 'pageimages|description',
+      piprop: 'original',
+    });
+    const cities = [...(result?.query?.pages ?? [])]
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .filter((page) => {
+        const description = page.description ?? '';
+        return CITY_DESCRIPTION.test(description) && !NOT_A_CITY_DESCRIPTION.test(description);
+      });
+    const articles = cities.map((page) => `${page.title ?? '?'} (${page.description ?? ''})`);
+    const files = [
+      ...new Set(
+        cities
+          .map((page) => commonsFileFromUrl(page.original?.source))
+          .filter((file): file is string => !!file && looksLikePhoto(file)),
+      ),
+    ].slice(0, GEO_CANDIDATES);
+    const infos = await this.imageInfo(budget, files);
+    for (const file of files) {
+      const info = infos.get(file);
+      const image = info ? toDestinationImage(file, info) : null;
+      if (image) return { image, articles, requests: budget.used };
+    }
+    return { image: null, articles, requests: budget.used };
+  }
+
+  /**
+   * The country's photo, accepted only when the scoring saw a city view or landscape in it
+   * ("scenic" words) or it is curated: never a flag, a map or a politician.
+   */
+  async findCountry(country: string): Promise<DestinationImage | null> {
+    const report = await this.explain(country, undefined);
+    return isScenicChoice(report) ? report.image : null;
   }
 
   /** The lookup with every candidate's score and reasons (used by the dev check script). */
@@ -421,6 +500,12 @@ export class WikimediaImageSource extends DestinationImageSource {
     }
     return out;
   }
+}
+
+/** A country-level choice is good enough only when it is curated or scored as scenic. */
+export function isScenicChoice(report: LookupReport): boolean {
+  if (!report.image || !report.chosen) return false;
+  return report.chosen.reasons.some((reason) => reason === 'curated' || reason.includes('scenic:'));
 }
 
 /** The Commons file name in a Wikimedia image URL; undefined for local (non-Commons) files. */

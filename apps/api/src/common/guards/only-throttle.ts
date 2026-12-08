@@ -14,6 +14,7 @@ export const THROTTLER_NAMES = [
   'placeSearch',
   'customPlaces',
   'generate',
+  'destinationSearch',
 ] as const;
 export type ThrottlerName = (typeof THROTTLER_NAMES)[number];
 

@@ -65,6 +65,18 @@ describe('Destination images (e2e)', () => {
     ['a city over 100 characters', { city: 'x'.repeat(101) }],
     ['a country over 100 characters', { city: 'Berlin', country: 'y'.repeat(101) }],
     ['an unknown parameter', { city: 'Berlin', size: 'large' }],
+    ['a control character in the city', { city: 'Ber\u0000lin' }],
+    ['a control character in cityEn', { city: 'ברלין', cityEn: 'Ber\nlin' }],
+    ['an empty cityEn', { city: 'ברלין', cityEn: ' ' }],
+    ['a cityEn over 100 characters', { city: 'ברלין', cityEn: 'x'.repeat(101) }],
+    ['a countryEn over 100 characters', { city: 'ברלין', countryEn: 'x'.repeat(101) }],
+    ['lat without lng', { city: 'Berlin', lat: '52.5' }],
+    ['lng without lat', { city: 'Berlin', lng: '13.4' }],
+    ['a latitude out of range', { city: 'Berlin', lat: '91', lng: '13.4' }],
+    ['a longitude out of range', { city: 'Berlin', lat: '52.5', lng: '-181' }],
+    ['a non-numeric latitude', { city: 'Berlin', lat: 'north', lng: '13.4' }],
+    ['an infinite longitude', { city: 'Berlin', lat: '52.5', lng: 'Infinity' }],
+    ['a bad tripId', { city: 'Berlin', tripId: 'not-an-id' }],
   ])('rejects %s with 400', async (_label, query) => {
     await get(query).expect(400);
     expect(t.destinations.calls).toHaveLength(0);
@@ -103,8 +115,21 @@ describe('Destination images (e2e)', () => {
     const stored = await connection.collection('destination_images').findOne({ key: 'nowhere|' });
     expect(stored?.image).toBeNull();
     const ttl = stored!.expiresAt.getTime() - Date.now();
-    expect(ttl).toBeGreaterThan(2 * 24 * 3600 * 1000);
-    expect(ttl).toBeLessThan(4 * 24 * 3600 * 1000);
+    expect(ttl).toBeGreaterThan(5 * 3600 * 1000);
+    expect(ttl).toBeLessThanOrEqual(6 * 3600 * 1000);
+  });
+
+  it('looks again after 6 hours for a "no image" stored with the old 3-day expiry', async () => {
+    await connection.collection('destination_images').insertOne({
+      key: 'berlin|',
+      version: DESTINATION_IMAGE_CACHE_VERSION,
+      image: null,
+      fetchedAt: new Date(Date.now() - 7 * 3600 * 1000),
+      expiresAt: new Date(Date.now() + 2 * 24 * 3600 * 1000),
+    });
+    t.destinations.images.set('berlin', BERLIN);
+    await get({ city: 'Berlin' }).expect(200);
+    expect(t.destinations.calls).toHaveLength(1);
   });
 
   it('looks again once a cached entry has expired', async () => {
@@ -152,6 +177,109 @@ describe('Destination images (e2e)', () => {
       .post('/auth/login')
       .send({ email: 'nobody@example.com', password: 'wrong-password-123' })
       .expect(401);
+  });
+
+  describe('fallback chain', () => {
+    const RIO_QUERY = { city: 'ריו דה זנרו', country: 'ברזיל' };
+
+    it('Hebrew name fails, then the English name sent by the page finds the photo', async () => {
+      t.destinations.images.set('rio de janeiro', { ...BERLIN, title: 'Rio.jpg' });
+      const res = await get({ ...RIO_QUERY, cityEn: 'Rio de Janeiro', countryEn: 'Brazil' }).expect(
+        200,
+      );
+      expect(res.body).toMatchObject({
+        title: 'Rio.jpg',
+        author: 'Jane Doe',
+        license: 'CC BY-SA 4.0',
+      });
+      expect(t.destinations.calls).toEqual([
+        { city: 'ריו דה זנרו', country: 'ברזיל' },
+        { city: 'Rio de Janeiro', country: 'Brazil' },
+      ]);
+    });
+
+    it('both names fail, then the coordinates find the photo', async () => {
+      t.destinations.coordinateImages.set('-22.91,-43.17', { ...BERLIN, title: 'Geo.jpg' });
+      const res = await get({ ...RIO_QUERY, lat: '-22.9068', lng: '-43.1729' }).expect(200);
+      expect(res.body.title).toBe('Geo.jpg');
+      expect(t.destinations.coordinateCalls).toEqual([{ lat: -22.9068, lng: -43.1729 }]);
+    });
+
+    it('answers 404 only when every step fails, and caches that answer', async () => {
+      await get({ ...RIO_QUERY, cityEn: 'Rio de Janeiro', lat: '-22.9', lng: '-43.1' }).expect(404);
+      expect(t.destinations.calls).toHaveLength(2);
+      expect(t.destinations.coordinateCalls).toHaveLength(1);
+      expect(t.destinations.countryCalls).toEqual(['ברזיל']);
+      await get({ ...RIO_QUERY, cityEn: 'Rio de Janeiro', lat: '-22.9', lng: '-43.1' }).expect(404);
+      expect(t.destinations.calls).toHaveLength(2);
+    });
+
+    it('does not cache "no image" when a step failed upstream', async () => {
+      t.destinations.error = new BadGatewayException('Destination image provider request failed');
+      await get({ ...RIO_QUERY, lat: '-22.9', lng: '-43.1' }).expect(502);
+      expect(await connection.collection('destination_images').countDocuments()).toBe(0);
+    });
+
+    it('fills the English name and coordinates from my trip (canonical fields)', async () => {
+      const trip = await http()
+        .post('/trips')
+        .set('Authorization', auth)
+        .send({
+          destinationCity: 'ריו דה זנרו',
+          destinationCountry: 'ברזיל',
+          destinationPlaceId: 'fake_city_rio',
+          destinationCityHe: "ריו דה ז'נרו",
+          destinationCityEn: 'Rio de Janeiro',
+          destinationCountryHe: 'ברזיל',
+          destinationCountryEn: 'Brazil',
+          destinationCountryCode: 'BR',
+          destinationLat: -22.9068,
+          destinationLng: -43.1729,
+          hotelName: 'Hotel',
+          lat: -22.97,
+          lng: -43.18,
+          startDate: '2026-12-01',
+          endDate: '2026-12-05',
+          purposes: ['food'],
+          interests: ['museums'],
+        })
+        .expect(201);
+      t.destinations.coordinateImages.set('-22.91,-43.17', { ...BERLIN, title: 'Geo.jpg' });
+      const res = await get({
+        city: "ריו דה ז'נרו",
+        country: 'ברזיל',
+        tripId: trip.body._id,
+      }).expect(200);
+      expect(res.body.title).toBe('Geo.jpg');
+      expect(t.destinations.calls[1]).toEqual({ city: 'Rio de Janeiro', country: 'Brazil' });
+    });
+
+    it("uses an old trip's stored hotel coordinates, but never another user's trip", async () => {
+      const trip = await http()
+        .post('/trips')
+        .set('Authorization', auth)
+        .send({
+          destinationCity: 'ריו דה זנרו',
+          destinationCountry: 'ברזיל',
+          hotelName: 'Hotel',
+          lat: -22.9711,
+          lng: -43.1822,
+          startDate: '2026-12-01',
+          endDate: '2026-12-05',
+          purposes: ['food'],
+          interests: ['museums'],
+        })
+        .expect(201);
+      t.destinations.coordinateImages.set('-22.97,-43.18', { ...BERLIN, title: 'Hotel area.jpg' });
+
+      await get({ ...RIO_QUERY, tripId: trip.body._id }, await newUserAuth()).expect(404);
+      expect(t.destinations.coordinateCalls).toHaveLength(0);
+
+      await connection.collection('destination_images').deleteMany({});
+      const res = await get({ ...RIO_QUERY, tripId: trip.body._id }).expect(200);
+      expect(res.body.title).toBe('Hotel area.jpg');
+      expect(t.destinations.coordinateCalls).toEqual([{ lat: -22.9711, lng: -43.1822 }]);
+    });
   });
 
   it('looks again for an entry cached by older selection rules, and stores the new version', async () => {

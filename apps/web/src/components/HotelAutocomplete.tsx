@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { getHotelDetails, searchHotels, type HotelSuggestion } from '../api/hotels';
 import { ApiError } from '../api/request';
 import { useAuth } from '../auth/useAuth';
+import { comboboxKey } from '../utils/autocomplete';
 import { formatErrorMessage } from '../utils/errors';
 import './HotelAutocomplete.css';
 
@@ -173,36 +174,13 @@ export function HotelAutocomplete({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    const count = suggestions.length;
-
-    switch (event.key) {
-      case 'ArrowDown':
-        if (count === 0) return;
-        event.preventDefault();
-        setOpen(true);
-        setActiveIndex((i) => (i + 1) % count);
-        break;
-      case 'ArrowUp':
-        if (count === 0) return;
-        event.preventDefault();
-        setOpen(true);
-        setActiveIndex((i) => (i <= 0 ? count - 1 : i - 1));
-        break;
-      case 'Enter':
-        if (open && activeIndex >= 0 && activeIndex < count) {
-          // Pick the highlighted hotel instead of submitting the form.
-          event.preventDefault();
-          void pick(suggestions[activeIndex]);
-        }
-        break;
-      case 'Escape':
-        if (open) {
-          event.preventDefault();
-          setOpen(false);
-          setActiveIndex(-1);
-        }
-        break;
-    }
+    // Arrows move, Enter picks the highlighted hotel instead of submitting, Escape closes.
+    const next = comboboxKey(event.key, { count: suggestions.length, activeIndex, open });
+    if (!next.handled) return;
+    event.preventDefault();
+    setOpen(next.open);
+    setActiveIndex(next.activeIndex);
+    if (next.pick !== undefined) void pick(suggestions[next.pick]);
   }
 
   const showPopup = open && status !== 'idle';

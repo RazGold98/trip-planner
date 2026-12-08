@@ -149,6 +149,15 @@
   text-align: left;
 }
 
+/* The city search is unavailable: the typed name is saved without checking it. */
+.trip-destination-note {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+  border-inline-start: 3px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+}
+
 .trip-group {
   display: flex;
   flex-direction: column;

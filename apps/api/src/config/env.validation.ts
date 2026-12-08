@@ -68,6 +68,7 @@ function validatePlacesEnv(config: Record<string, unknown>): void {
     'GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY',
     'GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY',
     'GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY',
+    'GOOGLE_AUTOCOMPLETE_MAX_REQUESTS_PER_DAY',
   ]) {
     const cap = config[key];
     if (!isBlank(cap) && !/^[1-9]\d*$/.test(String(cap).trim())) {

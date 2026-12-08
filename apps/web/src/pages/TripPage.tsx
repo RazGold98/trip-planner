@@ -22,6 +22,7 @@ import {
 import { interestLabel, purposeLabel } from '../i18n/trip-labels';
 import { formatTripDate } from '../utils/format';
 import './TripPage.css';
+import { destinationTitle } from '../utils/destination-form';
 
 type TripState =
   | { status: 'loading' }
@@ -128,7 +129,8 @@ function TripDetails({ trip }: { trip: Trip }) {
   // A free destination photo (Wikimedia); without one, the hero is flat charcoal.
   const photo = useDestinationImage(trip);
   // Long names get a smaller title so it stays within two balanced lines.
-  const titleLength = Array.from(`${trip.destinationCity}, ${trip.destinationCountry}`).length;
+  const title = destinationTitle(trip);
+  const titleLength = Array.from(`${title.city}, ${title.country}`).length;
   const titleSize = titleLength > 26 ? ' is-xlong' : titleLength > 16 ? ' is-long' : '';
 
   return (
@@ -157,7 +159,7 @@ function TripDetails({ trip }: { trip: Trip }) {
               <FlagChip trip={trip} />
             </span>
             <h1 id="trip-title" className={`trip-page-title trip-hero-title${titleSize}`}>
-              {trip.destinationCity}, {trip.destinationCountry}
+              {title.city}, {title.country}
             </h1>
           </div>
 

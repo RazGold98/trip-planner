@@ -1,4 +1,48 @@
+import { type DestinationImageParams, destinationImageQuery } from '../utils/destination-image';
 import { ApiError, apiRequest } from './request';
+
+/** One city suggestion: main text = the city, secondary = region / country (Hebrew). */
+export type DestinationSuggestion = { placeId: string; mainText: string; secondaryText: string };
+
+/** The picked city, as stored on the trip (English names when Google has them). */
+export type CanonicalDestination = {
+  placeId: string;
+  cityHe: string;
+  cityEn?: string;
+  countryHe: string;
+  countryEn?: string;
+  countryCode?: string;
+  lat: number;
+  lng: number;
+};
+
+/** Up to 5 cities matching `input` (2..80 characters). All calls of one search share `sessionToken`. */
+export function searchDestinations(
+  token: string,
+  input: string,
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<DestinationSuggestion[]> {
+  const params = new URLSearchParams({ input, sessionToken });
+  return apiRequest<DestinationSuggestion[]>(
+    `/places/destinations/autocomplete?${params.toString()}`,
+    { token, signal },
+  );
+}
+
+/** The picked city's canonical names and coordinates. Ends the session. */
+export function resolveDestination(
+  token: string,
+  placeId: string,
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<CanonicalDestination> {
+  const params = new URLSearchParams({ sessionToken });
+  return apiRequest<CanonicalDestination>(
+    `/places/destinations/${encodeURIComponent(placeId)}?${params.toString()}`,
+    { token, signal },
+  );
+}
 
 /** A freely licensed photo of a destination (Wikimedia Commons), from GET /destinations/image. */
 export type DestinationImage = {
@@ -14,7 +58,6 @@ export type DestinationImage = {
 
 /** At most this many photo lookups run at once (cards on the home page share the queue). */
 const MAX_CONCURRENT = 3;
-const MAX_FIELD = 100;
 
 /** The API allows 30 lookups a minute per user; stay under it with room to spare. */
 const MAX_PER_MINUTE = 25;
@@ -37,10 +80,6 @@ function takeBudget(now: number): boolean {
   return true;
 }
 
-function key(city: string, country: string | undefined): string {
-  return `${city.trim().toLowerCase()}|${(country ?? '').trim().toLowerCase()}`;
-}
-
 async function withSlot<T>(task: () => Promise<T>): Promise<T> {
   if (running >= MAX_CONCURRENT) {
     await new Promise<void>((resolve) => queue.push(resolve));
@@ -61,28 +100,19 @@ async function withSlot<T>(task: () => Promise<T>): Promise<T> {
  */
 export function getDestinationImage(
   token: string,
-  city: string,
-  country: string | undefined,
+  request: DestinationImageParams,
 ): Promise<DestinationImage | null> {
-  const trimmedCity = city.trim();
-  const trimmedCountry = country?.trim() || undefined;
-  if (!trimmedCity || trimmedCity.length > MAX_FIELD || (trimmedCountry?.length ?? 0) > MAX_FIELD) {
-    return Promise.resolve(null);
-  }
-
-  const k = key(trimmedCity, trimmedCountry);
+  const query = destinationImageQuery(request);
+  const k = query.toLowerCase();
   const cached = cache.get(k);
   if (cached) return cached;
-
-  const params = new URLSearchParams({ city: trimmedCity });
-  if (trimmedCountry) params.set('country', trimmedCountry);
 
   const promise = withSlot(() => {
     // Over the budget (or paused after a 429): no request, the card stays flat.
     if (!takeBudget(Date.now())) {
       return Promise.reject(new ApiError(429, 'Photo lookups paused'));
     }
-    return apiRequest<DestinationImage>(`/destinations/image?${params.toString()}`, { token });
+    return apiRequest<DestinationImage>(`/destinations/image?${query}`, { token });
   }).catch((err: unknown) => {
     if (err instanceof ApiError && err.status === 429) pausedUntil = Date.now() + MINUTE_MS;
     if (!(err instanceof ApiError && err.status === 404)) cache.delete(k);
