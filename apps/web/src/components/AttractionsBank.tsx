@@ -10,6 +10,19 @@ import {
 } from '../i18n/trip-labels';
 import { formatDistance, formatRating, formatRatingCount } from '../utils/format';
 import { filterPlaces, mapsUrl } from '../utils/places';
+import {
+  BANK_FILTER_TEXTS,
+  countBy,
+  filterByRating,
+  isBankSort,
+  isMinRating,
+  MIN_RATING_OPTIONS,
+  passesMinRating,
+  SORT_OPTIONS,
+  sortPlaces,
+  type BankSort,
+  type MinRating,
+} from '../utils/bank-filters';
 import { CategoryDot } from './CategoryDot';
 import { DraggablePlace } from './schedule/DraggablePlace';
 import { ScheduleButton, ScheduledBadge } from './schedule/ScheduleButton';
@@ -55,15 +68,6 @@ function mergePlaces(current: readonly Place[], extra: readonly Place[]): Place[
   );
 }
 
-/** Best rated first; places without a rating last; then more ratings, then nearer. */
-function byRating(a: Place, b: Place): number {
-  const ratingDiff = (b.rating ?? -1) - (a.rating ?? -1);
-  if (ratingDiff !== 0) return ratingDiff;
-  const countDiff = (b.userRatingCount ?? 0) - (a.userRatingCount ?? 0);
-  if (countDiff !== 0) return countDiff;
-  return a.distanceMeters - b.distanceMeters;
-}
-
 type PlacesState =
   | { status: 'loading' }
   /** hidden: how many places the server left out because they failed verification. */
@@ -72,24 +76,6 @@ type PlacesState =
 
 /** Interest order from the form groups; categories we don't know go last. */
 const CATEGORY_ORDER = interestGroups.flatMap((group) => group.interests);
-
-/** [key, count] pairs for the keys `keyOf` gives, in `order` (unknown keys last). */
-function countBy(
-  places: readonly Place[],
-  keyOf: (place: Place) => string | undefined,
-  order: readonly string[],
-): [string, number][] {
-  const counts = new Map<string, number>();
-  for (const place of places) {
-    const key = keyOf(place);
-    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  const rank = (key: string) => {
-    const index = order.indexOf(key);
-    return index === -1 ? order.length : index;
-  };
-  return [...counts.entries()].sort(([a], [b]) => rank(a) - rank(b));
-}
 
 function errorMessage(err: unknown): string {
   if (err instanceof ApiError && err.status === 400) return 'לטיול הזה אין עדיין קואורדינטות';
@@ -103,13 +89,17 @@ type Props = { token: string; tripId: string };
 export function AttractionsBank({ token, tripId }: Props) {
   const { logout } = useAuth();
   const radiusId = useId();
+  const minRatingId = useId();
+  const sortId = useId();
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
   const [category, setCategory] = useState<string>(ALL);
   const [subcategory, setSubcategory] = useState<string>(ALL);
   const [shown, setShown] = useState(PAGE_SIZE);
   /** The place whose details window is open (details load only when a card is opened). */
   const [openPlace, setOpenPlace] = useState<Place | null>(null);
-  const [sortByRating, setSortByRating] = useState(false);
+  /** Client-side only, over the loaded places (no request); reset with the trip (keyed). */
+  const [minRating, setMinRating] = useState<MinRating>(ALL);
+  const [sort, setSort] = useState<BankSort>('default');
   const [state, setState] = useState<PlacesState>({ status: 'loading' });
   const [cuisineStatus, setCuisineStatus] = useState<CuisineStatus>('idle');
   const cuisineAbortRef = useRef<AbortController | null>(null);
@@ -195,20 +185,25 @@ export function AttractionsBank({ token, tripId }: Props) {
     else if (state.status === 'error') reportBankPlaces(null);
   }, [state, reportBankPlaces]);
 
-  // Counts are over all loaded places (not the filtered list).
+  // The rating filter is offered only when the server sent ratings.
+  const hasRatings = places.some((place) => place.rating !== undefined);
+  const activeMinRating: MinRating = hasRatings ? minRating : ALL;
+  const rated = useMemo(() => filterByRating(places, activeMinRating), [places, activeMinRating]);
+
+  // Chips come from all loaded places; their counts follow the rating filter.
   const categories = useMemo(
-    () => countBy(places, (place) => place.category, CATEGORY_ORDER),
-    [places],
+    () => countBy(places, (place) => place.category, CATEGORY_ORDER, rated),
+    [places, rated],
   );
-  const subcategories = useMemo(
-    () =>
-      countBy(
-        places.filter((place) => place.category === RESTAURANTS),
-        (place) => place.subcategory,
-        RESTAURANT_SUBCATEGORY_ORDER,
-      ),
-    [places],
-  );
+  const subcategories = useMemo(() => {
+    const isRestaurant = (place: Place) => place.category === RESTAURANTS;
+    return countBy(
+      places.filter(isRestaurant),
+      (place) => place.subcategory,
+      RESTAURANT_SUBCATEGORY_ORDER,
+      rated.filter(isRestaurant),
+    );
+  }, [places, rated]);
 
   // A picked chip that has no places at the new radius falls back to "all".
   const activeCategory =
@@ -218,14 +213,12 @@ export function AttractionsBank({ token, tripId }: Props) {
   const activeSubcategory =
     showSubcategories && subcategories.some(([key]) => key === subcategory) ? subcategory : ALL;
   const filtered = filterPlaces(
-    places,
+    rated,
     activeCategory,
     activeCategory === RESTAURANTS ? activeSubcategory : undefined,
   );
-  // Sorting by rating is offered only when the server sent ratings; the list is by distance otherwise.
-  const hasRatings = places.some((place) => place.rating !== undefined);
-  const ratingSortActive = hasRatings && sortByRating;
-  const visible = ratingSortActive ? [...filtered].sort(byRating) : filtered;
+  const activeSort: BankSort = !hasRatings && sort === 'rating' ? 'default' : sort;
+  const visible = sortPlaces(filtered, activeSort);
   const restaurantCount = categories.find(([key]) => key === RESTAURANTS)?.[1] ?? 0;
   const showsGoogleContent = places.some((place) => place.source === 'google');
 
@@ -241,11 +234,17 @@ export function AttractionsBank({ token, tripId }: Props) {
     return () => window.clearTimeout(timer);
   }, [highlightId]);
 
-  /** Shows the card of `placeId`: all categories, enough pages, then highlight. */
+  /**
+   * Shows the card of `placeId`: all categories, enough pages, then highlight. A place the
+   * rating filter hides (e.g. a new place with no rating) clears the filter first.
+   */
   function reveal(placeId: string, list: readonly Place[]) {
     setCategory(ALL);
     setSubcategory(ALL);
-    const ordered = ratingSortActive ? [...list].sort(byRating) : list;
+    const target = list.find((place) => place.id === placeId);
+    const min = target && !passesMinRating(target, activeMinRating) ? ALL : activeMinRating;
+    if (min !== activeMinRating) setMinRating(ALL);
+    const ordered = sortPlaces(filterByRating(list, min), activeSort);
     const index = ordered.findIndex((place) => place.id === placeId);
     if (index >= 0) setShown((current) => shownToReveal(index, current, PAGE_SIZE));
     setHighlightId(placeId);
@@ -314,20 +313,6 @@ export function AttractionsBank({ token, tripId }: Props) {
           בנק אטרקציות
         </h2>
         <div className="bank-controls">
-          {state.status === 'ready' && hasRatings && (
-            <button
-              type="button"
-              className="bank-chip bank-sort"
-              aria-pressed={ratingSortActive}
-              onClick={() => {
-                setSortByRating((current) => !current);
-                setShown(PAGE_SIZE);
-              }}
-            >
-              <StarIcon size={14} />
-              מיון לפי דירוג
-            </button>
-          )}
           <div className="bank-radius">
             <label htmlFor={radiusId}>רדיוס מהמלון</label>
             <select
@@ -379,6 +364,60 @@ export function AttractionsBank({ token, tripId }: Props) {
       )}
 
       {state.status === 'ready' && places.length > 0 && (
+        <div className="bank-filters" role="group" aria-label="סינון ומיון">
+          {hasRatings && (
+            <div className="bank-filter">
+              <span className="bank-filter-label">
+                <label htmlFor={minRatingId}>{BANK_FILTER_TEXTS.minRating}</label>
+                <BadgeTooltip
+                  className="bank-filter-help"
+                  text={BANK_FILTER_TEXTS.minRatingTooltip}
+                >
+                  <HelpCircleIcon size={14} />
+                  <span className="sr-only">הסבר על דירוג מינימלי</span>
+                </BadgeTooltip>
+              </span>
+              <select
+                id={minRatingId}
+                value={activeMinRating}
+                onChange={(e) => {
+                  if (isMinRating(e.target.value)) setMinRating(e.target.value);
+                  setShown(PAGE_SIZE);
+                }}
+              >
+                {MIN_RATING_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="bank-filter">
+            <span className="bank-filter-label">
+              <label htmlFor={sortId}>{BANK_FILTER_TEXTS.sort}</label>
+            </span>
+            <select
+              id={sortId}
+              value={activeSort}
+              onChange={(e) => {
+                if (isBankSort(e.target.value)) setSort(e.target.value);
+                setShown(PAGE_SIZE);
+              }}
+            >
+              {SORT_OPTIONS.filter((option) => hasRatings || option.value !== 'rating').map(
+                (option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ),
+              )}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {state.status === 'ready' && places.length > 0 && (
         <div className="bank-chips" role="group" aria-label="סינון לפי קטגוריה">
           <button
             type="button"
@@ -386,7 +425,7 @@ export function AttractionsBank({ token, tripId }: Props) {
             aria-pressed={activeCategory === ALL}
             onClick={() => selectCategory(ALL)}
           >
-            הכול <span className="bank-chip-count">{places.length}</span>
+            הכול <span className="bank-chip-count">{rated.length}</span>
           </button>
           {categories.map(([key, count]) => (
             <button
@@ -464,6 +503,10 @@ export function AttractionsBank({ token, tripId }: Props) {
 
         {state.status === 'ready' && places.length === 0 && (
           <p className="bank-empty">לא נמצאו מקומות ברדיוס הזה</p>
+        )}
+
+        {state.status === 'ready' && places.length > 0 && visible.length === 0 && (
+          <p className="bank-empty">{BANK_FILTER_TEXTS.noneMatch}</p>
         )}
 
         {state.status === 'ready' && visible.length > 0 && (

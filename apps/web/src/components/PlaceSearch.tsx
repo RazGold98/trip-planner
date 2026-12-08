@@ -13,7 +13,7 @@ import {
   searchStateFor,
   type SearchState,
 } from '../utils/place-search';
-import { CloseIcon, SearchIcon, StarIcon } from './icons/Icons';
+import { CloseIcon, SearchIcon, SmileIcon, StarIcon } from './icons/Icons';
 
 type RowStatus = { kind: 'adding' } | { kind: 'error'; message: string };
 
@@ -128,6 +128,7 @@ export function PlaceSearch({ token, tripId, onAdded, onShowInBank, onUnauthoriz
       >
         <label htmlFor={inputId} className="place-search-label">
           {SEARCH_TEXTS.label}
+          <SmileIcon size={16} className="place-search-label-icon" />
         </label>
         <div className="place-search-row">
           <span className="place-search-field">

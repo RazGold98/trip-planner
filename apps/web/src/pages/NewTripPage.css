@@ -39,6 +39,36 @@
   color: var(--color-text-muted);
 }
 
+/* The optional flight times: side by side, stacked on narrow screens. */
+.trip-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+}
+
+.trip-time-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.trip-time-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.trip-time-help:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 1px;
+}
+
 .trip-field input,
 .trip-field textarea {
   font: inherit;

@@ -14,6 +14,8 @@ import type { TripDay } from '../../utils/trip-days';
 type Props = {
   /** The button's content. */
   children: ReactNode;
+  /** The button's id (to focus it from outside). */
+  id?: string;
   /** The button's accessible name, when its content is not enough. */
   ariaLabel?: string;
   className: string;
@@ -30,6 +32,7 @@ type Props = {
  * portal (no scrolling list can clip it); arrows move, Enter picks, Escape or Tab closes.
  */
 export function DayMenu({
+  id,
   children,
   ariaLabel,
   className,
@@ -112,6 +115,7 @@ export function DayMenu({
     <>
       <button
         ref={buttonRef}
+        id={id}
         type="button"
         className={className}
         aria-label={ariaLabel}

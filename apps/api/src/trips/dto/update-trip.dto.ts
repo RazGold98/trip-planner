@@ -10,20 +10,23 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
 } from 'class-validator';
 import {
   TRIP_INTERESTS,
   TRIP_NOTES_MAX_LENGTH,
   TRIP_PURPOSES,
+  TRIP_TIME_PATTERN,
   type TripInterest,
   type TripPurpose,
 } from '../trip-options';
-import { mapLegacyInterests, trim } from './create-trip.dto';
+import { emptyToNull, mapLegacyInterests, trim } from './create-trip.dto';
 
 /**
  * Body of PATCH /trips/:id. Same fields and rules as CreateTripDto, all optional.
- * For hotelAddress, googlePlaceId and notes, an empty string or null removes the value.
+ * For hotelAddress, googlePlaceId, notes, arrivalTime and departureTime, an empty string
+ * or null removes the value.
  * Keep in sync with CreateTripDto (no @nestjs/mapped-types in this project).
  */
 export class UpdateTripDto {
@@ -91,4 +94,16 @@ export class UpdateTripDto {
   @IsString()
   @MaxLength(TRIP_NOTES_MAX_LENGTH)
   notes?: string | null;
+
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @Matches(TRIP_TIME_PATTERN, { message: 'arrivalTime must be HH:mm' })
+  arrivalTime?: string | null;
+
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @Matches(TRIP_TIME_PATTERN, { message: 'departureTime must be HH:mm' })
+  departureTime?: string | null;
 }

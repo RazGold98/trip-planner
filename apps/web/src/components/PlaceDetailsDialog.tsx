@@ -224,7 +224,7 @@ export function PlaceDetailsDialog({ tripId, place, mapUrl, onClose }: Props) {
         </div>
 
         <footer className="pd-actions">
-          <ScheduleButton place={place} className="pd-schedule" primary />
+          <ScheduleButton place={place} className="pd-schedule" />
           <a
             className="btn btn-secondary"
             href={details?.googleMapsUri ?? mapUrl}

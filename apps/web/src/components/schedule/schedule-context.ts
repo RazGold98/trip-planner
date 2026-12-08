@@ -6,6 +6,9 @@ import type { TripDay } from '../../utils/trip-days';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
+/** How a save went: saved, replaced by a newer plan from the server (409), or failed. */
+export type SaveOutcome = 'ok' | 'conflict' | 'error';
+
 /** Why a scheduled place has no card data: closed on Google, or it could not be loaded. */
 export type MissingReason = 'unavailable' | 'failed';
 
@@ -58,6 +61,13 @@ export type ScheduleContextValue = {
   reportBankPlaces: (places: readonly Place[] | null) => void;
   /** What is being dragged now (for highlights). */
   dragging: DragData | null;
+  /**
+   * Replaces the whole schedule ("בנה לי לוז", its undo and re-roll) and saves it now
+   * through the normal save (PUT with the version check). Unsent edits are saved first.
+   */
+  replaceAll: (items: ScheduleEntry[], places?: readonly Place[]) => Promise<SaveOutcome>;
+  /** +1 on every edit by the user (not on loads, saves or replaceAll). */
+  editSeq: number;
   /** Saves unsent changes now; true when everything is saved. */
   saveNow: () => Promise<boolean>;
   /** A short message as a toast (also read by screen readers). */

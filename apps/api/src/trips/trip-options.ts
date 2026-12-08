@@ -77,3 +77,6 @@ export function normalizeInterests(values: readonly string[]): string[] {
 }
 
 export const TRIP_NOTES_MAX_LENGTH = 500;
+
+/** "HH:mm", 00:00 to 23:59 (flight times on the trip). */
+export const TRIP_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;

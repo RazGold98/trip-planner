@@ -20,6 +20,8 @@ import { LocationService } from './location.service';
 import { TripLocation, TripLocationSchema } from './trip-location.schema';
 import { Trip, TripSchema } from './trip.schema';
 import { TripsController } from './trips.controller';
+import { ScheduleGeneratorService } from '../schedule-generator/schedule-generator.service';
+import { TripBankService } from './trip-bank.service';
 import { TripsService } from './trips.service';
 
 @Module({
@@ -48,6 +50,8 @@ import { TripsService } from './trips.service';
     },
     PlaceSearchService,
     CustomPlacesService,
+    TripBankService,
+    ScheduleGeneratorService,
   ],
   exports: [TripsService, LocationService],
 })

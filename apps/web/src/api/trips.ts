@@ -15,6 +15,10 @@ export type Trip = {
   purposes: string[];
   interests: string[];
   notes?: string;
+  /** Optional landing time on the first day ("HH:mm"). */
+  arrivalTime?: string;
+  /** Optional flight-home time on the last day ("HH:mm"). */
+  departureTime?: string;
   createdAt: string;
 };
 
@@ -33,11 +37,13 @@ export type CreateTripBody = {
   purposes: string[];
   interests: string[];
   notes?: string;
+  arrivalTime?: string;
+  departureTime?: string;
 };
 
 /**
- * Body for PATCH /trips/:id: any CreateTripBody fields. For hotelAddress, googlePlaceId
- * and notes, an empty string removes the stored value.
+ * Body for PATCH /trips/:id: any CreateTripBody fields. For hotelAddress, googlePlaceId,
+ * notes, arrivalTime and departureTime, an empty string removes the stored value.
  */
 export type UpdateTripBody = Partial<CreateTripBody>;
 

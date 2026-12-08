@@ -7,6 +7,11 @@ import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { LocationService } from '../trips/location.service';
 import { TripsService } from '../trips/trips.service';
+import { GenerateScheduleDto } from '../schedule-generator/dto/generate-schedule.dto';
+import {
+  type GenerateResponse,
+  ScheduleGeneratorService,
+} from '../schedule-generator/schedule-generator.service';
 import { ResolvePlacesDto, SaveScheduleDto } from './dto/save-schedule.dto';
 import { type ResolveResult, ScheduleResolveService } from './schedule-resolve.service';
 import { ScheduleService, type ScheduleView } from './schedule.service';
@@ -20,7 +25,26 @@ export class ScheduleController {
     private readonly schedules: ScheduleService,
     private readonly resolver: ScheduleResolveService,
     private readonly locations: LocationService,
+    private readonly generator: ScheduleGeneratorService,
   ) {}
+
+  /**
+   * "בנה לי לוז": a full schedule from the bank (deterministic for a seed; random seed when
+   * none is sent). Does NOT save: the page applies it with PUT /schedule. 422
+   * NOT_ENOUGH_PLACES when the bank has fewer than 3 places; 503 at Google's daily cap.
+   */
+  @Post(':id/schedule/generate')
+  @HttpCode(200)
+  @UseGuards(UserThrottlerGuard)
+  @OnlyThrottle('generate')
+  async generate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: GenerateScheduleDto,
+  ): Promise<GenerateResponse> {
+    const trip = await this.trips.findOneForUser(user.id, id);
+    return this.generator.generate(trip, dto);
+  }
 
   /** The saved plan. No Google request: place data only from the server's memory. */
   @Get(':id/schedule')

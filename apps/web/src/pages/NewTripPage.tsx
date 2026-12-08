@@ -15,7 +15,10 @@ import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
 import { HotelAutocomplete, type SelectedHotel } from '../components/HotelAutocomplete';
 import { groupInterests, interestLabel, purposeLabel } from '../i18n/trip-labels';
+import { BadgeTooltip } from '../components/BadgeTooltip';
+import { HelpCircleIcon } from '../components/icons/Icons';
 import { formatErrorMessage } from '../utils/errors';
+import { checkFlightTimes, FLIGHT_TEXTS } from '../utils/flight-times';
 import './NewTripPage.css';
 
 const NOTES_MAX_LENGTH = 500;
@@ -51,6 +54,8 @@ function toUpdateBody(body: CreateTripBody): UpdateTripBody {
     hotelAddress: body.hotelAddress ?? '',
     notes: body.notes ?? '',
     googlePlaceId: body.googlePlaceId ?? '',
+    arrivalTime: body.arrivalTime ?? '',
+    departureTime: body.departureTime ?? '',
   };
 }
 
@@ -152,6 +157,8 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
   const [purposes, setPurposes] = useState<string[]>(initialTrip?.purposes ?? []);
   const [interests, setInterests] = useState<string[]>(initialTrip?.interests ?? []);
   const [notes, setNotes] = useState(initialTrip?.notes ?? '');
+  const [arrivalTime, setArrivalTime] = useState(initialTrip?.arrivalTime ?? '');
+  const [departureTime, setDepartureTime] = useState(initialTrip?.departureTime ?? '');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -194,6 +201,11 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
       setError('יש לבחור לפחות מטרה אחת');
       return;
     }
+    const times = checkFlightTimes(arrivalTime, departureTime, startDate, endDate);
+    if (!times.ok) {
+      setError(times.message);
+      return;
+    }
 
     const body: CreateTripBody = {
       destinationCity: destinationCity.trim(),
@@ -208,6 +220,8 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
     if (trimmedAddress) body.hotelAddress = trimmedAddress;
     const trimmedNotes = notes.trim();
     if (trimmedNotes) body.notes = trimmedNotes;
+    if (arrivalTime.trim()) body.arrivalTime = arrivalTime.trim();
+    if (departureTime.trim()) body.departureTime = departureTime.trim();
     if (selectedHotel) {
       body.googlePlaceId = selectedHotel.placeId;
       body.lat = selectedHotel.lat;
@@ -342,6 +356,49 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
                 onChange={(e) => setEndDate(e.target.value)}
                 disabled={submitting}
               />
+            </div>
+
+            <div className="trip-times">
+              <div className="trip-field">
+                <span className="trip-time-label">
+                  <label htmlFor="arrivalTime">
+                    {FLIGHT_TEXTS.arrival} <span className="trip-optional">(לא חובה)</span>
+                  </label>
+                  <BadgeTooltip className="trip-time-help" text={FLIGHT_TEXTS.tooltip}>
+                    <HelpCircleIcon size={15} />
+                    <span className="sr-only">למה זה עוזר</span>
+                  </BadgeTooltip>
+                </span>
+                <input
+                  id="arrivalTime"
+                  name="arrivalTime"
+                  type="time"
+                  step={300}
+                  value={arrivalTime}
+                  onChange={(e) => setArrivalTime(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+              <div className="trip-field">
+                <span className="trip-time-label">
+                  <label htmlFor="departureTime">
+                    {FLIGHT_TEXTS.departure} <span className="trip-optional">(לא חובה)</span>
+                  </label>
+                  <BadgeTooltip className="trip-time-help" text={FLIGHT_TEXTS.tooltip}>
+                    <HelpCircleIcon size={15} />
+                    <span className="sr-only">למה זה עוזר</span>
+                  </BadgeTooltip>
+                </span>
+                <input
+                  id="departureTime"
+                  name="departureTime"
+                  type="time"
+                  step={300}
+                  value={departureTime}
+                  onChange={(e) => setDepartureTime(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
             </div>
 
             {optionsState.status === 'loading' && (

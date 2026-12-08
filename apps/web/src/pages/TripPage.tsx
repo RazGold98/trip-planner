@@ -112,7 +112,7 @@ function TripView({ id }: { id: string }) {
             <div className="trip-layout">
               <div className="trip-main">
                 <TripDetails trip={state.trip} />
-                <AttractionsBank token={token} tripId={state.trip._id} />
+                <AttractionsBank key={state.trip._id} token={token} tripId={state.trip._id} />
               </div>
               <ScheduleDock tripId={state.trip._id} />
             </div>

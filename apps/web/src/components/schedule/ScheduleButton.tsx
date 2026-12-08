@@ -1,64 +1,179 @@
+import { useEffect, useId, useRef, type FocusEvent, type KeyboardEvent } from 'react';
 import type { Place } from '../../api/trips';
 import { dayCounts, placeKey } from '../../utils/schedule';
+import {
+  REMOVE_CONFIRM_MS,
+  REMOVE_CONFIRM_TEXTS,
+  SCHEDULE_BUTTON_TEXTS,
+  scheduleButtonState,
+  type CancelReason,
+  type RemoveConfirmEvent,
+} from '../../utils/schedule-button';
 import { PlusIcon } from '../icons/Icons';
 import { DayMenu } from './DayMenu';
+import { dispatchRemoveConfirm, useRemoveConfirm } from './remove-confirm-store';
 import { useSchedule } from './schedule-context';
 
-/** "הוסף ליום" (pick a day), or "הסר מהלוז" when the place is already in the schedule. */
-export function ScheduleButton({
-  place,
-  className = '',
-  primary = false,
-}: {
-  place: Place;
-  className?: string;
-  /** A solid black pill (the details window); otherwise a black outline pill. */
-  primary?: boolean;
-}) {
-  const look = primary ? 'btn-primary' : 'btn-secondary';
+/**
+ * A green "הוסף ליום" (pick a day), or a black "הסר מהלוז" when the place is already in
+ * the schedule. "הסר מהלוז" first asks "להסיר מהלוז?" inline; only "כן, הסר" removes, through
+ * the schedule's normal save (autosave, version check).
+ */
+export function ScheduleButton({ place, className = '' }: { place: Place; className?: string }) {
   const schedule = useSchedule();
-  const day = schedule.dayOf(place.id);
-  const ready = schedule.status === 'ready' && schedule.days.length > 0;
+  const owner = useId();
+  const buttonId = useId();
+  const questionId = useId();
+  const confirm = useRemoveConfirm();
+  const groupRef = useRef<HTMLDivElement>(null);
+  const yesRef = useRef<HTMLButtonElement>(null);
+  /** Focus the button (by id) after the next render: cancel, or after removing. */
+  const focusButtonRef = useRef(false);
 
-  if (day !== undefined) {
+  const state = scheduleButtonState(
+    schedule.dayOf(place.id),
+    schedule.status,
+    schedule.days.length,
+  );
+  const confirming = state.kind === 'remove' && confirm?.owner === owner;
+
+  /** Runs one confirmation step and acts on its result. */
+  function step(event: RemoveConfirmEvent) {
+    // Was focus inside the question? (A timeout moves it back only then.)
+    const hadFocus = groupRef.current?.contains(document.activeElement) ?? false;
+    const result = dispatchRemoveConfirm(event);
+    if (result.remove) {
+      focusButtonRef.current = true;
+      schedule.remove(placeKey(result.remove));
+    } else if (result.restoreFocus && (!result.timedOut || hadFocus)) {
+      focusButtonRef.current = true;
+    }
+  }
+
+  const cancel = (reason: CancelReason) => step({ type: 'cancel', owner, reason });
+
+  // Every render: return focus to the button once it is back (it is a new element).
+  useEffect(() => {
+    if (!focusButtonRef.current || confirming) return;
+    focusButtonRef.current = false;
+    document.getElementById(buttonId)?.focus();
+  });
+
+  // While asking: focus "כן, הסר", close after 5 seconds or on a click elsewhere.
+  useEffect(() => {
+    if (!confirming) return;
+    yesRef.current?.focus();
+    const timer = window.setTimeout(
+      () => step({ type: 'tick', now: Date.now() }),
+      REMOVE_CONFIRM_MS,
+    );
+    const onPointerDown = (event: PointerEvent) => {
+      if (!groupRef.current?.contains(event.target as Node)) cancel('outside');
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+    // Only when the question opens or closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirming]);
+
+  // The place left the schedule another way (the panel, another device): drop the question.
+  const staleQuestion = state.kind !== 'remove' && confirm?.owner === owner;
+  useEffect(() => {
+    if (staleQuestion) dispatchRemoveConfirm({ type: 'cancel', owner, reason: 'blur' });
+  }, [staleQuestion, owner]);
+
+  // A button that goes away (dialog closed, place removed elsewhere) drops its question.
+  useEffect(
+    () => () => void dispatchRemoveConfirm({ type: 'cancel', owner, reason: 'blur' }),
+    [owner],
+  );
+
+  if (state.kind === 'remove' && confirming) {
+    return (
+      <div
+        ref={groupRef}
+        className={`bank-remove-confirm sp-remove-confirm ${className}`}
+        role="group"
+        aria-labelledby={questionId}
+        onPointerDown={(event) => event.stopPropagation()} // no card drag from here
+        onMouseDown={(event) => event.preventDefault()} // keep focus (Safari) while clicking
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key !== 'Escape') return;
+          // The details window must not close on this Escape.
+          event.stopPropagation();
+          event.preventDefault();
+          cancel('escape');
+        }}
+        onBlur={(event: FocusEvent) => {
+          const next = event.relatedTarget as Node | null;
+          if (next && groupRef.current?.contains(next)) return;
+          // Leaving the window (another app, another tab) is not leaving the card.
+          if (!next && !document.hasFocus()) return;
+          cancel('blur');
+        }}
+      >
+        {/* Focus lands on "כן, הסר" inside this labelled group, so the question is read first. */}
+        <span id={questionId}>{REMOVE_CONFIRM_TEXTS.question}</span>
+        <button
+          ref={yesRef}
+          type="button"
+          className="bank-chip bank-chip-solid"
+          aria-label={`${REMOVE_CONFIRM_TEXTS.yes}: ${place.name}`}
+          onClick={() => step({ type: 'confirm', owner })}
+        >
+          {REMOVE_CONFIRM_TEXTS.yes}
+        </button>
+        <button type="button" className="bank-chip" onClick={() => cancel('button')}>
+          {REMOVE_CONFIRM_TEXTS.no}
+        </button>
+      </div>
+    );
+  }
+
+  if (state.kind === 'remove') {
     return (
       <button
+        id={buttonId}
         type="button"
-        className={`btn btn-sm ${look} sp-add ${className}`}
-        aria-label={`הסר את ${place.name} מהלוז`}
-        onClick={() => schedule.remove(placeKey(place.id))}
+        className={`btn btn-sm sp-add sp-add-remove ${className}`}
+        aria-label={SCHEDULE_BUTTON_TEXTS.removeLabel(place.name, state.dayIndex)}
+        onClick={() => step({ type: 'open', owner, placeId: place.id, now: Date.now() })}
       >
-        הסר מהלוז
+        {SCHEDULE_BUTTON_TEXTS.remove}
       </button>
     );
   }
 
-  // A one-day trip has nothing to pick.
-  if (ready && schedule.days.length === 1) {
+  if (state.kind === 'add-direct') {
     return (
       <button
+        id={buttonId}
         type="button"
-        className={`btn btn-sm ${look} sp-add ${className}`}
-        aria-label={`הוסף את ${place.name} ללוז`}
+        className={`btn btn-sm sp-add sp-add-go ${className}`}
+        aria-label={SCHEDULE_BUTTON_TEXTS.addLabel(place.name)}
         onClick={() => schedule.add(place, 0)}
       >
         <PlusIcon size={14} />
-        הוסף ליום
+        {SCHEDULE_BUTTON_TEXTS.add}
       </button>
     );
   }
 
   return (
     <DayMenu
-      className={`btn btn-sm ${look} sp-add ${className}`}
-      ariaLabel={`הוסף את ${place.name} ליום בלוז`}
+      id={buttonId}
+      className={`btn btn-sm sp-add sp-add-go ${className}`}
+      ariaLabel={SCHEDULE_BUTTON_TEXTS.addMenuLabel(place.name)}
       days={schedule.days}
       counts={dayCounts(schedule.items, schedule.days.length)}
-      disabled={!ready}
+      disabled={state.disabled}
       onPick={(dayIndex) => schedule.add(place, dayIndex)}
     >
       <PlusIcon size={14} />
-      הוסף ליום
+      {SCHEDULE_BUTTON_TEXTS.add}
     </DayMenu>
   );
 }

@@ -11,6 +11,7 @@ import { ROOT_ENV_PATH } from './config/env.path';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { LlmModule } from './llm/llm.module';
+import { GENERATE_RATE_LIMIT_PER_MINUTE } from './schedule-generator/schedule-generator.service';
 import { TelegramModule } from './telegram/telegram.module';
 import { TripsModule } from './trips/trips.module';
 import { UsersModule } from './users/users.module';
@@ -52,6 +53,8 @@ import { UsersModule } from './users/users.module';
           // The bank's search box (a Google request on a cache miss) and adding / removing.
           { name: 'placeSearch', ttl: 60_000, limit: 10 },
           { name: 'customPlaces', ttl: 60_000, limit: 30 },
+          // "בנה לי לוז": 20 builds a minute per user.
+          { name: 'generate', ttl: 60_000, limit: GENERATE_RATE_LIMIT_PER_MINUTE },
         ],
         errorMessage: 'Too many attempts, try again in a minute',
       }),

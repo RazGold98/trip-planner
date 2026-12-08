@@ -31,7 +31,13 @@ export class TripsService {
     }
 
     // lat/lng are never stored on the Trip; they go to TripLocation (expires after 25 days).
-    const { lat: dtoLat, lng: dtoLng, ...tripFields } = dto;
+    const { lat: dtoLat, lng: dtoLng, arrivalTime, departureTime, ...rest } = dto;
+    // A time sent as null (none) is simply not stored.
+    const tripFields = {
+      ...rest,
+      ...(arrivalTime ? { arrivalTime } : {}),
+      ...(departureTime ? { departureTime } : {}),
+    };
     let lat = dtoLat;
     let lng = dtoLng;
     // Coordinates sent with the trip come from the hotel the user picked (Place Details).
@@ -160,7 +166,13 @@ export class TripsService {
 }
 
 /** Optional text fields that PATCH can clear with "" or null. */
-const CLEARABLE_FIELDS = new Set(['hotelAddress', 'googlePlaceId', 'notes']);
+const CLEARABLE_FIELDS = new Set([
+  'hotelAddress',
+  'googlePlaceId',
+  'notes',
+  'arrivalTime',
+  'departureTime',
+]);
 
 /** Fields that decide where the hotel is: a change means the stored location is stale. */
 const LOCATION_FIELDS = [

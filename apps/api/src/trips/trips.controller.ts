@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   NotFoundException,
   ServiceUnavailableException,
   Body,
@@ -30,14 +29,10 @@ import { DescriptionService, type DescriptionsResponse } from '../descriptions/d
 import { DescribePlacesDto } from '../descriptions/dto/describe-places.dto';
 import { templateDescription } from '../descriptions/template-description';
 import { TripPlacesMemory } from '../descriptions/trip-places.memory';
-import { CustomPlacesService } from '../custom-places/custom-places.service';
-import {
-  PersonalizedPlacesService,
-  type TripPlacesResponse,
-} from '../search-plan/personalized-places.service';
+import type { TripPlacesResponse } from '../search-plan/personalized-places.service';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
-import { LocationService } from './location.service';
+import { TripBankService } from './trip-bank.service';
 import { SearchPlacesQuery } from './dto/search-places.query';
 import { TRIP_INTERESTS, TRIP_PURPOSES } from './trip-options';
 import type { TripDocument } from './trip.schema';
@@ -48,12 +43,10 @@ import { TripsService } from './trips.service';
 export class TripsController {
   constructor(
     private readonly tripsService: TripsService,
-    private readonly personalizedPlaces: PersonalizedPlacesService,
-    private readonly locationService: LocationService,
+    private readonly bank: TripBankService,
     private readonly placeDetails: PlaceDetailsService,
     private readonly descriptions: DescriptionService,
     private readonly tripPlaces: TripPlacesMemory,
-    private readonly customPlaces: CustomPlacesService,
   ) {}
 
   /**
@@ -180,25 +173,13 @@ export class TripsController {
   ): Promise<TripPlacesResponse> {
     // Throws 404 if the trip doesn't exist or belongs to someone else.
     const trip = await this.tripsService.findOneForUser(user.id, id);
-
-    const location = await this.locationService.getOrResolve(trip);
-    if (!location) {
-      throw new BadRequestException('Trip has no coordinates yet');
-    }
-
-    const found = await this.personalizedPlaces.findPlaces(trip, {
-      lat: location.lat,
-      lng: location.lng,
+    const { places, filteredOut } = await this.bank.load(trip, {
       radiusMeters: query.radiusMeters,
       limit: query.limit,
       cuisines: query.cuisines,
     });
-    // The places the user added from the search box (not with the cuisine searches).
-    const result = query.cuisines
-      ? found
-      : await this.customPlaces.mergeIntoBank(trip, location, found);
-    // Remembered for the descriptions endpoint (memory only), with the template text.
-    this.tripPlaces.remember(id, result.places);
+    // With the template text.
+    const result = { places, filteredOut };
     return {
       ...result,
       places: result.places.map((place) => ({

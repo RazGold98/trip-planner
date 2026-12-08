@@ -52,6 +52,11 @@
   --color-warning: #92400e;
   --color-warning-soft: #fef7ec;
 
+  /* "הוסף ליום": one flat green (7.1:1 with white text, AAA) */
+  --color-add: #166534;
+  --color-add-hover: #14532d;
+  --color-add-contrast: #ffffff;
+
   /* Category dots in the attractions bank (one per interest group, desaturated) */
   --color-cat-sights: #6d5ba8;
   --color-cat-outdoors: #3f7d4e;

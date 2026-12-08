@@ -86,6 +86,26 @@ export class SearchPlanService {
     return promise;
   }
 
+  /**
+   * The stored plan only (MongoDB, never the LLM): null when there is none or it is out of
+   * date. Used by the schedule builder, which must not call the model.
+   */
+  async getStoredPlan(trip: SearchPlanTrip): Promise<PlanQuery[] | null> {
+    if (trip.interests.length === 0) return null;
+    try {
+      const stored = await this.plans
+        .findOne({ tripId: new Types.ObjectId(String(trip._id)) })
+        .lean()
+        .exec();
+      if (!stored || stored.inputHash !== searchPlanInputHash(trip) || !stored.queries.length) {
+        return null;
+      }
+      return stored.queries.map(({ interest, query }) => ({ interest, query }));
+    } catch {
+      return null;
+    }
+  }
+
   /** Forget a trip's plan (the trip was deleted). */
   async remove(tripId: Types.ObjectId | string): Promise<void> {
     await this.plans.deleteOne({ tripId: new Types.ObjectId(String(tripId)) }).exec();

@@ -13,6 +13,7 @@ export const THROTTLER_NAMES = [
   'telegramWebhook',
   'placeSearch',
   'customPlaces',
+  'generate',
 ] as const;
 export type ThrottlerName = (typeof THROTTLER_NAMES)[number];
 

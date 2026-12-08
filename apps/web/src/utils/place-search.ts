@@ -19,7 +19,7 @@ export const SEARCH_MIN_LENGTH = 2;
 export const SEARCH_MAX_LENGTH = 80;
 
 export const SEARCH_TEXTS = {
-  label: 'מכירים מקום ספציפי? חפשו אותו בשם',
+  label: 'מכירים מקום ספציפי? חפשו, בחרו והוסיפו לבנק',
   placeholder: 'למשל: Trattoria Da Enzo',
   button: 'חיפוש',
   searching: 'מחפשים…',

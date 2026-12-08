@@ -1,5 +1,6 @@
 import { apiRequest } from './request';
 import type { Place } from './trips';
+import type { BuildStats } from '../utils/build-schedule';
 import type { ScheduleEntry } from '../utils/schedule';
 
 /** One stored item; `place` is filled by the server when it still has the place in memory. */
@@ -49,6 +50,41 @@ export function conflictSchedule(data: unknown): ScheduleResponse | undefined {
     Array.isArray((schedule as ScheduleResponse).items)
     ? (schedule as ScheduleResponse)
     : undefined;
+}
+
+/** One item of a built schedule (the server's item shape; not saved yet). */
+export type GeneratedItem = {
+  itemId: string;
+  kind: 'place' | 'block';
+  placeId?: string;
+  blockType?: string;
+  title?: string;
+  dayIndex: number;
+  order: number;
+  time: string;
+};
+
+export type GenerateResponse = {
+  items: GeneratedItem[];
+  seed: number;
+  stats: BuildStats;
+  /** Card data for the chosen places. */
+  places: Place[];
+};
+
+/** "בנה לי לוז": a full schedule from the bank. Saves nothing (apply it with saveSchedule). */
+export function generateSchedule(
+  token: string,
+  tripId: string,
+  body: { seed?: number; excludePlaceIds?: string[] },
+  options: { signal?: AbortSignal } = {},
+) {
+  return apiRequest<GenerateResponse>(`/trips/${encodeURIComponent(tripId)}/schedule/generate`, {
+    token,
+    method: 'POST',
+    body,
+    signal: options.signal,
+  });
 }
 
 /** Names and details for scheduled places (at most 10 ids per call). */

@@ -59,11 +59,12 @@ import {
 import { tripDays } from '../../utils/trip-days';
 import { CategoryDot } from '../CategoryDot';
 import { BlockIcon } from './BlockIcon';
-import { AutosaveRunner, type SaveOutcome } from './autosave-runner';
+import { AutosaveRunner } from './autosave-runner';
 import {
   type DragData,
   type DropData,
   type MissingReason,
+  type SaveOutcome,
   type SaveStatus,
   ScheduleContext,
   type ScheduleContextValue,
@@ -157,6 +158,9 @@ export function ScheduleProvider({ token, trip, children }: Props) {
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [liveText, setLiveText] = useState('');
   const [dragging, setDragging] = useState<DragData | null>(null);
+  const [editSeq, setEditSeq] = useState(0);
+  /** How the latest save request went (read by replaceAll). */
+  const lastOutcomeRef = useRef<SaveOutcome | null>(null);
 
   /** A short calm message: shown as a toast and read by screen readers. */
   const notify = useCallback((text: string) => {
@@ -212,6 +216,7 @@ export function ScheduleProvider({ token, trip, children }: Props) {
           itemsRef.current = adoptItemIds(itemsRef.current, saved.items);
           setItems(itemsRef.current);
           session.learnPlaces(saved.items.flatMap((item) => (item.place ? [item.place] : [])));
+          lastOutcomeRef.current = 'ok';
           return 'ok';
         } catch (err) {
           if (err instanceof ApiError && err.status === 409) {
@@ -222,9 +227,11 @@ export function ScheduleProvider({ token, trip, children }: Props) {
                 .then(session.applyServer)
                 .catch(() => undefined);
             session.notify('הלוז עודכן ממקום אחר');
+            lastOutcomeRef.current = 'conflict';
             return 'conflict';
           }
           if (err instanceof ApiError && err.status === 401) session.logout();
+          lastOutcomeRef.current = 'error';
           return 'error';
         }
       },
@@ -368,9 +375,27 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     (next: ScheduleEntry[]) => {
       itemsRef.current = next;
       setItems(next);
+      setEditSeq((seq) => seq + 1);
       getRunner().change();
     },
     [getRunner],
+  );
+
+  const replaceAll = useCallback(
+    async (next: ScheduleEntry[], newPlaces: readonly Place[] = []): Promise<SaveOutcome> => {
+      // Unsent edits go out first, so the replace is based on the latest version.
+      if (!(await saveNow())) return 'error';
+      learnPlaces(newPlaces);
+      itemsRef.current = next;
+      setItems(next);
+      lastOutcomeRef.current = null;
+      getRunner().change();
+      const saved = await saveNow();
+      const outcome = lastOutcomeRef.current as SaveOutcome | null;
+      if (outcome === 'conflict') return 'conflict';
+      return saved && outcome === 'ok' ? 'ok' : 'error';
+    },
+    [getRunner, learnPlaces, saveNow],
   );
 
   const dayLabel = useCallback((dayIndex: number) => days[dayIndex]?.label ?? '', [days]);
@@ -560,6 +585,8 @@ export function ScheduleProvider({ token, trip, children }: Props) {
       items.find((item) => item.kind === 'place' && item.placeId === placeId)?.dayIndex,
     reportBankPlaces,
     dragging,
+    replaceAll,
+    editSeq,
     saveNow,
     notify,
   };

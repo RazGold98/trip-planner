@@ -13,6 +13,8 @@ export type PlacesRequest = {
   radiusMeters: number;
   limit: number;
   cuisines?: boolean;
+  /** Use only a plan already stored (never ask the LLM for one). Default false. */
+  storedPlanOnly?: boolean;
 };
 
 /**
@@ -70,7 +72,9 @@ export class PersonalizedPlacesService {
     request: PlacesRequest,
   ): Promise<PlaceSearchResult | null> {
     try {
-      const queries = await this.searchPlans.getPlan(trip);
+      const queries = request.storedPlanOnly
+        ? await this.searchPlans.getStoredPlan(trip)
+        : await this.searchPlans.getPlan(trip);
       if (!queries) return null;
       return await this.places.searchTextReport({
         lat: request.lat,

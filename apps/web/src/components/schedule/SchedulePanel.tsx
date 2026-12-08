@@ -19,10 +19,12 @@ import {
   MAX_NOTE_LENGTH,
   type ScheduleEntry,
 } from '../../utils/schedule';
+import { BUILD_TEXTS } from '../../utils/build-schedule';
 import { CategoryDot } from '../CategoryDot';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
 import { CalendarIcon, CloseIcon, NoteIcon, TrashIcon } from '../icons/Icons';
 import { BlockIcon } from './BlockIcon';
+import { BuildSchedule } from './BuildSchedule';
 import { DayMenu } from './DayMenu';
 import { TelegramReadyButton } from './TelegramReady';
 import { activitiesText } from './labels';
@@ -80,6 +82,8 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
           </button>
         </p>
       )}
+
+      {schedule.status === 'ready' && <BuildSchedule tripId={tripId} />}
 
       {schedule.status === 'loading' && (
         <div className="sp-body" role="status">
@@ -285,7 +289,8 @@ function DayList(props: {
     >
       {props.list.length === 0 ? (
         <p className="sp-empty">
-          גררו לכאן אטרקציות מהבנק או לחצו הוסף ליום. אפשר גם להוסיף בלוקים כמו מנוחה או הגעה מהשדה.
+          גררו לכאן אטרקציות מהבנק או לחצו הוסף ליום. אפשר גם להוסיף בלוקים כמו מנוחה או הגעה מהשדה.{' '}
+          {BUILD_TEXTS.emptyHint}
         </p>
       ) : (
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>

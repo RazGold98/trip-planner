@@ -5,6 +5,7 @@ import {
   TRIP_INTERESTS,
   TRIP_NOTES_MAX_LENGTH,
   TRIP_PURPOSES,
+  TRIP_TIME_PATTERN,
   type TripInterest,
   type TripPurpose,
 } from './trip-options';
@@ -71,6 +72,14 @@ export class Trip {
 
   @Prop({ trim: true, maxlength: TRIP_NOTES_MAX_LENGTH })
   notes?: string;
+
+  /** Optional: landing time on the first day ("HH:mm", local). Missing = 12:00 for the schedule builder. */
+  @Prop({ type: String, match: TRIP_TIME_PATTERN })
+  arrivalTime?: string;
+
+  /** Optional: the flight home on the last day ("HH:mm", local). Missing = 18:00 for the schedule builder. */
+  @Prop({ type: String, match: TRIP_TIME_PATTERN })
+  departureTime?: string;
 
   /**
    * Places added from the bank's search box (ids only, at most MAX_CUSTOM_PLACES, no

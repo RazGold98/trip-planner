@@ -6,7 +6,9 @@ import {
   initialAutosave,
 } from '../../utils/autosave';
 
-export type SaveOutcome = 'ok' | 'conflict' | 'error';
+import type { SaveOutcome } from './schedule-context';
+
+export type { SaveOutcome };
 
 /**
  * Runs the pure autosave machine: owns the debounce timer and sends one save at a time.

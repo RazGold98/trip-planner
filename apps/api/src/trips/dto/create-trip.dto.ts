@@ -10,6 +10,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
 } from 'class-validator';
 import {
@@ -18,6 +19,7 @@ import {
   TRIP_INTERESTS,
   TRIP_NOTES_MAX_LENGTH,
   TRIP_PURPOSES,
+  TRIP_TIME_PATTERN,
   type TripInterest,
   type TripPurpose,
 } from '../trip-options';
@@ -30,6 +32,9 @@ export const trim = ({ value }: TransformFnParams): unknown =>
  * Maps removed interest values (e.g. fine_dining) to current ones, so old clients still work.
  * Only duplicates created by that mapping are dropped; real duplicates still fail @ArrayUnique.
  */
+/** An empty time ("") means no time (null). */
+export const emptyToNull = ({ value }: TransformFnParams): unknown => (value === '' ? null : value);
+
 export const mapLegacyInterests = ({ value }: TransformFnParams): unknown => {
   if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) return value;
   const hasLegacy = value.some(isLegacyInterest);
@@ -97,4 +102,18 @@ export class CreateTripDto {
   @IsString()
   @MaxLength(TRIP_NOTES_MAX_LENGTH)
   notes?: string;
+
+  /** Optional landing time on the first day, "HH:mm" (null or "" = none). */
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @Matches(TRIP_TIME_PATTERN, { message: 'arrivalTime must be HH:mm' })
+  arrivalTime?: string | null;
+
+  /** Optional flight-home time on the last day, "HH:mm" (null or "" = none). */
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @Matches(TRIP_TIME_PATTERN, { message: 'departureTime must be HH:mm' })
+  departureTime?: string | null;
 }

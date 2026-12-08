@@ -190,6 +190,28 @@ export function SearchIcon(props: IconProps) {
   );
 }
 
+/** Sparkles: "בנה לי לוז" (a schedule made for you). */
+export function SparklesIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M10 3.5 11.6 8.4 16.5 10 11.6 11.6 10 16.5 8.4 11.6 3.5 10 8.4 8.4Z" />
+      <path d="M18 14.5v5M15.5 17h5" />
+      <path d="M17.5 3.5v3M16 5h3" />
+    </Icon>
+  );
+}
+
+/** A small smiling face (search hint). */
+export function SmileIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M8.8 14a4 4 0 0 0 6.4 0" />
+      <path d="M9.3 9.6v.2M14.7 9.6v.2" />
+    </Icon>
+  );
+}
+
 export function CloseIcon(props: IconProps) {
   return (
     <Icon {...props}>

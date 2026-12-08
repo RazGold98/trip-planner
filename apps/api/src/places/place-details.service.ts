@@ -368,6 +368,15 @@ export class PlaceDetailsService {
   }
 
   /**
+   * The regular opening hours of a place whose details are already in the memory cache
+   * (someone opened it lately), else undefined. Never calls Google.
+   */
+  cachedPeriods(placeId: string, languageCode = DETAILS_LANGUAGE): HoursPeriod[] | undefined {
+    const periods = fresh(this.details, `${placeId}|${languageCode}`)?.value?.details.periods;
+    return periods?.length ? periods : undefined;
+  }
+
+  /**
    * A temporary address for photo `index` of a place whose details are in the memory
    * cache (else NOT_FOUND, no Google call).
    */

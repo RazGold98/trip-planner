@@ -50,18 +50,6 @@
   gap: var(--space-3);
 }
 
-.bank-sort {
-  min-height: 44px;
-}
-
-.bank-sort svg {
-  color: var(--color-highlight);
-}
-
-.bank-sort[aria-pressed='true'] svg {
-  color: currentColor;
-}
-
 .bank-radius {
   display: flex;
   flex-direction: column;
@@ -94,6 +82,74 @@
 }
 
 .bank-radius select:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
+}
+
+/* Rating filter and sort: a compact row of two selects above the chips. */
+.bank-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.bank-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bank-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.bank-filter-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* A comfortable tap target around a small icon. */
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.bank-filter-help:hover {
+  color: var(--color-ink);
+}
+
+.bank-filter-help:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 1px;
+}
+
+.bank-filter select {
+  font: inherit;
+  font-size: var(--font-size-sm);
+  min-height: 40px;
+  min-width: 140px;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
+}
+
+.bank-filter select:hover {
+  border-color: var(--color-accent);
+}
+
+.bank-filter select:focus-visible {
   outline: none;
   border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
@@ -528,7 +584,8 @@
     display: contents;
   }
 
-  .bank-place-footer .sp-add {
+  .bank-place-footer .sp-add,
+  .bank-place-footer .sp-remove-confirm {
     flex: 1 0 100%;
   }
 
@@ -543,6 +600,18 @@
   .bank-radius,
   .bank-radius select {
     width: 100%;
+  }
+
+  /* Phones: the two selects share one row. */
+  .bank-filter {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .bank-filter select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
   }
 
   .bank-list {
@@ -577,9 +646,18 @@
 }
 
 .place-search-label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-ink);
+}
+
+.place-search-label-icon {
+  flex-shrink: 0;
+  color: var(--color-add);
 }
 
 .place-search-row {
@@ -809,6 +887,22 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-ink);
+}
+
+/* "להסיר מהלוז?" (cards and the details window): touch-size buttons, "כן, הסר" solid black. */
+.sp-remove-confirm .bank-chip {
+  min-height: 44px;
+}
+
+.bank-chip-solid,
+.bank-chip-solid:hover {
+  color: var(--color-accent-contrast);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+.bank-chip-solid:hover {
+  background: var(--color-ink-hover);
 }
 
 .bank-place.is-highlighted {
