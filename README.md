@@ -2,6 +2,9 @@
 
 [![CI](https://github.com/RazGold98/trip-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/RazGold98/trip-planner/actions/workflows/ci.yml)
 
+https://trip-planner-phi-eight.vercel.app/
+
+
 A hotel-centered trip planner: pick your hotel, get real attractions around it from Google Maps, and build a day-by-day schedule.
 It comes with a Telegram trip-guide bot whose AI agent answers questions about the trip and proposes schedule changes, and applies them only after you approve.
 
