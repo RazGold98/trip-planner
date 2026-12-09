@@ -21,6 +21,7 @@ import {
 } from '../../utils/schedule';
 import { BUILD_TEXTS } from '../../utils/build-schedule';
 import { CategoryDot } from '../CategoryDot';
+import { focusDayMapEntry, useDayMapFocus } from '../daymap/day-map-store';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
 import { CalendarIcon, CloseIcon, NoteIcon, TrashIcon } from '../icons/Icons';
 import { BlockIcon } from './BlockIcon';
@@ -342,11 +343,21 @@ function ScheduleRow(props: {
   const noteId = useId();
   // A card dragged from the bank onto this row goes in before it.
   const showDropLine = isOver && schedule.dragging?.kind === 'bank';
+  // Picked on the day map: highlighted and brought into view.
+  const mapFocus = useDayMapFocus();
+  const mapPicked = mapFocus?.from === 'map' && mapFocus.key === key;
+  const rowRef = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    if (mapPicked) rowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [mapPicked, mapFocus?.seq]);
 
   return (
     <li
-      ref={setNodeRef}
-      className={`sp-row${item.kind === 'block' ? ' sp-row-block' : ''}${isDragging ? ' is-dragging' : ''}${showDropLine ? ' is-drop-target' : ''}`}
+      ref={(element) => {
+        setNodeRef(element);
+        rowRef.current = element;
+      }}
+      className={`sp-row${item.kind === 'block' ? ' sp-row-block' : ''}${isDragging ? ' is-dragging' : ''}${showDropLine ? ' is-drop-target' : ''}${mapPicked ? ' is-map-picked' : ''}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
       <div className="sp-row-main">
@@ -380,7 +391,11 @@ function ScheduleRow(props: {
               className="sp-name"
               dir="auto"
               aria-haspopup="dialog"
-              onClick={() => props.onOpen(place)}
+              onClick={() => {
+                // The day map (when shown) centers on it.
+                focusDayMapEntry(key, 'panel');
+                props.onOpen(place);
+              }}
             >
               {place.name}
             </button>

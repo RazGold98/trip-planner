@@ -131,6 +131,12 @@ describe('Places (e2e)', () => {
       expect(Math.max(...d)).toBeLessThanOrEqual(3000);
     });
 
+    it("returns the hotel's stored position as origin (for the day map)", async () => {
+      const tripId = await createTrip(userA);
+      const res = await getPlaces(userA, tripId).expect(200);
+      expect(res.body.origin).toEqual({ lat: FAKE_CENTER.lat, lng: FAKE_CENTER.lng });
+    });
+
     it('marks every item as source "fake" and verified false, with the expected shape', async () => {
       const tripId = await createTrip(userA);
       const res = await getPlaces(userA, tripId, { radiusMeters: 20000, limit: 50 }).expect(200);

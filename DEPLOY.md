@@ -108,9 +108,14 @@ Google key: Render has no fixed outbound IP, so restrict `GOOGLE_MAPS_SERVER_KEY
 Keep _Include files outside the Root Directory in the Build Step_ turned on (the default):
 the install runs at the repository root.
 
-No environment variables are needed on Vercel: the web app always calls the relative
-`/api`, and `apps/web/vercel.json` holds the `/api` rewrite, the SPA fallback (every other
-path serves `index.html`) and a few security headers.
+The web app always calls the relative `/api`, and `apps/web/vercel.json` holds the `/api`
+rewrite, the SPA fallback (every other path serves `index.html`) and a few security headers.
+
+One optional environment variable on Vercel: `VITE_GOOGLE_MAPS_BROWSER_KEY`, the browser
+key for the trip page's day map. Use a separate key from the API's `GOOGLE_MAPS_SERVER_KEY`,
+restricted to HTTP referrers (`http://localhost:5173/*` and your Vercel domain) and to the
+Maps JavaScript API only, with a daily quota cap. It is built into the bundle, so redeploy
+after changing it. Without it the day map card is not shown.
 
 ## 4. First production user
 

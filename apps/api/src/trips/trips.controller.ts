@@ -37,6 +37,7 @@ import { SearchPlacesQuery } from './dto/search-places.query';
 import { TRIP_INTERESTS, TRIP_PURPOSES } from './trip-options';
 import type { TripDocument } from './trip.schema';
 import { TripsService } from './trips.service';
+import type { LatLng } from '../places/geo';
 
 @Controller('trips')
 @UseGuards(JwtAuthGuard)
@@ -164,16 +165,18 @@ export class TripsController {
   /**
    * Places near the trip's hotel, filtered by the trip's interests, plus the places
    * found by the trip's search plan (marked `personalized`). Owner only.
+   * `origin` is the hotel's position from the stored TripLocation (same expiry), for the
+   * day map: nothing new is stored and no extra Google request is made for it.
    */
   @Get(':id/places')
   async findPlaces(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
     @Query() query: SearchPlacesQuery,
-  ): Promise<TripPlacesResponse> {
+  ): Promise<TripPlacesResponse & { origin: LatLng }> {
     // Throws 404 if the trip doesn't exist or belongs to someone else.
     const trip = await this.tripsService.findOneForUser(user.id, id);
-    const { places, filteredOut } = await this.bank.load(trip, {
+    const { places, filteredOut, origin } = await this.bank.load(trip, {
       radiusMeters: query.radiusMeters,
       limit: query.limit,
       cuisines: query.cuisines,
@@ -187,6 +190,7 @@ export class TripsController {
         description: templateDescription(place),
         descriptionSource: 'template' as const,
       })),
+      origin: { lat: origin.lat, lng: origin.lng },
     };
   }
 }

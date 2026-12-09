@@ -7,6 +7,7 @@ import { AppHeader } from '../components/AppHeader';
 import { AttractionsBank } from '../components/AttractionsBank';
 import { ScheduleDock } from '../components/schedule/ScheduleDock';
 import { ScheduleProvider } from '../components/schedule/ScheduleProvider';
+import { DayMap } from '../components/daymap/DayMap';
 import { DeleteTripButton } from '../components/DeleteTripButton';
 import { HeroPhoto, PhotoCredit } from '../components/destinations/DestinationPhoto';
 import { useDestinationImage } from '../components/destinations/useDestinationImage';
@@ -192,6 +193,8 @@ function TripDetails({ trip }: { trip: Trip }) {
         </div>
         {photo && <PhotoCredit image={photo} />}
       </section>
+
+      <DayMap tripId={trip._id} hotelName={trip.hotelName} />
 
       <section className="card trip-details animate-in" style={{ '--i': 1 } as CSSProperties}>
         <dl className="trip-details-list">

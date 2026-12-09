@@ -1,0 +1,167 @@
+/* "המפה של יום N": same flat card as the trip details. */
+.day-map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+.day-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.day-map-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.day-map-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-ink);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.day-map-toggle:hover {
+  background: var(--color-bg-tint);
+}
+
+.day-map-toggle:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Open: the chevron points down; closed: it points left (forward in RTL). */
+.day-map-toggle-icon {
+  transform: rotate(-90deg);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.day-map-toggle[aria-expanded='false'] .day-map-toggle-icon {
+  transform: none;
+}
+
+.day-map-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.day-map-body[hidden] {
+  display: none;
+}
+
+.day-map-empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.day-map-frame {
+  position: relative;
+  height: 380px;
+  overflow: hidden;
+  background: var(--color-bg-tint);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.day-map-canvas,
+.day-map-placeholder {
+  width: 100%;
+  height: 100%;
+}
+
+/* Pins: plain HTML on the map, centered on their point. */
+.day-map-pin-host {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.day-map-pin {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  color: #ffffff;
+  background: var(--color-ink);
+  border: 2px solid #ffffff;
+}
+
+.day-map-hotel {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.day-map-place {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.day-map-place:hover,
+.day-map-place.is-selected {
+  color: var(--color-ink);
+  background: #ffffff;
+  border-color: var(--color-ink);
+}
+
+.day-map-place:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* The picked place's name, under its pin. */
+.day-map-pin-label {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  max-width: 180px;
+  padding: 3px 10px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--color-ink);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .day-map {
+    padding: var(--space-4);
+  }
+
+  .day-map-frame {
+    height: 280px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-map-toggle-icon {
+    transition: none;
+  }
+}

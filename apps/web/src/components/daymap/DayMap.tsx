@@ -1,0 +1,340 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  boundsOf,
+  type DayMarker,
+  dayMarkers,
+  isDayMapShown,
+  isSinglePoint,
+  type LatLng,
+} from '../../utils/day-map';
+import { BedIcon, ChevronLeftIcon } from '../icons/Icons';
+import { useSchedule } from '../schedule/schedule-context';
+import { focusDayMapEntry, useDayMapArea, useDayMapFocus } from './day-map-store';
+import { type GoogleMap, type MapsApi, type OverlayViewBase, useGoogleMaps } from './google-maps';
+import './DayMap.css';
+
+/** The browser key (HTTP referrer restricted, Maps JavaScript API only). Never the server key. */
+const MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY;
+
+const INK = '#0A0A0A';
+const SINGLE_POINT_ZOOM = 15;
+const FIT_PADDING = 48;
+
+/** Muted, flat map colors; Google's own points of interest and transit are hidden. */
+const MAP_STYLES = [
+  { elementType: 'geometry', stylers: [{ color: '#f3f3f1' }] },
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#6b6b68' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#f3f3f1' }] },
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  {
+    featureType: 'poi.park',
+    elementType: 'geometry',
+    stylers: [{ visibility: 'on' }, { color: '#e5e8df' }],
+  },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#e6e6e2' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#dadad6' }] },
+];
+
+type Pin = LatLng & { key: string; name: string; number?: number };
+
+/**
+ * "המפה של יום N": the day open in the schedule on a Google map. The hotel, the day's
+ * located places numbered in order with a thin line between them, and the bank's radius.
+ * Not on the page at all without a browser key or when Google fails.
+ */
+export function DayMap({ tripId, hotelName }: { tripId: string; hotelName: string }) {
+  const { items, places, activeDay } = useSchedule();
+  const area = useDayMapArea(tripId);
+  const hotel = area?.hotel ?? null;
+  const markers = useMemo(() => dayMarkers(items, activeDay, places), [items, activeDay, places]);
+  const [collapsed, setCollapsed] = useState(false);
+  // The script loads only once the card is near the screen.
+  const [near, setNear] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  const titleId = useId();
+  const bodyId = useId();
+  const { status, api } = useGoogleMaps(MAPS_KEY, near);
+  const shown = isDayMapShown({
+    apiKey: MAPS_KEY,
+    status,
+    hasPoints: hotel !== null || markers.length > 0,
+  });
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!shown || near || !card) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNear(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [shown, near]);
+
+  // A pick belongs to its day.
+  useEffect(() => {
+    focusDayMapEntry(null);
+  }, [activeDay]);
+
+  if (!shown) return null;
+
+  return (
+    <section ref={cardRef} className="card day-map" aria-labelledby={titleId}>
+      <header className="day-map-header">
+        <h2 id={titleId} className="day-map-title">
+          המפה של יום {activeDay + 1}
+        </h2>
+        <button
+          type="button"
+          className="day-map-toggle"
+          aria-expanded={!collapsed}
+          aria-controls={bodyId}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          <ChevronLeftIcon size={18} className="day-map-toggle-icon" />
+          <span className="sr-only">{collapsed ? 'הצגת המפה' : 'הסתרת המפה'}</span>
+        </button>
+      </header>
+
+      <div id={bodyId} className="day-map-body" hidden={collapsed}>
+        {markers.length === 0 && <p className="day-map-empty">אין עדיין מקומות ביום הזה</p>}
+        <div className="day-map-frame" dir="ltr">
+          {status === 'ready' && api ? (
+            <MapCanvas
+              api={api}
+              hotel={hotel}
+              hotelName={hotelName}
+              markers={markers}
+              radiusKm={area?.radiusKm}
+              dayIndex={activeDay}
+              collapsed={collapsed}
+            />
+          ) : (
+            <div className="day-map-placeholder" aria-hidden="true" />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MapCanvas(props: {
+  api: MapsApi;
+  hotel: LatLng | null;
+  hotelName: string;
+  markers: DayMarker[];
+  radiusKm: number | undefined;
+  dayIndex: number;
+  collapsed: boolean;
+}) {
+  const { api, hotel, hotelName, markers, radiusKm, dayIndex, collapsed } = props;
+  const [map, setMap] = useState<GoogleMap | null>(null);
+  const focus = useDayMapFocus();
+  const firstPoint = hotel ?? markers[0];
+  const startRef = useRef(firstPoint);
+
+  // One map per card (each new map is a billed map load).
+  const containerRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) return;
+      const start = startRef.current;
+      setMap(
+        new api.Map(element, {
+          center: start ? { lat: start.lat, lng: start.lng } : { lat: 0, lng: 0 },
+          zoom: 14,
+          disableDefaultUI: true,
+          zoomControl: true,
+          clickableIcons: false,
+          gestureHandling: 'cooperative',
+          styles: MAP_STYLES,
+        }),
+      );
+    },
+    [api],
+  );
+
+  // The line between the day's places, in order (blocks have no marker, so it skips them).
+  useEffect(() => {
+    if (!map || markers.length < 2) return;
+    const line = new api.Polyline({
+      map,
+      path: markers.map(({ lat, lng }) => ({ lat, lng })),
+      clickable: false,
+      strokeColor: INK,
+      strokeOpacity: 0.7,
+      strokeWeight: 2,
+    });
+    return () => line.setMap(null);
+  }, [api, map, markers]);
+
+  // The attractions bank radius around the hotel.
+  useEffect(() => {
+    if (!map || !hotel || !radiusKm) return;
+    const circle = new api.Circle({
+      map,
+      center: hotel,
+      radius: radiusKm * 1000,
+      clickable: false,
+      strokeColor: INK,
+      strokeOpacity: 0.35,
+      strokeWeight: 1,
+      fillOpacity: 0,
+    });
+    return () => circle.setMap(null);
+  }, [api, map, hotel, radiusKm]);
+
+  // Show the whole day when the day or its places change (and after expanding the card).
+  const fitKey = `${dayIndex}|${hotel?.lat},${hotel?.lng}|${markers.map((m) => `${m.key}@${m.lat},${m.lng}`).join(';')}`;
+  useEffect(() => {
+    if (!map || collapsed) return;
+    const bounds = boundsOf([hotel, ...markers]);
+    if (!bounds) return;
+    if (isSinglePoint(bounds)) {
+      map.setCenter({ lat: bounds.north, lng: bounds.east });
+      map.setZoom(SINGLE_POINT_ZOOM);
+    } else {
+      map.fitBounds(
+        new api.LatLngBounds(
+          { lat: bounds.south, lng: bounds.west },
+          { lat: bounds.north, lng: bounds.east },
+        ),
+        FIT_PADDING,
+      );
+    }
+    // fitKey stands for hotel and markers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, map, collapsed, fitKey]);
+
+  // A place picked in the schedule panel (or on the map): center on it.
+  useEffect(() => {
+    if (!map || !focus) return;
+    const marker = markers.find((m) => m.key === focus.key);
+    if (marker) map.panTo({ lat: marker.lat, lng: marker.lng });
+    // Only a new pick moves the map, not marker changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, focus]);
+
+  const pins = useMemo<Pin[]>(
+    () => [
+      ...(hotel ? [{ key: 'hotel', name: hotelName, ...hotel }] : []),
+      ...markers.map(({ key, name, number, lat, lng }) => ({ key, name, number, lat, lng })),
+    ],
+    [hotel, hotelName, markers],
+  );
+  const hosts = usePinHosts(api, map, pins);
+
+  return (
+    <>
+      <div ref={containerRef} className="day-map-canvas" />
+      {hosts.map(({ pin, element }) =>
+        createPortal(<PinButton pin={pin} selected={focus?.key === pin.key} />, element, pin.key),
+      )}
+    </>
+  );
+}
+
+function PinButton({ pin, selected }: { pin: Pin; selected: boolean }) {
+  if (pin.number === undefined) {
+    return (
+      <span className="day-map-pin day-map-hotel" role="img" aria-label={`המלון: ${pin.name}`}>
+        <BedIcon size={18} />
+      </span>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className={`day-map-pin day-map-place${selected ? ' is-selected' : ''}`}
+        aria-label={`${pin.number}. ${pin.name}`}
+        aria-pressed={selected}
+        title={pin.name}
+        onClick={() => focusDayMapEntry(pin.key, 'map')}
+      >
+        {pin.number}
+      </button>
+      {selected && (
+        <span className="day-map-pin-label" dir="auto" aria-hidden="true">
+          {pin.name}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * One map overlay per pin, each with its own element for a React portal (the pins are
+ * plain HTML buttons: keyboard and screen reader friendly, styled in CSS).
+ */
+function usePinHosts(api: MapsApi, map: GoogleMap | null, pins: Pin[]) {
+  const hosts = useMemo(
+    () => pins.map((pin) => ({ pin, element: document.createElement('div') })),
+    [pins],
+  );
+
+  useEffect(() => {
+    if (!map) return;
+    const PinOverlay = pinOverlayClass(api);
+    const overlays = hosts.map(({ pin, element }) => {
+      const overlay = new PinOverlay(pin, element);
+      overlay.setMap(map);
+      return overlay;
+    });
+    return () => {
+      for (const overlay of overlays) overlay.setMap(null);
+    };
+  }, [api, map, hosts]);
+
+  return hosts;
+}
+
+type PinOverlayClass = new (point: LatLng, element: HTMLElement) => OverlayViewBase;
+const overlayClasses = new WeakMap<MapsApi, PinOverlayClass>();
+
+/** OverlayView exists only after the script loads, so the class is made then (once). */
+function pinOverlayClass(api: MapsApi): PinOverlayClass {
+  const known = overlayClasses.get(api);
+  if (known) return known;
+
+  class PinOverlay extends api.OverlayView {
+    private readonly point: LatLng;
+    private readonly element: HTMLElement;
+
+    constructor(point: LatLng, element: HTMLElement) {
+      super();
+      this.point = point;
+      this.element = element;
+      element.className = 'day-map-pin-host';
+    }
+
+    onAdd() {
+      api.preventMapHits(this.element);
+      this.getPanes()?.overlayMouseTarget.appendChild(this.element);
+    }
+
+    draw() {
+      const position = this.getProjection()?.fromLatLngToDivPixel(
+        new api.LatLng(this.point.lat, this.point.lng),
+      );
+      if (!position) return;
+      this.element.style.left = `${position.x}px`;
+      this.element.style.top = `${position.y}px`;
+    }
+
+    onRemove() {
+      this.element.remove();
+    }
+  }
+
+  overlayClasses.set(api, PinOverlay);
+  return PinOverlay;
+}

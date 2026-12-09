@@ -138,8 +138,15 @@ export type FilteredOutSummary = {
   };
 };
 
-/** GET /trips/:id/places: verified places only, and the count of hidden ones. */
-export type TripPlacesResponse = { places: Place[]; filteredOut: FilteredOutSummary };
+/**
+ * GET /trips/:id/places: verified places only, the count of hidden ones, and the hotel's
+ * position (`origin`, for the day map).
+ */
+export type TripPlacesResponse = {
+  places: Place[];
+  filteredOut: FilteredOutSummary;
+  origin?: { lat: number; lng: number };
+};
 
 export function getTripPlaces(
   token: string,

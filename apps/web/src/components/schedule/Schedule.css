@@ -451,6 +451,12 @@
   border-radius: var(--radius-md);
 }
 
+/* Picked on the day map. */
+.sp-row.is-map-picked {
+  border-color: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
 .sp-row.is-dragging {
   opacity: 0.4;
 }

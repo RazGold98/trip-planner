@@ -27,6 +27,7 @@ import { CategoryDot } from './CategoryDot';
 import { DraggablePlace } from './schedule/DraggablePlace';
 import { ScheduleButton, ScheduledBadge } from './schedule/ScheduleButton';
 import { useSchedule } from './schedule/schedule-context';
+import { reportDayMapArea } from './daymap/day-map-store';
 import { BADGE_TOOLTIPS } from '../i18n/badge-tooltips';
 import { BadgeTooltip } from './BadgeTooltip';
 import { PlaceDetailsDialog } from './PlaceDetailsDialog';
@@ -71,7 +72,7 @@ function mergePlaces(current: readonly Place[], extra: readonly Place[]): Place[
 type PlacesState =
   | { status: 'loading' }
   /** hidden: how many places the server left out because they failed verification. */
-  | { status: 'ready'; places: Place[]; hidden: number }
+  | { status: 'ready'; places: Place[]; hidden: number; origin?: { lat: number; lng: number } }
   | { status: 'error'; message: string };
 
 /** Interest order from the form groups; categories we don't know go last. */
@@ -131,7 +132,7 @@ export function AttractionsBank({ token, tripId }: Props) {
         setState((current) =>
           current.status === 'ready'
             ? {
-                status: 'ready',
+                ...current,
                 places: mergePlaces(current.places, extra.places),
                 hidden: current.hidden + extra.filteredOut.total,
               }
@@ -158,10 +159,10 @@ export function AttractionsBank({ token, tripId }: Props) {
       { radiusMeters: radiusKm * 1000, limit: PLACES_LIMIT },
       { signal: controller.signal },
     )
-      .then(({ places, filteredOut }) => {
+      .then(({ places, filteredOut, origin }) => {
         // Only the latest request may update the state.
         if (!controller.signal.aborted) {
-          setState({ status: 'ready', places, hidden: filteredOut.total });
+          setState({ status: 'ready', places, hidden: filteredOut.total, origin });
         }
       })
       .catch((err: unknown) => {
@@ -184,6 +185,12 @@ export function AttractionsBank({ token, tripId }: Props) {
     if (state.status === 'ready') reportBankPlaces(state.places);
     else if (state.status === 'error') reportBankPlaces(null);
   }, [state, reportBankPlaces]);
+
+  // The day map shows the hotel and this radius (the hotel stays while a new radius loads).
+  const origin = state.status === 'ready' ? state.origin : undefined;
+  useEffect(() => {
+    if (origin) reportDayMapArea({ tripId, hotel: origin, radiusKm });
+  }, [tripId, origin, radiusKm]);
 
   // The rating filter is offered only when the server sent ratings.
   const hasRatings = places.some((place) => place.rating !== undefined);
