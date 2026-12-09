@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { offsetMeters } from './geo';
 import { GoogleApiClient } from './google-api.client';
 
 export const AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete';
@@ -15,7 +16,17 @@ export const MAX_HOTEL_SUGGESTIONS = 5;
 
 /** Response fields we read from autocomplete. Does not change billing; keeps the payload small. */
 export const AUTOCOMPLETE_FIELD_MASK =
-  'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat';
+  'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,' +
+  'suggestions.placePrediction.distanceMeters';
+
+/** Half the side of the search rectangle around the destination center. */
+export const HOTEL_AREA_HALF_SIDE_METERS = 30_000;
+
+/**
+ * Suggestions farther than this from the destination center are dropped. A little more than
+ * the rectangle's half side, so hotels near its edges stay; its corners (~42 km) do not.
+ */
+export const HOTEL_MAX_DISTANCE_METERS = 40_000;
 
 /**
  * Essentials-tier fields only. displayName is a Pro field and would bill the whole
@@ -37,6 +48,8 @@ type AutocompleteResponse = {
     placePrediction?: {
       placeId?: string;
       structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } };
+      /** Straight-line distance from `origin`. Google leaves it out when it is 0. */
+      distanceMeters?: number;
     };
   }[];
 };
@@ -56,11 +69,15 @@ type PlaceDetailsResponse = {
 export class HotelAutocompleteService {
   constructor(private readonly google: GoogleApiClient) {}
 
-  /** Up to 5 lodging suggestions for the typed text. Part of the session `sessionToken`. */
+  /**
+   * Up to 5 lodging suggestions for the typed text. Part of the session `sessionToken`.
+   * With `near` (the trip's destination center) only hotels around it are suggested.
+   */
   async autocompleteHotels(
     input: string,
     sessionToken: string,
     languageCode = DEFAULT_HOTEL_LANGUAGE,
+    near?: LatLng,
   ): Promise<HotelSuggestion[]> {
     const data = await this.google.request<AutocompleteResponse>({
       label: 'places:autocomplete',
@@ -68,12 +85,7 @@ export class HotelAutocompleteService {
       method: 'POST',
       keyIn: 'header',
       fieldMask: AUTOCOMPLETE_FIELD_MASK,
-      body: {
-        input,
-        sessionToken,
-        includedPrimaryTypes: HOTEL_PRIMARY_TYPES,
-        languageCode,
-      },
+      body: hotelAutocompleteBody(input, sessionToken, languageCode, near),
     });
 
     const suggestions: HotelSuggestion[] = [];
@@ -82,6 +94,7 @@ export class HotelAutocompleteService {
       const placeId = prediction?.placeId;
       const name = prediction?.structuredFormat?.mainText?.text;
       if (!placeId || !name) continue;
+      if (near && !isNearDestination(prediction.distanceMeters)) continue;
       suggestions.push({
         placeId,
         name,
@@ -130,6 +143,60 @@ export class HotelAutocompleteService {
       query,
     });
   }
+}
+
+/**
+ * The Autocomplete (New) request body. With `near`: locationRestriction to a rectangle of
+ * about 60 x 60 km around it, and `origin` so every place prediction carries distanceMeters
+ * for the safety filter. Without it (old trips without coordinates, or a typed city while
+ * the city search is unavailable) the body stays as before: suggestions from anywhere.
+ */
+export function hotelAutocompleteBody(
+  input: string,
+  sessionToken: string,
+  languageCode: string,
+  near?: LatLng,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    input,
+    sessionToken,
+    includedPrimaryTypes: HOTEL_PRIMARY_TYPES,
+    languageCode,
+  };
+  if (near) {
+    body.locationRestriction = { rectangle: areaAround(near, HOTEL_AREA_HALF_SIDE_METERS) };
+    body.origin = { latitude: near.lat, longitude: near.lng };
+  }
+  return body;
+}
+
+/**
+ * A rectangle (Google viewport) of `halfSideMeters` around `center`. Latitude is clamped to
+ * the poles; longitude wraps, and Google reads low.longitude > high.longitude as a box that
+ * crosses the 180th meridian.
+ */
+export function areaAround(center: LatLng, halfSideMeters: number) {
+  const low = offsetMeters(center, -halfSideMeters, -halfSideMeters);
+  const high = offsetMeters(center, halfSideMeters, halfSideMeters);
+  const point = (p: LatLng) => ({
+    latitude: Math.max(-90, Math.min(90, p.lat)),
+    longitude: wrapLongitude(p.lng),
+  });
+  return { low: point(low), high: point(high) };
+}
+
+function wrapLongitude(lng: number): number {
+  if (lng > 180) return lng - 360;
+  if (lng < -180) return lng + 360;
+  return lng;
+}
+
+/**
+ * The safety filter for a request sent with `origin`. Google omits distanceMeters only when
+ * it is 0 (the place is at the origin), so a missing value counts as 0.
+ */
+export function isNearDestination(distanceMeters: number | undefined): boolean {
+  return (distanceMeters ?? 0) <= HOTEL_MAX_DISTANCE_METERS;
 }
 
 function readLocation(data: PlaceDetailsResponse): LatLng | null {

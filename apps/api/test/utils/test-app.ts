@@ -77,7 +77,12 @@ export const FAKE_HOTEL_LOCATION: LatLng = { lat: 41.8986, lng: 12.4769 };
  * Records calls; returnNull() makes details/location lookups find nothing.
  */
 export class FakeHotelAutocompleteService {
-  readonly autocompleteCalls: { input: string; sessionToken: string; languageCode?: string }[] = [];
+  readonly autocompleteCalls: {
+    input: string;
+    sessionToken: string;
+    languageCode?: string;
+    near?: LatLng;
+  }[] = [];
   readonly detailsCalls: { placeId: string; sessionToken: string; languageCode?: string }[] = [];
   readonly locationCalls: string[] = [];
   private found = true;
@@ -86,8 +91,9 @@ export class FakeHotelAutocompleteService {
     input: string,
     sessionToken: string,
     languageCode?: string,
+    near?: LatLng,
   ): Promise<HotelSuggestion[]> {
-    this.autocompleteCalls.push({ input, sessionToken, languageCode });
+    this.autocompleteCalls.push({ input, sessionToken, languageCode, ...(near ? { near } : {}) });
     return Promise.resolve(FAKE_HOTEL_SUGGESTIONS.map((s) => ({ ...s })));
   }
 

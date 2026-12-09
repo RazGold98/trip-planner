@@ -14,7 +14,8 @@ import {
  * Requirements for the hotel search used by the trip form (fake HotelAutocompleteService).
  *
  * Contract:
- *  - GET /places/hotels/autocomplete?input=&sessionToken=&lang= -> 200 [{ placeId, name, address }]
+ *  - GET /places/hotels/autocomplete?input=&sessionToken=&lang=[&lat=&lng=]
+ *                                                              -> 200 [{ placeId, name, address }]
  *  - GET /places/hotels/:placeId?sessionToken=&lang=           -> 200 { placeId, address, lat, lng } | 404
  *  - Both need "Authorization: Bearer <token>" (401 otherwise).
  *  - input: 3-100 characters after trim; sessionToken: a UUID; placeId: letters, digits, _ and -.
@@ -74,6 +75,39 @@ describe('Hotels (e2e)', () => {
       expect(t.hotels.autocompleteCalls).toEqual([
         { input: 'Hotel Art', sessionToken: SESSION, languageCode: 'he' },
       ]);
+    });
+
+    it('passes the destination center as numbers when lat and lng are given', async () => {
+      await autocomplete({
+        input: 'Hotel',
+        sessionToken: SESSION,
+        lat: '52.3676',
+        lng: '4.9041',
+      }).expect(200);
+      expect(t.hotels.autocompleteCalls).toEqual([
+        {
+          input: 'Hotel',
+          sessionToken: SESSION,
+          languageCode: undefined,
+          near: { lat: 52.3676, lng: 4.9041 },
+        },
+      ]);
+    });
+
+    it('passes no destination when lat and lng are missing', async () => {
+      await autocomplete({ input: 'Hotel', sessionToken: SESSION }).expect(200);
+      expect(t.hotels.autocompleteCalls[0]).not.toHaveProperty('near');
+    });
+
+    it.each([
+      ['lat without lng', { input: 'Hotel', sessionToken: SESSION, lat: '52.3' }],
+      ['lng without lat', { input: 'Hotel', sessionToken: SESSION, lng: '4.9' }],
+      ['a lat out of range', { input: 'Hotel', sessionToken: SESSION, lat: '91', lng: '4.9' }],
+      ['a lng out of range', { input: 'Hotel', sessionToken: SESSION, lat: '52', lng: '181' }],
+      ['a lat that is not a number', { input: 'Hotel', sessionToken: SESSION, lat: 'x', lng: '4' }],
+    ])('returns 400 for %s', async (_label, query) => {
+      await autocomplete(query as Record<string, string>).expect(400);
+      expect(t.hotels.autocompleteCalls).toHaveLength(0);
     });
 
     it.each([

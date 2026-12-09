@@ -6,6 +6,8 @@ import {
   checkDestination,
   DESTINATION_TEXTS,
   destinationTitle,
+  hotelSearchCenter,
+  isDestinationChange,
   isSearchUnavailable,
   pickedBody,
   searchInput,
@@ -249,5 +251,37 @@ describe('destinationImageParams / destinationImageQuery', () => {
       undefined,
     );
     assert.equal(destinationImageParams({ destinationCity: '  ', destinationCountry: 'X' }), null);
+  });
+});
+
+describe('hotelSearchCenter', () => {
+  it("is the picked city's center", () => {
+    assert.deepEqual(hotelSearchCenter({ picked: RIO, unchanged: false }), {
+      lat: RIO.lat,
+      lng: RIO.lng,
+    });
+  });
+
+  it('is the stored center when the edit form keeps the destination', () => {
+    const stored = { destinationLat: 52.37, destinationLng: 4.9 };
+    assert.deepEqual(hotelSearchCenter({ picked: null, unchanged: true, stored }), {
+      lat: 52.37,
+      lng: 4.9,
+    });
+  });
+
+  it('is null without coordinates (old trip, typed city, city being edited)', () => {
+    assert.equal(hotelSearchCenter({ picked: null, unchanged: true, stored: {} }), null);
+    assert.equal(hotelSearchCenter({ picked: null, unchanged: false }), null);
+    const stored = { destinationLat: 52.37, destinationLng: 4.9 };
+    assert.equal(hotelSearchCenter({ picked: null, unchanged: false, stored }), null);
+  });
+});
+
+describe('isDestinationChange', () => {
+  it('is a change only from a known, different city', () => {
+    assert.equal(isDestinationChange('ChIJams', 'ChIJtlv'), true);
+    assert.equal(isDestinationChange('ChIJams', 'ChIJams'), false);
+    assert.equal(isDestinationChange(undefined, 'ChIJams'), false);
   });
 });

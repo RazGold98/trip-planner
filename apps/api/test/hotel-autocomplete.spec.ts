@@ -1,12 +1,19 @@
 import { BadGatewayException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { GOOGLE_UPSTREAM_ERROR_MESSAGE, GoogleApiClient } from '../src/places/google-api.client';
 import { GoogleQuotaService } from '../src/places/google-quota.service';
+import { haversineMeters } from '../src/places/geo';
 import {
+  areaAround,
+  AUTOCOMPLETE_FIELD_MASK,
   AUTOCOMPLETE_URL,
+  HOTEL_AREA_HALF_SIDE_METERS,
   HOTEL_DETAILS_FIELD_MASK,
   HOTEL_LOCATION_FIELD_MASK,
   HOTEL_PRIMARY_TYPES,
+  HOTEL_MAX_DISTANCE_METERS,
   HotelAutocompleteService,
+  hotelAutocompleteBody,
+  isNearDestination,
   PLACE_DETAILS_URL,
 } from '../src/places/hotel-autocomplete.service';
 import {
@@ -25,9 +32,17 @@ const build = (env: Record<string, string> = {}) => {
   return { hotels: new HotelAutocompleteService(new GoogleApiClient(config, quota)), quota };
 };
 
-const prediction = (placeId: string, main: string, secondary?: string) => ({
+const AMSTERDAM = { lat: 52.3676, lng: 4.9041 };
+
+const prediction = (
+  placeId: string,
+  main: string,
+  secondary?: string,
+  distanceMeters?: number,
+) => ({
   placePrediction: {
     placeId,
+    ...(distanceMeters === undefined ? {} : { distanceMeters }),
     place: `places/${placeId}`,
     text: { text: secondary ? `${main}, ${secondary}` : main },
     structuredFormat: {
@@ -75,6 +90,70 @@ describe('HotelAutocompleteService (unit, mocked fetch)', () => {
         includedPrimaryTypes: HOTEL_PRIMARY_TYPES,
         languageCode: 'he',
       });
+    });
+
+    it('sends no area, origin or region without a destination (suggestions from anywhere)', async () => {
+      const fetchSpy = mockFetch(jsonResponse({ suggestions: [] }));
+      await build().hotels.autocompleteHotels('Hotel Arte', SESSION, 'he');
+      const body = JSON.parse(fetchCall(fetchSpy).init.body as string);
+      expect(body).not.toHaveProperty('locationRestriction');
+      expect(body).not.toHaveProperty('locationBias');
+      expect(body).not.toHaveProperty('origin');
+      expect(body).not.toHaveProperty('includedRegionCodes');
+    });
+
+    it('restricts to a rectangle around the destination and sends it as the origin', async () => {
+      const fetchSpy = mockFetch(jsonResponse({ suggestions: [] }));
+      await build().hotels.autocompleteHotels('Hotel', SESSION, 'he', AMSTERDAM);
+
+      const { init } = fetchCall(fetchSpy);
+      const body = JSON.parse(init.body as string);
+      expect(body).toEqual({
+        input: 'Hotel',
+        sessionToken: SESSION,
+        includedPrimaryTypes: HOTEL_PRIMARY_TYPES,
+        languageCode: 'he',
+        locationRestriction: { rectangle: areaAround(AMSTERDAM, HOTEL_AREA_HALF_SIDE_METERS) },
+        origin: { latitude: AMSTERDAM.lat, longitude: AMSTERDAM.lng },
+      });
+      // Google allows locationBias or locationRestriction, not both.
+      expect(body).not.toHaveProperty('locationBias');
+      // distanceMeters must be asked for, or the safety filter has nothing to read.
+      expect((init.headers as Record<string, string>)['X-Goog-FieldMask']).toBe(
+        AUTOCOMPLETE_FIELD_MASK,
+      );
+      expect(AUTOCOMPLETE_FIELD_MASK).toContain('suggestions.placePrediction.distanceMeters');
+    });
+
+    it('drops suggestions farther than the limit from the destination, keeps the rest', async () => {
+      mockFetch(
+        jsonResponse({
+          suggestions: [
+            prediction('near', 'Hotel Near', 'Amsterdam', 1_200),
+            prediction('far', 'Hotel Far', 'Rotterdam', 57_000),
+            prediction('edge', 'Hotel Edge', 'Haarlem', HOTEL_MAX_DISTANCE_METERS),
+            prediction('origin', 'Hotel At Origin', 'Amsterdam'),
+          ],
+        }),
+      );
+      const result = await build().hotels.autocompleteHotels('Hotel', SESSION, 'he', AMSTERDAM);
+      expect(result.map((s) => s.placeId)).toEqual(['near', 'edge', 'origin']);
+    });
+
+    it('does not filter by distance without a destination', async () => {
+      mockFetch(jsonResponse({ suggestions: [prediction('far', 'Hotel Far', 'Lima', 9e6)] }));
+      const result = await build().hotels.autocompleteHotels('Hotel', SESSION);
+      expect(result.map((s) => s.placeId)).toEqual(['far']);
+    });
+
+    it('makes exactly one Google request with a destination (no extra calls)', async () => {
+      const fetchSpy = mockFetch(
+        jsonResponse({ suggestions: [prediction('far', 'Hotel Far', 'X', 90_000)] }),
+      );
+      const { hotels, quota } = build();
+      await hotels.autocompleteHotels('Hotel', SESSION, 'he', AMSTERDAM);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(quota.used).toBe(1);
     });
 
     it("uses languageCode 'en' by default and at most 5 lodging types", async () => {
@@ -225,5 +304,44 @@ describe('HotelAutocompleteService (unit, mocked fetch)', () => {
       );
       expect(HOTEL_LOCATION_FIELD_MASK).toBe('id,location');
     });
+  });
+});
+
+describe('hotel area helpers', () => {
+  it('isNearDestination: up to the limit is near, a missing distance counts as 0', () => {
+    expect(isNearDestination(0)).toBe(true);
+    expect(isNearDestination(undefined)).toBe(true);
+    expect(isNearDestination(HOTEL_MAX_DISTANCE_METERS)).toBe(true);
+    expect(isNearDestination(HOTEL_MAX_DISTANCE_METERS + 1)).toBe(false);
+  });
+
+  it('areaAround: a box of about 2 x 30 km centered on the point', () => {
+    const { low, high } = areaAround(AMSTERDAM, 30_000);
+    expect(low.latitude).toBeLessThan(AMSTERDAM.lat);
+    expect(high.latitude).toBeGreaterThan(AMSTERDAM.lat);
+    expect(low.longitude).toBeLessThan(AMSTERDAM.lng);
+    expect(high.longitude).toBeGreaterThan(AMSTERDAM.lng);
+    const north = haversineMeters(AMSTERDAM, { lat: high.latitude, lng: AMSTERDAM.lng });
+    const east = haversineMeters(AMSTERDAM, { lat: AMSTERDAM.lat, lng: high.longitude });
+    expect(north).toBeCloseTo(30_000, -2);
+    expect(east).toBeCloseTo(30_000, -2);
+  });
+
+  it('areaAround: wraps across the 180th meridian (low.longitude > high.longitude)', () => {
+    const { low, high } = areaAround({ lat: -17.7, lng: 179.9 }, 30_000);
+    expect(high.longitude).toBeLessThan(-179);
+    expect(low.longitude).toBeGreaterThan(179);
+  });
+
+  it('areaAround: clamps latitude at the poles', () => {
+    const { high } = areaAround({ lat: 89.9, lng: 0 }, 30_000);
+    expect(high.latitude).toBe(90);
+  });
+
+  it('hotelAutocompleteBody: restriction only with a destination', () => {
+    expect(hotelAutocompleteBody('Hotel', SESSION, 'he')).not.toHaveProperty('locationRestriction');
+    expect(hotelAutocompleteBody('Hotel', SESSION, 'he', AMSTERDAM)).toHaveProperty(
+      'locationRestriction.rectangle',
+    );
   });
 });

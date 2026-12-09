@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { getHotelDetails, searchHotels, type HotelSuggestion } from '../api/hotels';
+import { getHotelDetails, type LatLng, searchHotels, type HotelSuggestion } from '../api/hotels';
 import { ApiError } from '../api/request';
 import { useAuth } from '../auth/useAuth';
 import { comboboxKey } from '../utils/autocomplete';
@@ -30,6 +30,8 @@ type Props = {
   disabled?: boolean;
   /** True when `value` already is a picked hotel (edit form), so editing it calls onSelect(null). */
   initiallySelected?: boolean;
+  /** The destination center: suggestions only around it. Null: from anywhere (no coordinates). */
+  near?: LatLng | null;
 };
 
 /**
@@ -44,6 +46,7 @@ export function HotelAutocomplete({
   required,
   disabled,
   initiallySelected = false,
+  near = null,
 }: Props) {
   const { token, logout } = useAuth();
   const listboxId = useId();
@@ -94,7 +97,7 @@ export function HotelAutocomplete({
     const controller = new AbortController();
     searchAbortRef.current = controller;
 
-    searchHotels(token, input, sessionToken, controller.signal)
+    searchHotels(token, input, sessionToken, controller.signal, near)
       .then((results) => {
         if (controller.signal.aborted) return;
         setSuggestions(results);

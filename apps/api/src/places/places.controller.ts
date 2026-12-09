@@ -20,7 +20,11 @@ export class PlacesController {
   /** Must stay ABOVE @Get(':placeId'). */
   @Get('autocomplete')
   autocomplete(@Query() query: HotelAutocompleteQuery): Promise<HotelSuggestion[]> {
-    return this.hotels.autocompleteHotels(query.input, query.sessionToken, query.lang);
+    const near =
+      query.lat !== undefined && query.lng !== undefined
+        ? { lat: query.lat, lng: query.lng }
+        : undefined;
+    return this.hotels.autocompleteHotels(query.input, query.sessionToken, query.lang, near);
   }
 
   @Get(':placeId')

@@ -16,6 +16,7 @@ export const DESTINATION_TEXTS = {
   fallbackNote: 'חיפוש הערים לא זמין כרגע. אפשר להקליד עיר ומדינה, אבל השם לא יאומת.',
   busy: 'יותר מדי חיפושים ברגע. נסו שוב בעוד רגע.',
   detailsFailed: 'לא הצלחנו לטעון את העיר. נסו לבחור שוב.',
+  hotelCleared: 'המלון נוקה כי עיר היעד השתנתה. בחרו מלון מחדש.',
 } as const;
 
 /** Autocomplete starts at this many characters (the API allows 2..80). */
@@ -137,4 +138,30 @@ export function destinationTitle(trip: {
     city: trip.destinationCityHe || trip.destinationCity,
     country: trip.destinationCountryHe || trip.destinationCountry,
   };
+}
+
+/**
+ * Where the hotel search looks: the picked city's center; or, with the edit form's
+ * destination untouched, the stored center (gone after 25 days). Null otherwise (old
+ * trips, a typed city while the city search is unavailable, the city text being edited):
+ * the hotel search then suggests hotels from anywhere, as before.
+ */
+export function hotelSearchCenter(input: {
+  picked: CanonicalDestination | null;
+  unchanged: boolean;
+  stored?: { destinationLat?: number; destinationLng?: number };
+}): { lat: number; lng: number } | null {
+  if (input.picked) return { lat: input.picked.lat, lng: input.picked.lng };
+  const lat = input.stored?.destinationLat;
+  const lng = input.stored?.destinationLng;
+  if (input.unchanged && typeof lat === 'number' && typeof lng === 'number') return { lat, lng };
+  return null;
+}
+
+/**
+ * A newly picked city is a different destination than the one before it. Unknown before
+ * (a new form, or an old trip without a place id): not a change, so nothing is cleared.
+ */
+export function isDestinationChange(previousPlaceId: string | undefined, nextPlaceId: string) {
+  return previousPlaceId !== undefined && previousPlaceId !== nextPlaceId;
 }

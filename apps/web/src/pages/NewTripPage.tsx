@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/request';
 import {
@@ -21,7 +21,12 @@ import { groupInterests, interestLabel, purposeLabel } from '../i18n/trip-labels
 import { BadgeTooltip } from '../components/BadgeTooltip';
 import { HelpCircleIcon } from '../components/icons/Icons';
 import { formatErrorMessage } from '../utils/errors';
-import { checkDestination, DESTINATION_TEXTS } from '../utils/destination-form';
+import {
+  checkDestination,
+  DESTINATION_TEXTS,
+  hotelSearchCenter,
+  isDestinationChange,
+} from '../utils/destination-form';
 import { checkFlightTimes, FLIGHT_TEXTS } from '../utils/flight-times';
 import './NewTripPage.css';
 
@@ -168,6 +173,17 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
     !!initialDestination &&
     destinationCity.trim() === initialDestination.destinationCity.trim();
   const showCountryInput = searchUnavailable && !pickedDestination && !destinationUnchanged;
+  // Hotel suggestions only around this point (null: from anywhere, see hotelSearchCenter).
+  const hotelCenter = hotelSearchCenter({
+    picked: pickedDestination,
+    unchanged: destinationUnchanged,
+    stored: initialTrip,
+  });
+  // The last picked city, to tell when a new pick changes the destination.
+  const lastDestinationIdRef = useRef(initialTrip?.destinationPlaceId);
+  // A new key remounts the hotel field, which forgets the cleared hotel.
+  const [hotelFieldKey, setHotelFieldKey] = useState(0);
+  const [hotelCleared, setHotelCleared] = useState(false);
   const [hotelName, setHotelName] = useState(initialTrip?.hotelName ?? '');
   const [hotelAddress, setHotelAddress] = useState(initialTrip?.hotelAddress ?? '');
   // The hotel picked from the suggestions (null for a typed hotel name).
@@ -293,6 +309,21 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
     }
   }
 
+  function handleDestinationPick(picked: CanonicalDestination | null) {
+    setPickedDestination(picked);
+    if (!picked) return;
+    setDestinationCountry(picked.countryHe);
+    // The chosen hotel (and its address) belonged to the old city: clear them and say why.
+    if (isDestinationChange(lastDestinationIdRef.current, picked.placeId) && selectedHotel) {
+      setSelectedHotel(null);
+      setHotelName('');
+      setHotelAddress('');
+      setHotelFieldKey((key) => key + 1);
+      setHotelCleared(true);
+    }
+    lastDestinationIdRef.current = picked.placeId;
+  }
+
   function handleHotelSelect(hotel: FormHotel | null) {
     setSelectedHotel(hotel);
     // Fill the address from the picked suggestion; the user can still edit it.
@@ -338,10 +369,7 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
                   setDestinationCity(text);
                   setError(null);
                 }}
-                onPick={(picked) => {
-                  setPickedDestination(picked);
-                  if (picked) setDestinationCountry(picked.countryHe);
-                }}
+                onPick={handleDestinationPick}
                 onUnavailable={setSearchUnavailable}
                 initiallyPicked={!!initialTrip?.destinationPlaceId}
                 describedBy={showCountryInput ? 'destination-fallback-note' : undefined}
@@ -389,14 +417,24 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
             <div className="trip-field">
               <label htmlFor="hotelName">שם המלון</label>
               <HotelAutocomplete
+                key={hotelFieldKey}
                 id="hotelName"
                 required
                 value={hotelName}
-                onChange={setHotelName}
+                onChange={(text) => {
+                  setHotelName(text);
+                  setHotelCleared(false);
+                }}
                 onSelect={handleHotelSelect}
                 initiallySelected={selectedHotel !== null}
+                near={hotelCenter}
                 disabled={submitting}
               />
+              {hotelCleared && (
+                <p className="trip-hint trip-destination-note" role="status">
+                  {DESTINATION_TEXTS.hotelCleared}
+                </p>
+              )}
               {selectedHotel && (
                 <p className="trip-hint trip-selected-hotel">
                   נבחר: <bdi>{selectedHotel.address || selectedHotel.name}</bdi>
