@@ -23,6 +23,7 @@ export const BUILD_TEXTS = {
   skipped: 'לא היו מספיק מקומות לכל החריצים, אז חלק מהשעות נשארו פנויות.',
   emptyHint: 'או לחצו "בנה לי לוז" ונבנה לכם לוז מלא מהבנק.',
   autoBuilt: 'בנינו לך לוז התחלתי. אפשר לערוך, להגריל שוב או לבטל.',
+  unknownHours: 'לא בדקנו שעות פתיחה לכל המקומות. כדאי לבדוק בכרטיס המקום לפני שיוצאים.',
 } as const;
 
 export type BuildErrorKind =
@@ -78,12 +79,17 @@ export type BuildStats = {
   hoursChecked: boolean;
   placesWithHours: number;
   closedSkips: number;
+  /** Placed items whose opening hours were not checked (missing from an older server). */
+  unknownHours?: number;
   candidates: number;
 };
 
-/** The honest line after a build (null when everything was filled). */
+/** The honest lines after a build: empty slots, unchecked opening hours (null: none). */
 export function statsMessage(stats: BuildStats): string | null {
-  return stats.skipped > 0 ? BUILD_TEXTS.skipped : null;
+  const lines: string[] = [];
+  if (stats.skipped > 0) lines.push(BUILD_TEXTS.skipped);
+  if ((stats.unknownHours ?? 0) > 0) lines.push(BUILD_TEXTS.unknownHours);
+  return lines.length > 0 ? lines.join(' ') : null;
 }
 
 /** The current schedule's places (a re-roll avoids them). */

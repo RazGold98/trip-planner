@@ -349,12 +349,25 @@ describe('generateSchedule', () => {
     expect(result.stats.hoursChecked).toBe(true);
     expect(result.stats.placesWithHours).toBe(2);
     expect(result.stats.closedSkips).toBeGreaterThan(0);
+    // Only the placed items without hours are counted (the unknown restaurant, each time).
+    const placed = result.items.filter((item) => item.kind === 'place');
+    expect(result.stats.unknownHours).toBe(
+      placed.filter((item) => item.kind === 'place' && item.placeId === 'rest-unknown').length,
+    );
+    expect(result.stats.unknownHours).toBeLessThan(placed.length);
   });
 
   it('says when no hours were known', () => {
     const { stats } = generateSchedule(base());
     expect(stats.hoursChecked).toBe(false);
     expect(stats.placesWithHours).toBe(0);
+  });
+
+  it('counts every placed item as unknown hours when no hours were known', () => {
+    const { items, stats } = generateSchedule(base());
+    const placed = items.filter((item) => item.kind === 'place').length;
+    expect(placed).toBeGreaterThan(0);
+    expect(stats.unknownHours).toBe(placed);
   });
 
   it('is deterministic for a seed, and different seeds give different schedules', () => {

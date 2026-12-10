@@ -10,6 +10,7 @@ import type { Place } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { interestLabel, restaurantSubcategoryLabel } from '../i18n/trip-labels';
 import { formatDistance } from '../utils/format';
+import { scheduledHoursNote } from '../utils/opening-hours';
 import { detailsSections, ratingLine, todayRowIndex, wrapIndex } from '../utils/place-details';
 import {
   CheckBadgeIcon,
@@ -36,6 +37,8 @@ type Props = {
   /** The "פתח במפה" link from the card (used when Google gives no Maps link). */
   mapUrl: string;
   onClose: () => void;
+  /** Opened from a schedule row: its trip day ("YYYY-MM-DD") and time ("HH:mm", if set). */
+  scheduled?: { isoDate: string; time?: string | null };
 };
 
 /**
@@ -43,7 +46,7 @@ type Props = {
  * Accessible dialog: focus moves in and is trapped, Escape and the overlay close it,
  * focus returns to the card, the page behind does not scroll.
  */
-export function PlaceDetailsDialog({ tripId, place, mapUrl, onClose }: Props) {
+export function PlaceDetailsDialog({ tripId, place, mapUrl, onClose, scheduled }: Props) {
   const { token } = useAuth();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -108,6 +111,10 @@ export function PlaceDetailsDialog({ tripId, place, mapUrl, onClose }: Props) {
 
   const details = state.status === 'ready' ? state.details : undefined;
   const sections = detailsSections(details);
+  // Open or closed at the scheduled day and time (nothing when the hours are unknown).
+  const hoursNote = scheduled
+    ? scheduledHoursNote(details?.periods, scheduled.isoDate, scheduled.time)
+    : null;
   const category =
     interestLabel(place.category) +
     (place.subcategory ? ` · ${restaurantSubcategoryLabel(place.subcategory)}` : '');
@@ -180,6 +187,20 @@ export function PlaceDetailsDialog({ tripId, place, mapUrl, onClose }: Props) {
                 {state.dailyLimit
                   ? 'הגענו למגבלה היומית לפרטים, נסו שוב מחר'
                   : 'אין פרטים זמינים כרגע'}
+              </p>
+            )}
+
+            {hoursNote && (
+              <p
+                className={`pd-hours-note ${hoursNote.kind === 'closed' ? 'is-closed' : 'is-open'}`}
+                role={hoursNote.kind === 'closed' ? 'alert' : 'status'}
+              >
+                <strong>{hoursNote.text}</strong>
+                {hoursNote.kind === 'closed' && hoursNote.hours && (
+                  <span>
+                    {hoursNote.hoursLabel} <bdi dir="ltr">{hoursNote.hours}</bdi>
+                  </span>
+                )}
               </p>
             )}
 

@@ -2,6 +2,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import { FAKE_CENTER } from '../src/places/fake-places.provider';
+import { PlaceDetailsService } from '../src/places/place-details.service';
 import { PlacesProvider } from '../src/places/places.provider';
 import { UsersService } from '../src/users/users.service';
 import { createTestApp, TestApp } from './utils/test-app';
@@ -48,6 +49,32 @@ describe('Schedule builder (e2e)', () => {
   });
 
   afterEach(() => jest.restoreAllMocks());
+
+  it('counts the placed items whose opening hours are unknown (a number only)', async () => {
+    const auth = await newUser();
+    const tripId = await newTrip(auth);
+    const placeCount = (body: { items: { kind: string }[] }) =>
+      body.items.filter((item) => item.kind === 'place').length;
+
+    // No hours in the server's memory: every placed item is unknown.
+    const unknown = await generate(auth, tripId, { seed: 42 }).expect(200);
+    expect(placeCount(unknown.body)).toBeGreaterThan(0);
+    expect(unknown.body.stats.unknownHours).toBe(placeCount(unknown.body));
+
+    // Fake hours (open around the clock) for every place: nothing unknown.
+    jest
+      .spyOn(PlaceDetailsService.prototype, 'cachedPeriods')
+      .mockReturnValue([{ open: { day: 0, hour: 0, minute: 0 } }]);
+    const known = await generate(auth, tripId, { seed: 42 }).expect(200);
+    expect(placeCount(known.body)).toBeGreaterThan(0);
+    expect(known.body.stats.unknownHours).toBe(0);
+
+    // Nothing about hours is saved on the trip or the schedule.
+    const trip = await http().get(`/trips/${tripId}`).set('Authorization', auth).expect(200);
+    expect(JSON.stringify(trip.body)).not.toMatch(/unknownHours|periods/);
+    const schedule = await http().get(`/trips/${tripId}/schedule`).set('Authorization', auth);
+    expect(schedule.body.version).toBe(0);
+  });
 
   it('builds a schedule (not saved) that the real PUT /schedule accepts', async () => {
     const auth = await newUser();

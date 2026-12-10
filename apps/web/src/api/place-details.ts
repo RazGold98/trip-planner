@@ -30,6 +30,24 @@ export type PlaceDetailsResponse =
 const detailsCache = new Map<string, Promise<PlaceDetailsResponse>>();
 const photoCache = new Map<string, Promise<string | null>>();
 
+type Periods = NonNullable<Extract<PlaceDetailsResponse, { available: true }>['periods']>;
+/**
+ * Opening hours of the places whose window was opened in this page session (memory only,
+ * never saved): the schedule rows read them, and never ask for hours themselves.
+ */
+const knownPeriods = new Map<string, Periods>();
+const periodListeners = new Set<() => void>();
+
+export function subscribeKnownPeriods(listener: () => void): () => void {
+  periodListeners.add(listener);
+  return () => periodListeners.delete(listener);
+}
+
+/** The hours already loaded for a place (undefined: not loaded, or none). */
+export function knownPlacePeriods(tripId: string, placeId: string): Periods | undefined {
+  return knownPeriods.get(`${tripId}|${placeId}`);
+}
+
 export function getPlaceDetails(
   token: string,
   tripId: string,
@@ -43,7 +61,14 @@ export function getPlaceDetails(
     { token },
   );
   detailsCache.set(key, promise);
-  promise.catch(() => detailsCache.delete(key));
+  promise.then(
+    (result) => {
+      if (!result.available || !result.periods?.length) return;
+      knownPeriods.set(key, result.periods);
+      for (const listener of periodListeners) listener();
+    },
+    () => detailsCache.delete(key),
+  );
   return promise;
 }
 

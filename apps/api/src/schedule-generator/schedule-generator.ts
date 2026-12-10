@@ -174,6 +174,8 @@ export type GeneratorStats = {
   placesWithHours: number;
   /** Times a candidate was left out of a slot because it was closed (or closing) then. */
   closedSkips: number;
+  /** Placed items whose opening hours were not known (not checked): a count only. */
+  unknownHours: number;
   candidates: number;
 };
 
@@ -318,6 +320,7 @@ export function generateSchedule(input: GeneratorInput): GeneratorResult {
     hoursChecked: places.some((place) => (place.periods?.length ?? 0) > 0),
     placesWithHours: places.filter((place) => (place.periods?.length ?? 0) > 0).length,
     closedSkips: 0,
+    unknownHours: 0,
     candidates: places.length,
   };
 
@@ -414,6 +417,13 @@ export function generateSchedule(input: GeneratorInput): GeneratorResult {
         items.push({ ...item, itemId: seededUuid(random), order } as GeneratedItem);
       });
   });
+
+  const withHours = new Set(
+    places.filter((place) => (place.periods?.length ?? 0) > 0).map((place) => place.id),
+  );
+  stats.unknownHours = items.filter(
+    (item) => item.kind === 'place' && !withHours.has(item.placeId),
+  ).length;
 
   return { items, stats };
 

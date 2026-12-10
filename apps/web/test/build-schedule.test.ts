@@ -149,6 +149,28 @@ describe('build flow: bar, undo and re-roll', () => {
     assert.equal(run(rolling, { type: 'BUILD_FAILED', kind: 'conflict' }).state.bar, null);
   });
 
+  it('the opening-hours note shows only when a placed item had unknown hours', () => {
+    assert.equal(statsMessage({ ...stats, unknownHours: 0 }), null);
+    // An older server without the number: no note.
+    assert.equal(statsMessage(stats), null);
+    assert.equal(statsMessage({ ...stats, unknownHours: 1 }), BUILD_TEXTS.unknownHours);
+    assert.equal(
+      statsMessage({ ...stats, skipped: 2, unknownHours: 5 }),
+      `${BUILD_TEXTS.skipped} ${BUILD_TEXTS.unknownHours}`,
+    );
+    // It rides on the bar's message (this visit only): BUILT carries it, undo clears it.
+    const afterBuild = run(
+      initialBuildState,
+      { type: 'CLICK', hasItems: false },
+      { ...built(), info: statsMessage({ ...stats, unknownHours: 3 }) },
+    ).state;
+    assert.deepEqual(afterBuild.message, { kind: 'info', text: BUILD_TEXTS.unknownHours });
+    assert.equal(
+      run(afterBuild, { type: 'UNDO' }, { type: 'UNDONE' }).state.message?.text,
+      BUILD_TEXTS.undone,
+    );
+  });
+
   it('the stats line shows only when slots were skipped', () => {
     assert.equal(statsMessage(stats), null);
     assert.equal(statsMessage({ ...stats, skipped: 2 }), BUILD_TEXTS.skipped);

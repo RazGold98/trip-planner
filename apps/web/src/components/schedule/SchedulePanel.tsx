@@ -1,9 +1,19 @@
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { knownPlacePeriods, subscribeKnownPeriods } from '../../api/place-details';
 import type { Place } from '../../api/trips';
 import { formatDistance } from '../../utils/format';
+import { isClosedAtItem } from '../../utils/opening-hours';
 import { mapsUrl } from '../../utils/places';
 import {
   blockLabel,
@@ -45,7 +55,7 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
   const schedule = useSchedule();
   const fallbackTitleId = useId();
   const listId = useId();
-  const [openPlace, setOpenPlace] = useState<Place | null>(null);
+  const [opened, setOpened] = useState<{ place: Place; item: ScheduleEntry } | null>(null);
   const { days, activeDay, items } = schedule;
   const counts = dayCounts(items, days.length);
   const list = dayItems(items, activeDay);
@@ -136,7 +146,8 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
             dayIndex={activeDay}
             list={list}
             counts={counts}
-            onOpen={setOpenPlace}
+            tripId={tripId}
+            onOpen={(place, item) => setOpened({ place, item })}
           />
           <BlockButtons />
         </div>
@@ -147,12 +158,17 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
         <TelegramReadyButton tripId={tripId} />
       </footer>
 
-      {openPlace && (
+      {opened && (
         <PlaceDetailsDialog
           tripId={tripId}
-          place={openPlace}
-          mapUrl={mapsUrl(openPlace)}
-          onClose={() => setOpenPlace(null)}
+          place={opened.place}
+          mapUrl={mapsUrl(opened.place)}
+          scheduled={
+            days[opened.item.dayIndex]
+              ? { isoDate: days[opened.item.dayIndex].iso, time: opened.item.time }
+              : undefined
+          }
+          onClose={() => setOpened(null)}
         />
       )}
     </div>
@@ -274,7 +290,8 @@ function DayList(props: {
   dayIndex: number;
   list: ScheduleEntry[];
   counts: number[];
-  onOpen: (place: Place) => void;
+  tripId: string;
+  onOpen: (place: Place, item: ScheduleEntry) => void;
 }) {
   const { dragging } = useSchedule();
   const data: DropData = { kind: 'list', dayIndex: props.dayIndex };
@@ -303,6 +320,7 @@ function DayList(props: {
                 item={item}
                 position={index + 1}
                 counts={props.counts}
+                tripId={props.tripId}
                 onOpen={props.onOpen}
               />
             ))}
@@ -317,10 +335,16 @@ function ScheduleRow(props: {
   item: ScheduleEntry;
   position: number;
   counts: number[];
-  onOpen: (place: Place) => void;
+  tripId: string;
+  onOpen: (place: Place, item: ScheduleEntry) => void;
 }) {
   const { item } = props;
   const schedule = useSchedule();
+  // Hours only from place windows already opened in this visit (never a new request).
+  const periods = useSyncExternalStore(subscribeKnownPeriods, () =>
+    item.kind === 'place' ? knownPlacePeriods(props.tripId, item.placeId) : undefined,
+  );
+  const closedThen = isClosedAtItem(periods, schedule.days[item.dayIndex]?.iso, item.time);
   const key = entryKey(item);
   const place = item.kind === 'place' ? schedule.places.get(item.placeId) : undefined;
   const missing = item.kind === 'place' ? schedule.missing.get(item.placeId) : undefined;
@@ -395,11 +419,21 @@ function ScheduleRow(props: {
               onClick={() => {
                 // The day map (when shown) centers on it.
                 focusDayMapEntry(key, 'panel');
-                props.onOpen(place);
+                props.onOpen(place, item);
               }}
             >
               {place.name}
             </button>
+            {closedThen && (
+              <span
+                className="sp-closed"
+                role="img"
+                aria-label="סגור בשעה הזו"
+                title="סגור בשעה הזו"
+              >
+                !
+              </span>
+            )}
             <span className="sp-distance">{formatDistance(place.distanceMeters)}</span>
           </>
         ) : missing ? (
