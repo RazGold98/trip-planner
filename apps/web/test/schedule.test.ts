@@ -31,6 +31,8 @@ import {
   setTime,
   sortDayByTime,
   toPayload,
+  missingOutcome,
+  MISSING_PLACE_TEXTS,
 } from '../src/utils/schedule.ts';
 import { tripDays } from '../src/utils/trip-days.ts';
 
@@ -385,5 +387,20 @@ describe('autosave state machine', () => {
     ]);
     assert.deepEqual(effects.at(-1), 'RELOAD');
     assert.deepEqual(state, initialAutosave);
+  });
+});
+
+describe('missingOutcome (a scheduled place without data)', () => {
+  it('a place that is gone is remembered and says so', () => {
+    assert.deepEqual(missingOutcome({ unavailable: true }), {
+      reason: 'unavailable',
+      remember: true,
+    });
+    assert.equal(MISSING_PLACE_TEXTS.unavailable, 'המקום כבר לא זמין');
+  });
+
+  it('a failed lookup (cap, Google down) is not remembered and asks to try later', () => {
+    assert.deepEqual(missingOutcome({ lookupFailed: true }), { reason: 'failed', remember: false });
+    assert.equal(MISSING_PLACE_TEXTS.failed, 'לא הצלחנו לטעון את המקום כרגע, נסו שוב מאוחר יותר');
   });
 });

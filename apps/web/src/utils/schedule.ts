@@ -355,3 +355,23 @@ export function toPayload(items: readonly ScheduleEntry[]) {
     };
   });
 }
+
+/** The line shown for a scheduled place without card data. */
+export const MISSING_PLACE_TEXTS = {
+  unavailable: 'המקום כבר לא זמין',
+  failed: 'לא הצלחנו לטעון את המקום כרגע, נסו שוב מאוחר יותר',
+} as const;
+
+/**
+ * A resolve answer without a place. `unavailable` (Google says the place is gone or it
+ * fails verification) is remembered for the session; anything else is a failure for now
+ * (cap reached, Google down), not remembered, so the next load of the schedule asks again.
+ */
+export function missingOutcome(result: { unavailable?: true; lookupFailed?: true }): {
+  reason: keyof typeof MISSING_PLACE_TEXTS;
+  remember: boolean;
+} {
+  return result.unavailable
+    ? { reason: 'unavailable', remember: true }
+    : { reason: 'failed', remember: false };
+}

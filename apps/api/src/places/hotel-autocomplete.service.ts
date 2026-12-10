@@ -192,11 +192,13 @@ function wrapLongitude(lng: number): number {
 }
 
 /**
- * The safety filter for a request sent with `origin`. Google omits distanceMeters only when
- * it is 0 (the place is at the origin), so a missing value counts as 0.
+ * The safety filter for a request sent with `origin`: only a suggestion with a known distance
+ * of at most the limit passes. Google leaves distanceMeters out when it is 0 (a hotel exactly
+ * at the city's center point, in practice never), but also whenever it did not compute one;
+ * such a suggestion cannot be checked, so it is dropped rather than trusted.
  */
 export function isNearDestination(distanceMeters: number | undefined): boolean {
-  return (distanceMeters ?? 0) <= HOTEL_MAX_DISTANCE_METERS;
+  return typeof distanceMeters === 'number' && distanceMeters <= HOTEL_MAX_DISTANCE_METERS;
 }
 
 function readLocation(data: PlaceDetailsResponse): LatLng | null {

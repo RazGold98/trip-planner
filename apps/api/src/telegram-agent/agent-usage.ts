@@ -2,6 +2,7 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Model, Schema as MongooseSchema, Types } from 'mongoose';
+import { capReachedWarning, type OncePerDayWarning, utcDay } from '../common/daily-warning';
 import { readLlmConfig } from '../llm/llm.config';
 
 /** Agent messages (free-text questions) per user per day. */
@@ -101,15 +102,20 @@ export class LlmBotQuotaService {
   /** Tests set the clock. */
   now: () => Date = () => new Date();
 
+  private readonly reached: OncePerDayWarning;
+
   constructor(config: ConfigService) {
     this.maxPerDay = readLlmConfig(config).botMaxRequestsPerDay;
+    this.reached = capReachedWarning('LLM_BOT_MAX_REQUESTS_PER_DAY', this.maxPerDay);
   }
 
   /** Call right before each LLM call of the agent. Throws 503 when today's cap is used up. */
   consume(): void {
     this.rollOver();
-    if (this.count >= this.maxPerDay)
+    if (this.count >= this.maxPerDay) {
+      this.reached.warn(this.day);
       throw new ServiceUnavailableException(BOT_QUOTA_REACHED_MESSAGE);
+    }
     this.count += 1;
   }
 
@@ -123,7 +129,7 @@ export class LlmBotQuotaService {
   }
 
   private rollOver(): void {
-    const today = this.now().toISOString().slice(0, 10);
+    const today = utcDay(this.now());
     if (today !== this.day) {
       this.day = today;
       this.count = 0;

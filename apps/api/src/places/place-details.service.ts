@@ -1,4 +1,5 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { capReachedWarning, type OncePerDayWarning, utcDay } from '../common/daily-warning';
 import type { ConfigService } from '@nestjs/config';
 import { GoogleApiClient } from './google-api.client';
 import { PLACE_DETAILS_URL } from './hotel-autocomplete.service';
@@ -73,25 +74,37 @@ export type PlaceDetailsResponse =
 
 export class DetailsLimitReachedError extends Error {}
 
-/** In-memory daily count (resets at 00:00 UTC). */
+/**
+ * In-memory daily count (resets at 00:00 UTC). `name` is its setting, for the one warn
+ * line a day when the cap is reached.
+ */
 export class DailyCap {
   private day = '';
   private count = 0;
+  private readonly reached: OncePerDayWarning;
 
-  constructor(readonly limit: number) {}
+  constructor(
+    readonly limit: number,
+    name: string,
+  ) {
+    this.reached = capReachedWarning(name, limit);
+  }
 
   consume(): void {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = utcDay();
     if (today !== this.day) {
       this.day = today;
       this.count = 0;
     }
-    if (this.count >= this.limit) throw new DetailsLimitReachedError();
+    if (this.count >= this.limit) {
+      this.reached.warn(today);
+      throw new DetailsLimitReachedError();
+    }
     this.count += 1;
   }
 
   get used(): number {
-    return this.day === new Date().toISOString().slice(0, 10) ? this.count : 0;
+    return this.day === utcDay() ? this.count : 0;
   }
 }
 
@@ -196,8 +209,14 @@ export class GooglePlaceDetailsSource extends PlaceDetailsSource {
   ) {
     super();
     const settings = readPlacesConfig(config);
-    this.detailsCap = new DailyCap(settings.googleDetailsMaxRequestsPerDay);
-    this.photosCap = new DailyCap(settings.googlePhotosMaxRequestsPerDay);
+    this.detailsCap = new DailyCap(
+      settings.googleDetailsMaxRequestsPerDay,
+      'GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY',
+    );
+    this.photosCap = new DailyCap(
+      settings.googlePhotosMaxRequestsPerDay,
+      'GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY',
+    );
   }
 
   async getDetails(placeId: string, languageCode: string): Promise<PlaceDetailsRecord | null> {

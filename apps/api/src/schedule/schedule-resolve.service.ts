@@ -16,8 +16,15 @@ import { TRIP_INTERESTS, type TripInterest } from '../trips/trip-options';
 export const LOOKUP_CACHE_TTL_MS = 10 * 60 * 1000;
 const LOOKUP_CACHE_MAX = 500;
 
+/**
+ * `unavailable`: Google answered and the place is gone or fails the verification rule.
+ * `lookupFailed`: no answer this time (cap reached, Google down, no hotel position): the
+ * page says so and asks again on its next load.
+ */
 export type ResolveResult =
-  { placeId: string; place: Place } | { placeId: string; unavailable: true };
+  | { placeId: string; place: Place }
+  | { placeId: string; unavailable: true }
+  | { placeId: string; lookupFailed: true };
 
 /**
  * resolveDetailed(): why a place is missing. `hidden`: Google answered and the place
@@ -57,8 +64,10 @@ export class ScheduleResolveService {
         results.push({ placeId, place: known });
         continue;
       }
-      const place = origin ? await this.lookupPlace(placeId, origin, interests) : null;
-      if (place) {
+      const place = origin ? await this.lookupPlace(placeId, origin, interests) : 'failed';
+      if (place === 'failed') {
+        results.push({ placeId, lookupFailed: true });
+      } else if (place) {
         this.tripPlaces.remember(tripId, [place]);
         results.push({ placeId, place });
       } else {
@@ -120,9 +129,10 @@ export class ScheduleResolveService {
     placeId: string,
     origin: { lat: number; lng: number },
     interests: readonly TripInterest[],
-  ): Promise<Place | null> {
+  ): Promise<Place | null | 'failed'> {
     const found = await this.lookupFound(placeId);
-    return found && found !== 'failed' ? toPlace(found, origin, interests) : null;
+    if (found === 'failed') return 'failed';
+    return found ? toPlace(found, origin, interests) : null;
   }
 
   /** The looked-up place (10-minute cache), null when it does not exist, 'failed' on errors. */

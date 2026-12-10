@@ -1,5 +1,6 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { capReachedWarning, type OncePerDayWarning, utcDay } from '../common/daily-warning';
 import { readLlmConfig } from './llm.config';
 
 export const LLM_QUOTA_REACHED_MESSAGE = 'LLM quota reached for today';
@@ -14,15 +15,18 @@ export class LlmQuotaService {
   private readonly maxPerDay: number;
   private day = '';
   private count = 0;
+  private readonly reached: OncePerDayWarning;
 
   constructor(config: ConfigService) {
     this.maxPerDay = readLlmConfig(config).maxRequestsPerDay;
+    this.reached = capReachedWarning('LLM_MAX_REQUESTS_PER_DAY', this.maxPerDay);
   }
 
   /** Call right before each request to the LLM API. Throws 503 when today's cap is used up. */
   consume(): void {
     this.rollOver();
     if (this.count >= this.maxPerDay) {
+      this.reached.warn(this.day);
       throw new ServiceUnavailableException(LLM_QUOTA_REACHED_MESSAGE);
     }
     this.count += 1;
@@ -39,7 +43,7 @@ export class LlmQuotaService {
   }
 
   private rollOver(): void {
-    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD in UTC
+    const today = utcDay();
     if (today !== this.day) {
       this.day = today;
       this.count = 0;

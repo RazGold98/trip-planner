@@ -1,7 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import type { TripInterest } from '../trips/trip-options';
 import { findFakePlace } from './fake-places.provider';
-import { GoogleApiClient } from './google-api.client';
+import { GoogleApiClient, GoogleUpstreamError } from './google-api.client';
 import { PLACE_DETAILS_URL } from './hotel-autocomplete.service';
 import { DailyCap } from './place-details.service';
 import { readPlacesConfig } from './places.config';
@@ -79,19 +79,30 @@ export class GooglePlaceLookupSource extends PlaceLookupSource {
     config: ConfigService,
   ) {
     super();
-    this.cap = new DailyCap(readPlacesConfig(config).googleResolveMaxRequestsPerDay);
+    this.cap = new DailyCap(
+      readPlacesConfig(config).googleResolveMaxRequestsPerDay,
+      'GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY',
+    );
   }
 
+  /** Null when Google does not know the place id (404); throws on caps and other errors. */
   async lookup(placeId: string): Promise<LookedUpPlace | null> {
     this.cap.consume();
-    const data = await this.google.request<GoogleLookup>({
-      label: 'places:details(resolve)',
-      url: `${PLACE_DETAILS_URL}/${encodeURIComponent(placeId)}`,
-      method: 'GET',
-      keyIn: 'header',
-      query: { languageCode: 'en' },
-      fieldMask: LOOKUP_FIELD_MASK,
-    });
+    let data: GoogleLookup;
+    try {
+      data = await this.google.request<GoogleLookup>({
+        label: 'places:details(resolve)',
+        url: `${PLACE_DETAILS_URL}/${encodeURIComponent(placeId)}`,
+        method: 'GET',
+        keyIn: 'header',
+        query: { languageCode: 'en' },
+        fieldMask: LOOKUP_FIELD_MASK,
+      });
+    } catch (err) {
+      // A removed or obsolete place id: it is gone, not a failure to retry.
+      if (err instanceof GoogleUpstreamError && err.upstreamStatus === 404) return null;
+      throw err;
+    }
     return {
       id: placeId,
       name: str(data.displayName?.text),

@@ -7,12 +7,20 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GoogleQuotaService } from './google-quota.service';
+import { OncePerDayWarning } from '../common/daily-warning';
 import { readPlacesConfig } from './places.config';
 
 export const GOOGLE_UPSTREAM_ERROR_MESSAGE = 'Places provider request failed';
 export const GOOGLE_NOT_CONFIGURED_MESSAGE = 'Google Maps is not configured';
 
 const TIMEOUT_MS = 10_000;
+
+/** Google answered with a non-2xx status: the same 502 for the client, with that status kept. */
+export class GoogleUpstreamError extends BadGatewayException {
+  constructor(readonly upstreamStatus: number) {
+    super(GOOGLE_UPSTREAM_ERROR_MESSAGE);
+  }
+}
 
 export type GoogleRequest = {
   /** Short label for logs, e.g. 'places:searchNearby'. Never the URL (it may hold the key). */
@@ -35,6 +43,10 @@ export type GoogleRequest = {
 @Injectable()
 export class GoogleApiClient {
   private readonly logger = new Logger(GoogleApiClient.name);
+  /** The name of the setting only, never a value. */
+  private readonly missingKey = new OncePerDayWarning(
+    'GOOGLE_MAPS_SERVER_KEY is not set: Google requests answer 503',
+  );
   private readonly key: string | undefined;
 
   constructor(
@@ -46,6 +58,7 @@ export class GoogleApiClient {
 
   async request<T>(req: GoogleRequest): Promise<T> {
     if (!this.key) {
+      this.missingKey.warn();
       throw new ServiceUnavailableException(GOOGLE_NOT_CONFIGURED_MESSAGE);
     }
     this.quota.consume();
@@ -78,7 +91,7 @@ export class GoogleApiClient {
     if (!res.ok) {
       // Status only. The upstream body is not logged or returned to the client.
       this.logger.warn(`${req.label}: upstream responded ${res.status}`);
-      throw new BadGatewayException(GOOGLE_UPSTREAM_ERROR_MESSAGE);
+      throw new GoogleUpstreamError(res.status);
     }
 
     try {

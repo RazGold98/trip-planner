@@ -45,6 +45,7 @@ import {
   entryKey,
   fromServer,
   MAX_ITEMS_PER_DAY,
+  missingOutcome,
   MAX_SCHEDULE_ITEMS,
   moveItem,
   removeItem,
@@ -325,7 +326,9 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     // Wait until the bank loaded (it may have these places), unless it takes too long.
     if (ask.length === 0 || !bankSettled) return () => void (cancelled = true);
 
-    for (const id of ask) resolvedThisSession.set(`${tripId}:${id}`, 'failed');
+    const key = (id: string) => `${tripId}:${id}`;
+    // Marked while asking, so a re-run of this effect does not ask again meanwhile.
+    for (const id of ask) resolvedThisSession.set(key(id), 'failed');
     (async () => {
       for (let i = 0; i < ask.length; i += RESOLVE_BATCH) {
         const batch = ask.slice(i, i + RESOLVE_BATCH);
@@ -340,14 +343,20 @@ export function ScheduleProvider({ token, trip, children }: Props) {
               found.push(result.place);
               resolvedThisSession.set(`${tripId}:${result.placeId}`, result.place);
             } else {
-              gone.set(result.placeId, 'unavailable');
-              resolvedThisSession.set(`${tripId}:${result.placeId}`, 'unavailable');
+              const outcome = missingOutcome(result);
+              gone.set(result.placeId, outcome.reason);
+              if (outcome.remember) resolvedThisSession.set(key(result.placeId), outcome.reason);
             }
           }
           for (const id of batch) if (!answered.has(id)) gone.set(id, 'failed');
         } catch (err) {
           if (err instanceof ApiError && err.status === 401) logout();
           for (const id of batch) gone.set(id, 'failed');
+        }
+        // A failure is for now only: not remembered, so the next load of the schedule asks
+        // again. (On this page `missing` already keeps it from being asked in a loop.)
+        for (const [id, reason] of gone) {
+          if (reason === 'failed') resolvedThisSession.delete(key(id));
         }
         learnPlaces(found);
         if (gone.size > 0) setMissing((current) => new Map([...current, ...gone]));

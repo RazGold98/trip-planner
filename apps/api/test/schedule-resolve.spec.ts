@@ -94,25 +94,56 @@ describe('Schedule place lookup (unit, mocked Google)', () => {
     expect(memory.find('65f000000000000000000002', ['ChIJ1'])).toHaveLength(1);
   });
 
-  it('stops at GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY (unavailable, no request, not cached)', async () => {
+  it('stops at GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY (lookupFailed, no request, not cached)', async () => {
     const spy = mockFetch(jsonResponse(GOOGLE_PLACE), jsonResponse(GOOGLE_PLACE));
     const { service } = google({ GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY: '1' });
     await service.resolve(TRIP, HOTEL, ['museums'], ['ChIJ1']);
     await expect(service.resolve(TRIP, HOTEL, ['museums'], ['ChIJ2'])).resolves.toEqual([
-      { placeId: 'ChIJ2', unavailable: true },
+      { placeId: 'ChIJ2', lookupFailed: true },
     ]);
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it('returns unavailable (never throws) when Google fails or there is no hotel position', async () => {
+  it('returns lookupFailed (never throws) when Google fails or there is no hotel position', async () => {
     mockFetch(jsonResponse({}, 500));
     const { service } = google();
     await expect(service.resolve(TRIP, HOTEL, [], ['ChIJ1'])).resolves.toEqual([
-      { placeId: 'ChIJ1', unavailable: true },
+      { placeId: 'ChIJ1', lookupFailed: true },
     ]);
     await expect(service.resolve(TRIP, null, [], ['ChIJ9'])).resolves.toEqual([
-      { placeId: 'ChIJ9', unavailable: true },
+      { placeId: 'ChIJ9', lookupFailed: true },
     ]);
+  });
+
+  it('returns lookupFailed at the shared Google cap, and a later lookup can succeed', async () => {
+    mockFetch(jsonResponse(GOOGLE_PLACE));
+    const { service, quota } = google({ GOOGLE_MAX_REQUESTS_PER_DAY: '1' });
+    quota.consume(); // the shared cap is used up by something else
+    await expect(service.resolve(TRIP, HOTEL, ['museums'], ['ChIJ1'])).resolves.toEqual([
+      { placeId: 'ChIJ1', lookupFailed: true },
+    ]);
+    // Not cached as gone: with a fresh day (new service) the same id resolves.
+    mockFetch(jsonResponse(GOOGLE_PLACE));
+    const [later] = await google().service.resolve(TRIP, HOTEL, ['museums'], ['ChIJ1']);
+    expect('place' in later).toBe(true);
+  });
+
+  it('returns unavailable when Google does not know the place id (404): gone, not a failure', async () => {
+    mockFetch(jsonResponse({ error: { status: 'NOT_FOUND' } }, 404));
+    await expect(google().service.resolve(TRIP, HOTEL, [], ['ChIJgone'])).resolves.toEqual([
+      { placeId: 'ChIJgone', unavailable: true },
+    ]);
+  });
+
+  it('a failed lookup is not cached: the next resolve asks Google again', async () => {
+    const spy = mockFetch(jsonResponse({}, 500), jsonResponse(GOOGLE_PLACE));
+    const { service } = google();
+    await expect(service.resolve(TRIP, HOTEL, ['museums'], ['ChIJ1'])).resolves.toEqual([
+      { placeId: 'ChIJ1', lookupFailed: true },
+    ]);
+    const [second] = await service.resolve(TRIP, HOTEL, ['museums'], ['ChIJ1']);
+    expect('place' in second).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 
   it('defaults the resolve cap to 40', () => {

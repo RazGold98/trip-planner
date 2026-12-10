@@ -17,6 +17,7 @@ import {
   dayItems,
   entryKey,
   MAX_NOTE_LENGTH,
+  MISSING_PLACE_TEXTS,
   type ScheduleEntry,
 } from '../../utils/schedule';
 import { BUILD_TEXTS } from '../../utils/build-schedule';
@@ -326,7 +327,7 @@ function ScheduleRow(props: {
   const name =
     item.kind === 'block'
       ? blockTitle(item)
-      : (place?.name ?? (missing === 'unavailable' ? 'המקום כבר לא זמין' : 'פעילות'));
+      : (place?.name ?? (missing === 'unavailable' ? MISSING_PLACE_TEXTS.unavailable : 'פעילות'));
   const data: DragData = { kind: 'item', key, dayIndex: item.dayIndex };
   const {
     setNodeRef,
@@ -402,9 +403,7 @@ function ScheduleRow(props: {
             <span className="sp-distance">{formatDistance(place.distanceMeters)}</span>
           </>
         ) : missing ? (
-          <span className="sp-missing">
-            {missing === 'unavailable' ? 'המקום כבר לא זמין' : 'לא הצלחנו לטעון את המקום'}
-          </span>
+          <span className="sp-missing">{MISSING_PLACE_TEXTS[missing]}</span>
         ) : (
           <span className="sp-resolving" role="status">
             <span className="sr-only">טוען את פרטי המקום…</span>

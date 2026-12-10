@@ -68,7 +68,10 @@ export class GooglePlaceSearchSource extends PlaceSearchSource {
   ) {
     super();
     const settings = readPlacesConfig(config);
-    this.cap = new DailyCap(settings.googlePlaceSearchMaxRequestsPerDay);
+    this.cap = new DailyCap(
+      settings.googlePlaceSearchMaxRequestsPerDay,
+      'GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY',
+    );
     this.includeRating = settings.googleIncludeRatingAndHours;
   }
 

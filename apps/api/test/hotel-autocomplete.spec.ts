@@ -132,12 +132,12 @@ describe('HotelAutocompleteService (unit, mocked fetch)', () => {
             prediction('near', 'Hotel Near', 'Amsterdam', 1_200),
             prediction('far', 'Hotel Far', 'Rotterdam', 57_000),
             prediction('edge', 'Hotel Edge', 'Haarlem', HOTEL_MAX_DISTANCE_METERS),
-            prediction('origin', 'Hotel At Origin', 'Amsterdam'),
+            prediction('unknown', 'Hotel Without Distance', 'Mexico City'),
           ],
         }),
       );
       const result = await build().hotels.autocompleteHotels('Hotel', SESSION, 'he', AMSTERDAM);
-      expect(result.map((s) => s.placeId)).toEqual(['near', 'edge', 'origin']);
+      expect(result.map((s) => s.placeId)).toEqual(['near', 'edge']);
     });
 
     it('does not filter by distance without a destination', async () => {
@@ -308,9 +308,9 @@ describe('HotelAutocompleteService (unit, mocked fetch)', () => {
 });
 
 describe('hotel area helpers', () => {
-  it('isNearDestination: up to the limit is near, a missing distance counts as 0', () => {
+  it('isNearDestination: up to the limit is near, a missing distance cannot be checked', () => {
     expect(isNearDestination(0)).toBe(true);
-    expect(isNearDestination(undefined)).toBe(true);
+    expect(isNearDestination(undefined)).toBe(false);
     expect(isNearDestination(HOTEL_MAX_DISTANCE_METERS)).toBe(true);
     expect(isNearDestination(HOTEL_MAX_DISTANCE_METERS + 1)).toBe(false);
   });

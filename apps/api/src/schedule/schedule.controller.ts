@@ -71,8 +71,9 @@ export class ScheduleController {
 
   /**
    * Place data for up to 10 schedule items the server no longer has in memory. Ids
-   * not in the trip's schedule are skipped. Never a 5xx: problems come back as
-   * { placeId, unavailable: true }.
+   * not in the trip's schedule are skipped. Never a 5xx: a place that is gone comes back
+   * as { placeId, unavailable: true }, a lookup that failed this time (cap, Google down,
+   * no hotel position) as { placeId, lookupFailed: true }.
    */
   @Post(':id/places/resolve')
   @HttpCode(200)
@@ -88,7 +89,7 @@ export class ScheduleController {
     const wanted = dto.placeIds.filter((placeId) => scheduled.has(placeId));
     if (wanted.length === 0) return { results: [] };
 
-    // The hotel position (for distances); without it, every place is unavailable.
+    // The hotel position (for distances); without it, every lookup fails for now.
     const origin = await this.locations.getOrResolve(trip).catch(() => null);
     return { results: await this.resolver.resolve(id, origin, trip.interests, wanted) };
   }

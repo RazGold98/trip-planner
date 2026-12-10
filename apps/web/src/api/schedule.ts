@@ -16,8 +16,11 @@ export type ScheduleResponse = {
   droppedCount: number;
 };
 
+/** unavailable: the place is gone. lookupFailed: no answer this time (ask again later). */
 export type ResolveResult =
-  { placeId: string; place: Place } | { placeId: string; unavailable: true };
+  | { placeId: string; place: Place }
+  | { placeId: string; unavailable: true }
+  | { placeId: string; lookupFailed: true };
 
 export function getSchedule(token: string, tripId: string, options: { signal?: AbortSignal } = {}) {
   return apiRequest<ScheduleResponse>(`/trips/${encodeURIComponent(tripId)}/schedule`, {

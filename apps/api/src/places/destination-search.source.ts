@@ -107,7 +107,10 @@ export class GoogleDestinationSearchSource extends DestinationSearchSource {
     config: ConfigService,
   ) {
     super();
-    this.cap = new DailyCap(readPlacesConfig(config).googleAutocompleteMaxRequestsPerDay);
+    this.cap = new DailyCap(
+      readPlacesConfig(config).googleAutocompleteMaxRequestsPerDay,
+      'GOOGLE_AUTOCOMPLETE_MAX_REQUESTS_PER_DAY',
+    );
   }
 
   async autocomplete(input: string, sessionToken: string): Promise<DestinationSuggestion[]> {

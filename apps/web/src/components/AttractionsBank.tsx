@@ -80,7 +80,9 @@ const CATEGORY_ORDER = interestGroups.flatMap((group) => group.interests);
 
 function errorMessage(err: unknown): string {
   if (err instanceof ApiError && err.status === 400) return 'לטיול הזה אין עדיין קואורדינטות';
-  if (err instanceof ApiError && err.status === 503) return 'מכסת הבקשות היומית נגמרה, נסה שוב מחר';
+  // 503: a daily cap or Google is not available: temporary.
+  if (err instanceof ApiError && err.status === 503)
+    return 'השירות עמוס כרגע, נסו שוב בעוד כמה שעות';
   return 'משהו השתבש, נסה שוב';
 }
 

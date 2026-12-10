@@ -1,5 +1,6 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { capReachedWarning, type OncePerDayWarning, utcDay } from '../common/daily-warning';
 import { readPlacesConfig } from './places.config';
 
 export const QUOTA_REACHED_MESSAGE = 'Places quota reached for today';
@@ -16,15 +17,18 @@ export class GoogleQuotaService {
   private readonly maxPerDay: number;
   private day = '';
   private count = 0;
+  private readonly reached: OncePerDayWarning;
 
   constructor(config: ConfigService) {
     this.maxPerDay = readPlacesConfig(config).googleMaxRequestsPerDay;
+    this.reached = capReachedWarning('GOOGLE_MAX_REQUESTS_PER_DAY', this.maxPerDay);
   }
 
   /** Call right before each request to Google. Throws 503 when today's cap is used up. */
   consume(): void {
     this.rollOver();
     if (this.count >= this.maxPerDay) {
+      this.reached.warn(this.day);
       throw new ServiceUnavailableException(QUOTA_REACHED_MESSAGE);
     }
     this.count += 1;
@@ -41,7 +45,7 @@ export class GoogleQuotaService {
   }
 
   private rollOver(): void {
-    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD in UTC
+    const today = utcDay();
     if (today !== this.day) {
       this.day = today;
       this.count = 0;

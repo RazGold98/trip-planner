@@ -193,7 +193,11 @@ export interface TestApp {
  * when the module is first imported, so use one env per test FILE (Jest loads each
  * file with a fresh module registry).
  */
-export async function createTestApp(env: Record<string, string> = {}): Promise<TestApp> {
+export async function createTestApp(
+  env: Record<string, string> = {},
+  /** Keep the real HotelAutocompleteService (the test must mock global fetch). */
+  options: { realHotelAutocomplete?: boolean } = {},
+): Promise<TestApp> {
   const mongo = await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri();
   process.env.JWT_SECRET = TEST_JWT_SECRET;
@@ -222,11 +226,13 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
   const telegram = new FakeTelegramClient();
 
   const { AppModule } = await import('../../src/app.module.js');
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(GeocodingService)
-    .useValue(geocoding)
-    .overrideProvider(HotelAutocompleteService)
-    .useValue(hotels)
+    .useValue(geocoding);
+  if (!options.realHotelAutocomplete) {
+    builder = builder.overrideProvider(HotelAutocompleteService).useValue(hotels);
+  }
+  const moduleRef = await builder
     .overrideProvider(LlmProvider)
     .useValue(llm)
     .overrideProvider(DestinationImageSource)
