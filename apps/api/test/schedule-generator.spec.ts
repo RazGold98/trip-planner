@@ -10,6 +10,8 @@ import {
   ratingFactor,
   seededRandom,
   slotsForDay,
+  TRAVEL_TO_HOTEL_MINUTES,
+  TRAVEL_TO_HOTEL_TITLE,
 } from '../src/schedule-generator/schedule-generator';
 import { tripDates } from '../src/schedule-generator/schedule-generator.service';
 import { weekdayOf } from '../src/telegram-agent/opening-hours';
@@ -65,6 +67,8 @@ const day = (items: GeneratedItem[], dayIndex: number) =>
 const placeIds = (items: GeneratedItem[]) =>
   items.flatMap((item) => (item.kind === 'place' ? [item.placeId] : []));
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const toTime = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const byId = new Map(BANK.map((place) => [place.id, place]));
 const categoryOf = (item: GeneratedItem) =>
   item.kind === 'place' ? byId.get(item.placeId)?.category : undefined;
@@ -113,7 +117,7 @@ describe('generateSchedule', () => {
       '12:00',
       [
         '12:00 AIRPORT_ARRIVAL',
-        '13:00 REST',
+        '12:30 CUSTOM',
         '14:30 place',
         '17:00 place',
         '20:00 place',
@@ -124,25 +128,36 @@ describe('generateSchedule', () => {
       '09:00',
       [
         '09:00 AIRPORT_ARRIVAL',
-        '10:00 REST',
+        '09:30 CUSTOM',
         '13:30 place',
         '17:00 place',
         '20:00 place',
         '22:00 place',
       ],
     ],
-    ['15:00', ['15:00 AIRPORT_ARRIVAL', '16:00 REST', '20:00 place', '22:00 place']],
-    ['18:00', ['18:00 AIRPORT_ARRIVAL', '18:45 REST', '20:30 place', '22:00 place']],
-    ['19:30', ['19:30 AIRPORT_ARRIVAL', '20:15 REST', '22:00 place']],
-    ['20:00', ['20:00 AIRPORT_ARRIVAL', '20:45 REST', '22:30 place']],
+    ['15:00', ['15:00 AIRPORT_ARRIVAL', '15:30 CUSTOM', '20:00 place', '22:00 place']],
+    ['18:00', ['18:00 AIRPORT_ARRIVAL', '18:30 CUSTOM', '20:30 place', '22:00 place']],
+    ['19:30', ['19:30 AIRPORT_ARRIVAL', '20:00 CUSTOM', '22:00 place']],
+    ['20:00', ['20:00 AIRPORT_ARRIVAL', '20:30 CUSTOM', '22:30 place']],
   ])(
-    'arrival day at %s: rest replaces the nap, late lunch, nothing before landing + 2:30',
+    'arrival day at %s: travel to the hotel, no rest or nap, nothing before landing + 2:30',
     (arrival, expected) => {
       const { items } = generateSchedule(base({ arrivalTime: arrival }));
       expect(timeline(items)).toEqual(expected);
       expectRestsSpaced(items);
       const first = day(items, 0);
-      expect(first.some((item) => item.kind === 'block' && item.blockType === 'NAP')).toBe(false);
+      expect(first[1]).toMatchObject({
+        kind: 'block',
+        blockType: 'CUSTOM',
+        title: TRAVEL_TO_HOTEL_TITLE,
+        time: toTime(minutes(arrival) + TRAVEL_TO_HOTEL_MINUTES),
+      });
+      expect(
+        first.some(
+          (item) =>
+            item.kind === 'block' && (item.blockType === 'NAP' || item.blockType === 'REST'),
+        ),
+      ).toBe(false);
       for (const item of first.filter((i) => i.kind === 'place')) {
         expect(minutes(item.time)).toBeGreaterThanOrEqual(minutes(arrival) + 150);
       }
@@ -161,7 +176,7 @@ describe('generateSchedule', () => {
     );
     expect(first).toEqual([
       '12:00 AIRPORT_ARRIVAL',
-      '13:00 REST',
+      '12:30 CUSTOM',
       '14:30 restaurants (restaurants-14)',
       '17:00 coffee_and_cafes (coffee_and_cafes-12)',
       '20:00 restaurants (restaurants-16)',
@@ -201,10 +216,41 @@ describe('generateSchedule', () => {
     expect(earlyFlight.map((item) => item.time)).toEqual(['05:00']);
   });
 
-  it('defaults to 12:00 arrival and 18:00 departure when the trip has no times', () => {
-    const withDefaults = generateSchedule(base({ arrivalTime: null, departureTime: undefined }));
-    const explicit = generateSchedule(base());
-    expect(withDefaults).toEqual(explicit);
+  it('no landing time: day 1 as before (12:00 landing, then a rest), 18:00 departure', () => {
+    for (const arrivalTime of [null, undefined, '']) {
+      const { items } = generateSchedule(base({ arrivalTime, departureTime: undefined }));
+      expect(timeline(items)).toEqual([
+        '12:00 AIRPORT_ARRIVAL',
+        '13:00 REST',
+        '14:30 place',
+        '17:00 place',
+        '20:00 place',
+        '22:00 place',
+      ]);
+      expect(
+        items.some((item) => item.kind === 'block' && item.title === TRAVEL_TO_HOTEL_TITLE),
+      ).toBe(false);
+      const explicitDeparture = generateSchedule(base({ arrivalTime, departureTime: '18:00' }));
+      expect(timeline(items, 3)).toEqual(timeline(explicitDeparture.items, 3));
+    }
+  });
+
+  it('a landing just before midnight: the travel block stays on day 1 (23:59)', () => {
+    const { items } = generateSchedule(base({ arrivalTime: '23:45' }));
+    expect(timeline(items)).toEqual(['23:45 AIRPORT_ARRIVAL', '23:59 CUSTOM']);
+  });
+
+  it('the travel title fits a block title (40 characters) and is only on day 1', () => {
+    expect(TRAVEL_TO_HOTEL_TITLE.length).toBeLessThanOrEqual(40);
+    const { items } = generateSchedule(base());
+    const travel = items.filter(
+      (item) => item.kind === 'block' && item.title === TRAVEL_TO_HOTEL_TITLE,
+    );
+    expect(travel.map((item) => item.dayIndex)).toEqual([0]);
+    const leave = items.filter(
+      (item) => item.kind === 'block' && item.title === LEAVE_FOR_AIRPORT_TITLE,
+    );
+    expect(leave.map((item) => item.dayIndex)).toEqual([3]);
   });
 
   it('a one-day trip applies both rules', () => {
@@ -214,7 +260,7 @@ describe('generateSchedule', () => {
     const only = day(items, 0);
     expect(only.map((item) => [item.time, item.kind])).toEqual([
       ['07:00', 'block'],
-      ['08:00', 'block'],
+      ['07:30', 'block'],
       ['13:30', 'place'],
       ['17:00', 'place'],
       ['20:00', 'block'],

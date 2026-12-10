@@ -12,7 +12,7 @@ import type { TripInterest } from '../trips/trip-options';
 
 export const DEFAULT_ARRIVAL_TIME = '12:00';
 export const DEFAULT_DEPARTURE_TIME = '18:00';
-/** First day: no activity starts earlier than this after landing (arrival + rest). */
+/** First day: no activity starts earlier than this after landing (travel and settling in). */
 export const ARRIVAL_SETTLE_MINUTES = 150;
 /** First day: the late lunch only when it starts before this time. */
 export const LATE_LUNCH_LATEST = 16 * 60;
@@ -30,7 +30,17 @@ export const DEPARTURE_GAP_MINUTES = 240;
 /** Last day: the "יציאה לשדה" block, this long before the flight. */
 export const LEAVE_FOR_AIRPORT_MINUTES = 180;
 export const LEAVE_FOR_AIRPORT_TITLE = 'יציאה לשדה';
-/** First day: the REST block, this long after landing (a late arrival rests sooner). */
+/**
+ * First day with a landing time: the "נסיעה למלון והתמקמות" block (a CUSTOM block, like
+ * "יציאה לשדה"), this long after landing. It takes the place of a rest: no REST or NAP on
+ * the first day then.
+ */
+export const TRAVEL_TO_HOTEL_MINUTES = 30;
+export const TRAVEL_TO_HOTEL_TITLE = 'נסיעה למלון והתמקמות';
+/**
+ * First day without a landing time (the default 12:00 is assumed): the REST block, this
+ * long after landing, as before. A late arrival rests sooner.
+ */
 export const REST_AFTER_ARRIVAL_MINUTES = 60;
 export const LATE_REST_AFTER_ARRIVAL_MINUTES = 45;
 /** Closeness weight: exp(-distance / this). */
@@ -216,7 +226,7 @@ const templateSlot = (key: TemplateSlot['key']) =>
   DAY_TEMPLATE.find((slot) => slot.key === key) as TemplateSlot;
 
 /**
- * The arrival day's slots (the REST block after landing replaces the nap; no breakfast):
+ * The arrival day's slots (no nap: the block after landing takes its place; no breakfast):
  * - normal arrival: a late lunch at the later of 13:30 and landing + 2:30 (only before
  *   16:00), then the afternoon, dinner and evening slots that start after landing + 2:30;
  * - late arrival (18:00 or later): only dinner, not before landing + 2:30, and the evening
@@ -303,6 +313,7 @@ export function generateSchedule(input: GeneratorInput): GeneratorResult {
   const places = [...input.places].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const used = new Set<string>();
   const arrival = minutesOf(input.arrivalTime, DEFAULT_ARRIVAL_TIME);
+  const hasArrivalTime = parseTime(input.arrivalTime ?? '') !== null;
   const departure = minutesOf(input.departureTime, DEFAULT_DEPARTURE_TIME);
   const dayCount = input.dates.length;
 
@@ -324,12 +335,21 @@ export function generateSchedule(input: GeneratorInput): GeneratorResult {
     const blocks: { blockType: BlockType; title?: string; minutes: number }[] = [];
     if (isFirst) {
       blocks.push({ blockType: 'AIRPORT_ARRIVAL', minutes: arrival });
-      const restAfter =
-        arrival >= LATE_ARRIVAL ? LATE_REST_AFTER_ARRIVAL_MINUTES : REST_AFTER_ARRIVAL_MINUTES;
-      blocks.push({
-        blockType: 'REST',
-        minutes: Math.min(arrival + restAfter, MINUTES_IN_DAY - 1),
-      });
+      if (hasArrivalTime) {
+        blocks.push({
+          blockType: 'CUSTOM',
+          title: TRAVEL_TO_HOTEL_TITLE,
+          minutes: Math.min(arrival + TRAVEL_TO_HOTEL_MINUTES, MINUTES_IN_DAY - 1),
+        });
+      } else {
+        // No landing time on the trip: as before (the default 12:00 landing, then a rest).
+        const restAfter =
+          arrival >= LATE_ARRIVAL ? LATE_REST_AFTER_ARRIVAL_MINUTES : REST_AFTER_ARRIVAL_MINUTES;
+        blocks.push({
+          blockType: 'REST',
+          minutes: Math.min(arrival + restAfter, MINUTES_IN_DAY - 1),
+        });
+      }
     }
     if (isLast) {
       blocks.push({
