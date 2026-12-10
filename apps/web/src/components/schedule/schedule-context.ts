@@ -1,6 +1,7 @@
-import { createContext, useContext } from 'react';
+import { createContext, type RefObject, useContext } from 'react';
 import type { Place } from '../../api/trips';
 import type { BlockType } from '../../utils/blocks';
+import type { BuildEvent, BuildState } from '../../utils/build-schedule';
 import type { ScheduleEntry, ScheduleError } from '../../utils/schedule';
 import type { TripDay } from '../../utils/trip-days';
 
@@ -72,6 +73,16 @@ export type ScheduleContextValue = {
   saveNow: () => Promise<boolean>;
   /** A short message as a toast (also read by screen readers). */
   notify: (text: string) => void;
+  /**
+   * "בנה לי לוז" (button, confirmation, undo / re-roll bar). Kept here, not in the panel, so
+   * it lives on while the panel is closed (the phone sheet, the collapsed desktop panel).
+   */
+  build: BuildState;
+  buildDispatch: (event: BuildEvent) => void;
+  /** The build button, focused again after an undo. */
+  buildButtonRef: RefObject<HTMLButtonElement | null>;
+  /** The build controls are on screen while registered (returns the unregister). */
+  registerBuildView: () => () => void;
 };
 
 export const ScheduleContext = createContext<ScheduleContextValue | null>(null);

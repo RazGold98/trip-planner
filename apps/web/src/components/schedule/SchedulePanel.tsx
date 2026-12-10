@@ -85,7 +85,7 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
         </p>
       )}
 
-      {schedule.status === 'ready' && <BuildSchedule tripId={tripId} />}
+      {schedule.status === 'ready' && <BuildSchedule />}
 
       {schedule.status === 'loading' && (
         <div className="sp-body" role="status">

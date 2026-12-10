@@ -216,22 +216,19 @@ describe('generateSchedule', () => {
     expect(earlyFlight.map((item) => item.time)).toEqual(['05:00']);
   });
 
-  it('no landing time: day 1 as before (12:00 landing, then a rest), 18:00 departure', () => {
+  it('no landing time: an assumed 12:00 landing, the travel block at 12:30, 18:00 departure', () => {
+    const explicit = generateSchedule(base({ arrivalTime: '12:00', departureTime: '18:00' }));
     for (const arrivalTime of [null, undefined, '']) {
-      const { items } = generateSchedule(base({ arrivalTime, departureTime: undefined }));
-      expect(timeline(items)).toEqual([
+      const withDefaults = generateSchedule(base({ arrivalTime, departureTime: undefined }));
+      expect(timeline(withDefaults.items)).toEqual([
         '12:00 AIRPORT_ARRIVAL',
-        '13:00 REST',
+        '12:30 CUSTOM',
         '14:30 place',
         '17:00 place',
         '20:00 place',
         '22:00 place',
       ]);
-      expect(
-        items.some((item) => item.kind === 'block' && item.title === TRAVEL_TO_HOTEL_TITLE),
-      ).toBe(false);
-      const explicitDeparture = generateSchedule(base({ arrivalTime, departureTime: '18:00' }));
-      expect(timeline(items, 3)).toEqual(timeline(explicitDeparture.items, 3));
+      expect(withDefaults).toEqual(explicit);
     }
   });
 

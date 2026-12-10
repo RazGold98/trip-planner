@@ -31,18 +31,12 @@ export const DEPARTURE_GAP_MINUTES = 240;
 export const LEAVE_FOR_AIRPORT_MINUTES = 180;
 export const LEAVE_FOR_AIRPORT_TITLE = 'יציאה לשדה';
 /**
- * First day with a landing time: the "נסיעה למלון והתמקמות" block (a CUSTOM block, like
- * "יציאה לשדה"), this long after landing. It takes the place of a rest: no REST or NAP on
- * the first day then.
+ * First day: the "נסיעה למלון והתמקמות" block (a CUSTOM block, like "יציאה לשדה"), this
+ * long after landing (the default 12:00 when the trip has no landing time). It takes the
+ * place of a rest: no REST or NAP on the first day.
  */
 export const TRAVEL_TO_HOTEL_MINUTES = 30;
 export const TRAVEL_TO_HOTEL_TITLE = 'נסיעה למלון והתמקמות';
-/**
- * First day without a landing time (the default 12:00 is assumed): the REST block, this
- * long after landing, as before. A late arrival rests sooner.
- */
-export const REST_AFTER_ARRIVAL_MINUTES = 60;
-export const LATE_REST_AFTER_ARRIVAL_MINUTES = 45;
 /** Closeness weight: exp(-distance / this). */
 export const HOP_DECAY_METERS = 800;
 /** The first place of a day is near the hotel, with a softer decay (more variety). */
@@ -313,7 +307,6 @@ export function generateSchedule(input: GeneratorInput): GeneratorResult {
   const places = [...input.places].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const used = new Set<string>();
   const arrival = minutesOf(input.arrivalTime, DEFAULT_ARRIVAL_TIME);
-  const hasArrivalTime = parseTime(input.arrivalTime ?? '') !== null;
   const departure = minutesOf(input.departureTime, DEFAULT_DEPARTURE_TIME);
   const dayCount = input.dates.length;
 
@@ -335,21 +328,11 @@ export function generateSchedule(input: GeneratorInput): GeneratorResult {
     const blocks: { blockType: BlockType; title?: string; minutes: number }[] = [];
     if (isFirst) {
       blocks.push({ blockType: 'AIRPORT_ARRIVAL', minutes: arrival });
-      if (hasArrivalTime) {
-        blocks.push({
-          blockType: 'CUSTOM',
-          title: TRAVEL_TO_HOTEL_TITLE,
-          minutes: Math.min(arrival + TRAVEL_TO_HOTEL_MINUTES, MINUTES_IN_DAY - 1),
-        });
-      } else {
-        // No landing time on the trip: as before (the default 12:00 landing, then a rest).
-        const restAfter =
-          arrival >= LATE_ARRIVAL ? LATE_REST_AFTER_ARRIVAL_MINUTES : REST_AFTER_ARRIVAL_MINUTES;
-        blocks.push({
-          blockType: 'REST',
-          minutes: Math.min(arrival + restAfter, MINUTES_IN_DAY - 1),
-        });
-      }
+      blocks.push({
+        blockType: 'CUSTOM',
+        title: TRAVEL_TO_HOTEL_TITLE,
+        minutes: Math.min(arrival + TRAVEL_TO_HOTEL_MINUTES, MINUTES_IN_DAY - 1),
+      });
     }
     if (isLast) {
       blocks.push({

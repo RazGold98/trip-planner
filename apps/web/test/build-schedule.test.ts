@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  type AutoBuildInput,
+  autoBuildDecision,
   BUILD_ERROR_TEXT,
   BUILD_TEXTS,
   buildButtonLabel,
   buildErrorKind,
   type BuildState,
   buildStep,
+  canApplyAutoBuild,
   initialBuildState,
+  isJustCreated,
+  JUST_CREATED_STATE,
+  MIN_PLACES_TO_BUILD,
   schedulePlaceIds,
   statsMessage,
+  usablePlaceCount,
+  userHasActed,
 } from '../src/utils/build-schedule.ts';
 import { checkFlightTimes, FLIGHT_TEXTS } from '../src/utils/flight-times.ts';
 import type { ScheduleEntry } from '../src/utils/schedule.ts';
@@ -213,5 +221,121 @@ describe('checkFlightTimes', () => {
       message: FLIGHT_TEXTS.sameDayOrder,
     });
     assert.deepEqual(checkFlightTimes('18:00', '09:00', '2026-12-01', '2026-12-02'), { ok: true });
+  });
+});
+
+describe('automatic first build: the decision', () => {
+  /** A just-created trip, empty schedule, bank loaded with plenty of places. */
+  const ready: AutoBuildInput = {
+    justCreated: true,
+    alreadyDecided: false,
+    scheduleStatus: 'ready',
+    itemCount: 0,
+    userActed: false,
+    bank: 40,
+  };
+
+  it('happy path: builds', () => {
+    assert.equal(autoBuildDecision(ready), 'build');
+  });
+
+  it('no "just created" flag (an older trip, or after a reload): never', () => {
+    assert.equal(autoBuildDecision({ ...ready, justCreated: false }), 'skip');
+  });
+
+  it('a schedule that is not empty: never overwritten', () => {
+    assert.equal(autoBuildDecision({ ...ready, itemCount: 1 }), 'skip');
+  });
+
+  it('waits while the bank loads, and never builds before it loaded (warm server cache)', () => {
+    assert.equal(autoBuildDecision({ ...ready, bank: null }), 'wait');
+    // Whatever else is true, no build request goes out before the bank's first load.
+    for (const scheduleStatus of ['loading', 'ready'] as const) {
+      assert.notEqual(autoBuildDecision({ ...ready, scheduleStatus, bank: null }), 'build');
+    }
+  });
+
+  it('a bank with too few places, or a bank that failed: skip quietly', () => {
+    assert.equal(autoBuildDecision({ ...ready, bank: MIN_PLACES_TO_BUILD - 1 }), 'skip');
+    assert.equal(autoBuildDecision({ ...ready, bank: 0 }), 'skip');
+    assert.equal(autoBuildDecision({ ...ready, bank: 'failed' }), 'skip');
+    assert.equal(autoBuildDecision({ ...ready, bank: MIN_PLACES_TO_BUILD }), 'build');
+  });
+
+  it('already decided on this page load: at most once', () => {
+    assert.equal(autoBuildDecision({ ...ready, alreadyDecided: true }), 'skip');
+  });
+
+  it('the user already acted (an edit, or the build button): skip', () => {
+    assert.equal(autoBuildDecision({ ...ready, userActed: true }), 'skip');
+  });
+
+  it('waits for the schedule to load; a schedule that failed to load: skip', () => {
+    assert.equal(autoBuildDecision({ ...ready, scheduleStatus: 'loading' }), 'wait');
+    assert.equal(autoBuildDecision({ ...ready, scheduleStatus: 'error' }), 'skip');
+  });
+});
+
+describe('automatic first build: helpers', () => {
+  it('userHasActed: an edit, a build in progress or done, a message', () => {
+    assert.equal(userHasActed(initialBuildState, 0), false);
+    assert.equal(userHasActed(initialBuildState, 1), true);
+    assert.equal(userHasActed({ ...initialBuildState, phase: 'building' }, 0), true);
+    assert.equal(userHasActed({ ...initialBuildState, phase: 'confirming' }, 0), true);
+    assert.equal(userHasActed({ ...initialBuildState, built: true }, 0), true);
+    assert.equal(
+      userHasActed({ ...initialBuildState, message: { kind: 'error', text: 'x' } }, 0),
+      true,
+    );
+  });
+
+  it('canApplyAutoBuild: only an empty schedule the user did not edit meanwhile', () => {
+    assert.equal(canApplyAutoBuild({ itemCount: 0, editSeqAtStart: 0, editSeq: 0 }), true);
+    assert.equal(canApplyAutoBuild({ itemCount: 1, editSeqAtStart: 0, editSeq: 0 }), false);
+    assert.equal(canApplyAutoBuild({ itemCount: 0, editSeqAtStart: 0, editSeq: 2 }), false);
+  });
+
+  it('usablePlaceCount: a name and coordinates, as the server counts', () => {
+    assert.equal(
+      usablePlaceCount([
+        { lat: 1, lng: 2 },
+        { lat: 1, lng: 2, nameUnavailable: true },
+        { lat: Number.NaN, lng: 2 },
+        { lat: 3, lng: 4 },
+      ]),
+      2,
+    );
+  });
+
+  it("isJustCreated: only the form's own flag", () => {
+    assert.equal(isJustCreated(JUST_CREATED_STATE), true);
+    assert.equal(isJustCreated(null), false);
+    assert.equal(isJustCreated(undefined), false);
+    assert.equal(isJustCreated({ justCreated: 'yes' }), false);
+    assert.equal(isJustCreated({}), false);
+  });
+});
+
+describe('automatic first build: the bar', () => {
+  it('starts like a click on an empty schedule (no question), then opens the bar with its line', () => {
+    const start = buildStep(initialBuildState, { type: 'CLICK', hasItems: false });
+    assert.equal(start.effect, 'GENERATE');
+    const built = buildStep(start.state, {
+      type: 'BUILT',
+      previous: [],
+      editSeq: 0,
+      seed: 7,
+      info: BUILD_TEXTS.autoBuilt,
+    }).state;
+    assert.deepEqual(built.bar, { previous: [], editSeq: 0, seed: 7 });
+    assert.deepEqual(built.message, { kind: 'info', text: BUILD_TEXTS.autoBuilt });
+    // Undo goes back to the empty schedule.
+    assert.equal(buildStep(built, { type: 'UNDO' }).effect, 'RESTORE');
+  });
+
+  it('a failed automatic build is quiet: idle again, no message, no bar', () => {
+    const start = buildStep(initialBuildState, { type: 'CLICK', hasItems: false }).state;
+    const failed = buildStep(start, { type: 'AUTO_FAILED' }).state;
+    assert.deepEqual(failed, initialBuildState);
   });
 });

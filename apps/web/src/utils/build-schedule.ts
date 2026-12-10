@@ -22,6 +22,7 @@ export const BUILD_TEXTS = {
   closeBar: 'סגירת ההודעה',
   skipped: 'לא היו מספיק מקומות לכל החריצים, אז חלק מהשעות נשארו פנויות.',
   emptyHint: 'או לחצו "בנה לי לוז" ונבנה לכם לוז מלא מהבנק.',
+  autoBuilt: 'בנינו לך לוז התחלתי. אפשר לערוך, להגריל שוב או לבטל.',
 } as const;
 
 export type BuildErrorKind =
@@ -120,6 +121,8 @@ export type BuildEvent =
   | { type: 'CANCEL' }
   | { type: 'BUILT'; previous: ScheduleEntry[]; editSeq: number; seed: number; info: string | null }
   | { type: 'BUILD_FAILED'; kind: BuildErrorKind }
+  /** The automatic first build did not apply (failed, or not needed anymore): no message. */
+  | { type: 'AUTO_FAILED' }
   | { type: 'UNDO' }
   | { type: 'UNDONE' }
   | { type: 'UNDO_FAILED'; kind: BuildErrorKind }
@@ -177,6 +180,8 @@ export function buildStep(
         },
         effect: null,
       };
+    case 'AUTO_FAILED':
+      return { state: { ...state, phase: 'idle' }, effect: null };
     case 'UNDO':
       if (busy || !state.bar) return { state, effect: null };
       return { state: { ...state, phase: 'undoing', message: null }, effect: 'RESTORE' };
@@ -215,4 +220,77 @@ export function buildStep(
 export function buildButtonLabel(state: BuildState): string {
   if (state.phase === 'building') return BUILD_TEXTS.building;
   return state.built ? BUILD_TEXTS.reroll : BUILD_TEXTS.build;
+}
+
+/** The server builds only from at least this many usable bank places (MIN_USABLE_PLACES). */
+export const MIN_PLACES_TO_BUILD = 3;
+
+/** Bank places the generator can use (a name and coordinates), as the server counts them. */
+export function usablePlaceCount(
+  places: readonly { nameUnavailable?: boolean; lat: number; lng: number }[],
+): number {
+  return places.filter(
+    (place) => !place.nameUnavailable && Number.isFinite(place.lat) && Number.isFinite(place.lng),
+  ).length;
+}
+
+export type AutoBuildInput = {
+  /** The trip was just created (the one-time flag from the new-trip form). */
+  justCreated: boolean;
+  /** The automatic build was already decided on this page load (built or skipped). */
+  alreadyDecided: boolean;
+  scheduleStatus: 'loading' | 'ready' | 'error';
+  itemCount: number;
+  /** The user edited the schedule or used the build button (see userHasActed). */
+  userActed: boolean;
+  /** The bank's FIRST load: usable places, 'failed', or null while it is still loading. */
+  bank: number | 'failed' | null;
+};
+
+/**
+ * The automatic first schedule of a new trip. 'wait': not yet known; 'skip': never on this
+ * page load; 'build': send the build request now.
+ *
+ * Order matters for cost: 'build' only comes AFTER the bank's first load succeeded. The
+ * build then reads the server's warm search cache (same radius and limit, stored plan only):
+ * no extra Google request and no LLM call. While the bank is loading the answer is 'wait'.
+ */
+export function autoBuildDecision(input: AutoBuildInput): 'wait' | 'skip' | 'build' {
+  if (!input.justCreated || input.alreadyDecided) return 'skip';
+  if (input.scheduleStatus === 'error') return 'skip';
+  if (input.scheduleStatus === 'loading') return 'wait';
+  // Never over a schedule that has anything in it, or after the user did something.
+  if (input.itemCount > 0 || input.userActed) return 'skip';
+  if (input.bank === null) return 'wait';
+  if (input.bank === 'failed' || input.bank < MIN_PLACES_TO_BUILD) return 'skip';
+  return 'build';
+}
+
+/** The user already did something: an edit, or the build button (or its bar). */
+export function userHasActed(state: BuildState, editSeq: number): boolean {
+  return editSeq > 0 || state.phase !== 'idle' || state.built || state.message !== null;
+}
+
+/**
+ * Right before applying the automatic build: the schedule is still empty and the user has
+ * not edited it while the request ran. Otherwise the result is dropped (never overwrites).
+ */
+export function canApplyAutoBuild(input: {
+  itemCount: number;
+  editSeqAtStart: number;
+  editSeq: number;
+}): boolean {
+  return input.itemCount === 0 && input.editSeq === input.editSeqAtStart;
+}
+
+/** The trip page's location state right after the new-trip form created the trip. */
+export const JUST_CREATED_STATE = { justCreated: true } as const;
+
+/** The one-time "just created" flag in the location state (anything else: false). */
+export function isJustCreated(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as { justCreated?: unknown }).justCreated === true
+  );
 }

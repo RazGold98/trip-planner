@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/request';
 import { getTrip, type Trip } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
@@ -21,6 +21,7 @@ import {
   TagIcon,
 } from '../components/icons/Icons';
 import { interestLabel, purposeLabel } from '../i18n/trip-labels';
+import { isJustCreated } from '../utils/build-schedule';
 import { formatTripDate } from '../utils/format';
 import './TripPage.css';
 import { destinationTitle } from '../utils/destination-form';
@@ -40,6 +41,16 @@ export function TripPage() {
 function TripView({ id }: { id: string }) {
   const { token, logout } = useAuth();
   const [state, setState] = useState<TripState>({ status: 'loading' });
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The new-trip form's one-time flag, read once. Then it is removed from the history
+  // entry: the browser keeps location state across a reload, and a reload must not build.
+  const [justCreated] = useState(() => isJustCreated(location.state));
+  useEffect(() => {
+    if (justCreated) {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+  }, [justCreated, navigate, location.pathname, location.search]);
 
   useEffect(() => {
     if (!token) return;
@@ -110,7 +121,7 @@ function TripView({ id }: { id: string }) {
         )}
 
         {state.status === 'ready' && token && (
-          <ScheduleProvider token={token} trip={state.trip}>
+          <ScheduleProvider token={token} trip={state.trip} autoBuild={justCreated}>
             <div className="trip-layout">
               <div className="trip-main">
                 <TripDetails trip={state.trip} />

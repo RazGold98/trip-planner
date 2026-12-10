@@ -27,6 +27,7 @@ import {
   hotelSearchCenter,
   isDestinationChange,
 } from '../utils/destination-form';
+import { JUST_CREATED_STATE } from '../utils/build-schedule';
 import { checkFlightTimes, FLIGHT_TEXTS } from '../utils/flight-times';
 import './NewTripPage.css';
 
@@ -298,7 +299,8 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
             toUpdateBody(body, destination.mode === 'unchanged'),
           )
         : await createTrip(token, body);
-      navigate(`/trips/${trip._id}`);
+      // A new trip: the trip page builds a first schedule once (a one-time flag).
+      navigate(`/trips/${trip._id}`, initialTrip ? undefined : { state: JUST_CREATED_STATE });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         logout();

@@ -28,6 +28,7 @@ import { createPortal } from 'react-dom';
 import { ApiError } from '../../api/request';
 import {
   conflictSchedule,
+  generateSchedule,
   getSchedule,
   resolvePlaces,
   saveSchedule,
@@ -36,6 +37,20 @@ import {
 import type { Place, Trip } from '../../api/trips';
 import { useAuth } from '../../auth/useAuth';
 import { type BlockType, blockTitle } from '../../utils/blocks';
+import {
+  autoBuildDecision,
+  BUILD_TEXTS,
+  buildErrorKind,
+  type BuildEvent,
+  type BuildState,
+  buildStep,
+  canApplyAutoBuild,
+  initialBuildState,
+  schedulePlaceIds,
+  statsMessage,
+  usablePlaceCount,
+  userHasActed,
+} from '../../utils/build-schedule';
 import {
   addBlock as addBlockOp,
   addError,
@@ -133,10 +148,16 @@ const SCREEN_READER_INSTRUCTIONS =
   'כדי להזיז פעילות, לחצו רווח או Enter על ידית הגרירה. השתמשו בחצים למעלה ולמטה כדי להזיז אותה, ' +
   'לחצו שוב רווח או Enter כדי לשחרר, או Escape כדי לבטל.';
 
-type Props = { token: string; trip: Trip; children: ReactNode };
+type Props = {
+  token: string;
+  trip: Trip;
+  /** The trip was just created: build a first schedule once the bank has loaded. */
+  autoBuild?: boolean;
+  children: ReactNode;
+};
 
 /** Loads, edits and autosaves the trip's schedule; hosts drag and drop for the bank and the panel. */
-export function ScheduleProvider({ token, trip, children }: Props) {
+export function ScheduleProvider({ token, trip, autoBuild = false, children }: Props) {
   const { logout } = useAuth();
   const tripId = trip._id;
   const days = useMemo(
@@ -153,6 +174,9 @@ export function ScheduleProvider({ token, trip, children }: Props) {
   const [places, setPlaces] = useState<ReadonlyMap<string, Place>>(() => new Map());
   const [missing, setMissing] = useState<ReadonlyMap<string, MissingReason>>(() => new Map());
   const [bankSettled, setBankSettled] = useState(false);
+  // The bank's FIRST load only (not the 4-second fallback of bankSettled): usable places,
+  // 'failed', or null while loading. Later loads (another radius) do not change it.
+  const [firstBank, setFirstBank] = useState<number | 'failed' | null>(null);
   const [activeDay, setActiveDayState] = useState(0);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [droppedCount, setDroppedCount] = useState(0);
@@ -376,6 +400,7 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     (list: readonly Place[] | null) => {
       if (list) learnPlaces(list);
       setBankSettled(true);
+      setFirstBank((current) => current ?? (list ? usablePlaceCount(list) : 'failed'));
     },
     [learnPlaces],
   );
@@ -406,6 +431,133 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     },
     [getRunner, learnPlaces, saveNow],
   );
+
+  // "בנה לי לוז": its state lives here, so the bar (undo / re-roll) and the automatic first
+  // build work while the panel is closed. The panel only shows it (BuildSchedule).
+  const [build, setBuild] = useState<BuildState>(initialBuildState);
+  const buildStateRef = useRef<BuildState>(initialBuildState);
+  const buildButtonRef = useRef<HTMLButtonElement | null>(null);
+  const buildViewsRef = useRef(0);
+  const editSeqRef = useRef(0);
+  const autoDecidedRef = useRef(false);
+  const buildDispatchRef = useRef<(event: BuildEvent, auto?: boolean) => void>(() => undefined);
+  useEffect(() => {
+    editSeqRef.current = editSeq;
+  }, [editSeq]);
+
+  // The steps, renewed every render so they use the latest replaceAll / notify.
+  useEffect(() => {
+    buildDispatchRef.current = (event, auto = false) => {
+      const previous = buildStateRef.current;
+      const { state: next, effect } = buildStep(previous, event);
+      buildStateRef.current = next;
+      setBuild(next);
+      if (effect === 'GENERATE') void generate(previous.built, auto);
+      if (effect === 'RESTORE' && previous.bar) void restore(previous.bar.previous);
+    };
+    const dispatch = (event: BuildEvent) => buildDispatchRef.current(event);
+
+    async function generate(reroll: boolean, auto: boolean) {
+      const before = itemsRef.current;
+      const editSeqAtStart = editSeqRef.current;
+      try {
+        const result = await generateSchedule(token, tripId, {
+          // A re-roll avoids the places of the schedule it replaces (softly).
+          ...(reroll ? { excludePlaceIds: schedulePlaceIds(before) } : {}),
+        });
+        // The automatic build never replaces anything: the user may have added meanwhile.
+        if (
+          auto &&
+          !canApplyAutoBuild({
+            itemCount: itemsRef.current.length,
+            editSeqAtStart,
+            editSeq: editSeqRef.current,
+          })
+        ) {
+          dispatch({ type: 'AUTO_FAILED' });
+          return;
+        }
+        const outcome = await replaceAll(fromServer(result.items), result.places);
+        if (outcome === 'ok') {
+          const stats = statsMessage(result.stats);
+          const info = auto
+            ? stats
+              ? `${BUILD_TEXTS.autoBuilt} ${stats}`
+              : BUILD_TEXTS.autoBuilt
+            : stats;
+          dispatch({
+            type: 'BUILT',
+            previous: before,
+            editSeq: editSeqRef.current,
+            seed: result.seed,
+            info,
+          });
+          setLiveText(info ? `${BUILD_TEXTS.built}. ${info}` : BUILD_TEXTS.built);
+          // Panel closed (phone sheet, collapsed desktop panel): the line as a toast instead.
+          if (auto && buildViewsRef.current === 0) notify(BUILD_TEXTS.autoBuilt);
+        } else if (auto) {
+          dispatch({ type: 'AUTO_FAILED' });
+        } else {
+          dispatch({
+            type: 'BUILD_FAILED',
+            kind: outcome === 'conflict' ? 'conflict' : 'save_failed',
+          });
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          logout();
+          return;
+        }
+        // The automatic build fails quietly (cap, too few places, Google, network).
+        dispatch(
+          auto ? { type: 'AUTO_FAILED' } : { type: 'BUILD_FAILED', kind: buildErrorKind(err) },
+        );
+      }
+    }
+
+    async function restore(previous: ScheduleEntry[]) {
+      const outcome = await replaceAll(previous);
+      if (outcome === 'ok') {
+        dispatch({ type: 'UNDONE' });
+        setLiveText(BUILD_TEXTS.undone);
+        buildButtonRef.current?.focus();
+      } else {
+        dispatch({
+          type: 'UNDO_FAILED',
+          kind: outcome === 'conflict' ? 'conflict' : 'save_failed',
+        });
+      }
+    }
+  });
+
+  const buildDispatch = useCallback((event: BuildEvent) => buildDispatchRef.current(event), []);
+  const registerBuildView = useCallback(() => {
+    buildViewsRef.current += 1;
+    return () => {
+      buildViewsRef.current -= 1;
+    };
+  }, []);
+
+  // An edit by the user closes the bar (its undo would drop that edit).
+  useEffect(() => {
+    buildDispatch({ type: 'EDITED', editSeq });
+  }, [editSeq, buildDispatch]);
+
+  // A just-created trip: one automatic build, decided once per page load, and only after
+  // the bank's first load (warm server cache: no extra Google request, no LLM call).
+  useEffect(() => {
+    const decision = autoBuildDecision({
+      justCreated: autoBuild,
+      alreadyDecided: autoDecidedRef.current,
+      scheduleStatus: status,
+      itemCount: items.length,
+      userActed: userHasActed(build, editSeq),
+      bank: firstBank,
+    });
+    if (decision === 'wait') return;
+    autoDecidedRef.current = true;
+    if (decision === 'build') buildDispatchRef.current({ type: 'CLICK', hasItems: false }, true);
+  }, [autoBuild, status, items.length, build, editSeq, firstBank]);
 
   const dayLabel = useCallback((dayIndex: number) => days[dayIndex]?.label ?? '', [days]);
 
@@ -598,6 +750,10 @@ export function ScheduleProvider({ token, trip, children }: Props) {
     editSeq,
     saveNow,
     notify,
+    build,
+    buildDispatch,
+    buildButtonRef,
+    registerBuildView,
   };
 
   const draggedEntry =

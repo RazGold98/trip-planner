@@ -1,20 +1,6 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ApiError } from '../../api/request';
-import { generateSchedule } from '../../api/schedule';
-import { useAuth } from '../../auth/useAuth';
-import {
-  BUILD_BAR_MS,
-  BUILD_TEXTS,
-  buildButtonLabel,
-  buildErrorKind,
-  type BuildEvent,
-  buildStep,
-  initialBuildState,
-  schedulePlaceIds,
-  statsMessage,
-} from '../../utils/build-schedule';
-import { fromServer, type ScheduleEntry } from '../../utils/schedule';
+import { BUILD_BAR_MS, BUILD_TEXTS, buildButtonLabel } from '../../utils/build-schedule';
 import { CloseIcon, SparklesIcon } from '../icons/Icons';
 import { useSchedule } from './schedule-context';
 import '../PlaceDetailsDialog.css';
@@ -25,85 +11,16 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * "בנה לי לוז" at the top of the schedule panel: asks first when the schedule has items,
  * builds on the server (nothing saved there), applies the result through the normal save,
  * then offers "בטל" and "הגרל שוב" in a bar for 15 seconds or until the next edit.
+ * The state and the steps live in ScheduleProvider (they go on while the panel is closed);
+ * this shows them. The bar's 15 seconds count only while it is on screen.
  */
-export function BuildSchedule({ tripId }: { tripId: string }) {
-  const { token, logout } = useAuth();
+export function BuildSchedule() {
   const schedule = useSchedule();
-  const [state, setState] = useState(initialBuildState);
-  const stateRef = useRef(state);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const { build: state, buildDispatch: dispatch, buildButtonRef, registerBuildView } = schedule;
   const barRef = useRef<HTMLDivElement>(null);
-  const [announce, setAnnounce] = useState('');
 
-  // The latest schedule values for the async steps.
-  const latest = useRef({ items: schedule.items, editSeq: schedule.editSeq, schedule });
-  useEffect(() => {
-    latest.current = { items: schedule.items, editSeq: schedule.editSeq, schedule };
-  });
-
-  function dispatch(event: BuildEvent) {
-    const { state: next, effect } = buildStep(stateRef.current, event);
-    const previous = stateRef.current;
-    stateRef.current = next;
-    setState(next);
-    if (effect === 'GENERATE') void runGenerate(previous.built);
-    if (effect === 'RESTORE' && previous.bar) void runRestore(previous.bar.previous);
-  }
-
-  async function runGenerate(reroll: boolean) {
-    if (!token) return;
-    const before = latest.current.items;
-    try {
-      const result = await generateSchedule(token, tripId, {
-        // A re-roll avoids the places of the schedule it replaces (softly).
-        ...(reroll ? { excludePlaceIds: schedulePlaceIds(before) } : {}),
-      });
-      const outcome = await latest.current.schedule.replaceAll(
-        fromServer(result.items),
-        result.places,
-      );
-      if (outcome === 'ok') {
-        const info = statsMessage(result.stats);
-        dispatch({
-          type: 'BUILT',
-          previous: before,
-          editSeq: latest.current.editSeq,
-          seed: result.seed,
-          info,
-        });
-        setAnnounce(info ? `${BUILD_TEXTS.built}. ${info}` : BUILD_TEXTS.built);
-      } else {
-        dispatch({
-          type: 'BUILD_FAILED',
-          kind: outcome === 'conflict' ? 'conflict' : 'save_failed',
-        });
-      }
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        logout();
-        return;
-      }
-      dispatch({ type: 'BUILD_FAILED', kind: buildErrorKind(err) });
-    }
-  }
-
-  async function runRestore(previous: ScheduleEntry[]) {
-    const outcome = await latest.current.schedule.replaceAll(previous);
-    if (outcome === 'ok') {
-      dispatch({ type: 'UNDONE' });
-      setAnnounce(BUILD_TEXTS.undone);
-      buttonRef.current?.focus();
-    } else {
-      dispatch({ type: 'UNDO_FAILED', kind: outcome === 'conflict' ? 'conflict' : 'save_failed' });
-    }
-  }
-
-  // An edit by the user closes the bar (its undo would drop that edit).
-  useEffect(() => {
-    dispatch({ type: 'EDITED', editSeq: schedule.editSeq });
-    // Only when the counter changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schedule.editSeq]);
+  // The provider shows the automatic build's line as a toast while this is not on screen.
+  useEffect(() => registerBuildView(), [registerBuildView]);
 
   // The bar closes after 15 seconds; not while the user is in it (keyboard or mouse).
   const barOpen = state.bar !== null;
@@ -120,8 +37,7 @@ export function BuildSchedule({ tripId }: { tripId: string }) {
     };
     timer = window.setTimeout(tick, BUILD_BAR_MS);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [barOpen, state.bar?.seed]);
+  }, [barOpen, state.bar?.seed, dispatch]);
 
   const busy = state.phase === 'building' || state.phase === 'undoing';
   const ready = schedule.status === 'ready' && schedule.days.length > 0;
@@ -129,12 +45,12 @@ export function BuildSchedule({ tripId }: { tripId: string }) {
   return (
     <div className="sp-build">
       <button
-        ref={buttonRef}
+        ref={buildButtonRef}
         type="button"
         className="btn btn-primary sp-build-btn"
         disabled={!ready || busy}
         aria-busy={state.phase === 'building'}
-        onClick={() => dispatch({ type: 'CLICK', hasItems: latest.current.items.length > 0 })}
+        onClick={() => dispatch({ type: 'CLICK', hasItems: schedule.items.length > 0 })}
       >
         {state.phase === 'building' ? (
           <span className="sp-build-spinner" aria-hidden="true" />
@@ -191,16 +107,12 @@ export function BuildSchedule({ tripId }: { tripId: string }) {
         </p>
       )}
 
-      <p className="sr-only" role="status" aria-live="polite">
-        {announce}
-      </p>
-
       {state.phase === 'confirming' && (
         <ConfirmDialog
           onConfirm={() => dispatch({ type: 'CONFIRM' })}
           onCancel={() => {
             dispatch({ type: 'CANCEL' });
-            buttonRef.current?.focus();
+            buildButtonRef.current?.focus();
           }}
         />
       )}
