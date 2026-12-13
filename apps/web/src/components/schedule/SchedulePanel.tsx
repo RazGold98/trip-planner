@@ -13,6 +13,7 @@ import {
 import { dayCounts, dayItems, entryKey, type ScheduleEntry } from '../../utils/schedule';
 import { focusDayMapEntry } from '../daymap/day-map-store';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
+import { useTripSheets } from '../trip/trip-sheets';
 import { CalendarIcon, CloseIcon, CompassIcon, SparklesIcon } from '../icons/Icons';
 import { ActivityActionsSheet } from './ActivityActionsSheet';
 import { BlockIcon } from './BlockIcon';
@@ -60,6 +61,8 @@ export function SchedulePanel({
 }: Props) {
   const isTab = variant === 'tab';
   const schedule = useSchedule();
+  // The phone: the page's shared sheets (the bank opens the same ones).
+  const sheets = useTripSheets();
   const fallbackTitleId = useId();
   const listId = useId();
   const narrow = useMediaQuery(NARROW_QUERY);
@@ -223,6 +226,10 @@ export function SchedulePanel({
             tripId={tripId}
             editing={editing && showTools}
             onOpen={(key, trigger) => {
+              if (sheets) {
+                sheets.openActions(key, trigger);
+                return;
+              }
               focusDayMapEntry(key, 'panel');
               setActions({ key, trigger });
             }}

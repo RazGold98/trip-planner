@@ -26,6 +26,7 @@ import {
 import { CategoryDot } from './CategoryDot';
 import { DraggablePlace } from './schedule/DraggablePlace';
 import { ScheduleButton, ScheduledBadge } from './schedule/ScheduleButton';
+import { TargetDayPill } from './trip/TargetDayPill';
 import { useSchedule } from './schedule/schedule-context';
 import { reportDayMapArea } from './daymap/day-map-store';
 import { BADGE_TOOLTIPS } from '../i18n/badge-tooltips';
@@ -87,10 +88,16 @@ function errorMessage(err: unknown): string {
   return 'משהו השתבש, נסה שוב';
 }
 
-type Props = { token: string; tripId: string };
+type Props = {
+  token: string;
+  tripId: string;
+  /** 'tab': the phone's "גלה" tab (its title, the target day, a compact list). */
+  variant?: 'card' | 'tab';
+};
 
 /** Places near the trip's hotel, with a radius select and client-side category chips. */
-export function AttractionsBank({ token, tripId }: Props) {
+export function AttractionsBank({ token, tripId, variant = 'card' }: Props) {
+  const isTab = variant === 'tab';
   const { logout } = useAuth();
   const radiusId = useId();
   const minRatingId = useId();
@@ -317,11 +324,12 @@ export function AttractionsBank({ token, tripId }: Props) {
   }
 
   return (
-    <section className="card bank" aria-labelledby="bank-title">
+    <section className={isTab ? 'bank is-tab' : 'card bank'} aria-labelledby="bank-title">
       <div className="bank-header">
         <h2 id="bank-title" className="bank-title" tabIndex={-1}>
-          בנק אטרקציות
+          {isTab ? 'גלה' : 'בנק אטרקציות'}
         </h2>
+        {isTab && <TargetDayPill />}
         <div className="bank-controls">
           <div className="bank-radius">
             <label htmlFor={radiusId}>רדיוס מהמלון</label>

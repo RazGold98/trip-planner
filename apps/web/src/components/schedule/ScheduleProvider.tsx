@@ -79,6 +79,7 @@ import { AutosaveRunner } from './autosave-runner';
 import {
   type DragData,
   type DropData,
+  type ToastAction,
   type MissingReason,
   type SaveOutcome,
   type SaveStatus,
@@ -94,6 +95,8 @@ const RESOLVE_BATCH = 10;
 /** Resolve waits this long for the bank's places (they may already have the names). */
 const BANK_WAIT_MS = 4000;
 const TOAST_MS = 4000;
+/** A toast with buttons stays longer (time to reach them). */
+const TOAST_ACTIONS_MS = 5000;
 /** "הטיול מוכן" waits at most this long for unsent changes to be saved. */
 const SAVE_NOW_WAIT_MS = 10_000;
 
@@ -190,7 +193,11 @@ export function ScheduleProvider({
   const [activeDay, setActiveDayState] = useState(initialDay);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [droppedCount, setDroppedCount] = useState(0);
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    text: string;
+    actions?: readonly ToastAction[];
+  } | null>(null);
   const [liveText, setLiveText] = useState('');
   const [dragging, setDragging] = useState<DragData | null>(null);
   const [editSeq, setEditSeq] = useState(0);
@@ -198,14 +205,14 @@ export function ScheduleProvider({
   const lastOutcomeRef = useRef<SaveOutcome | null>(null);
 
   /** A short calm message: shown as a toast and read by screen readers. */
-  const notify = useCallback((text: string) => {
-    setToast({ id: Date.now(), text });
+  const notify = useCallback((text: string, actions?: readonly ToastAction[]) => {
+    setToast({ id: Date.now(), text, actions: actions?.length ? actions : undefined });
     setLiveText(text);
   }, []);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    const timer = setTimeout(() => setToast(null), toast.actions ? TOAST_ACTIONS_MS : TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -572,7 +579,7 @@ export function ScheduleProvider({
   const dayLabel = useCallback((dayIndex: number) => days[dayIndex]?.label ?? '', [days]);
 
   const add = useCallback(
-    (place: Place, dayIndex: number, index?: number) => {
+    (place: Place, dayIndex: number, index?: number, options?: { quiet?: boolean }) => {
       const result = addItem(itemsRef.current, place.id, dayIndex, days.length, index);
       if (result.error) {
         notify(ERROR_TEXT[result.error]);
@@ -580,8 +587,7 @@ export function ScheduleProvider({
       }
       learnPlaces([place]);
       commit(result.items);
-      const text = `${place.name} נוסף ל${dayLabel(dayIndex)}`;
-      notify(text);
+      if (!options?.quiet) notify(`${place.name} נוסף ל${dayLabel(dayIndex)}`);
       return true;
     },
     [commit, days.length, dayLabel, learnPlaces, notify],
@@ -816,9 +822,30 @@ export function ScheduleProvider({
       <p className="sr-only" role="status" aria-live="polite">
         {liveText}
       </p>
-      {toast && (
+      {toast && !toast.actions && (
         <div key={toast.id} className="sp-toast" dir="rtl" aria-hidden="true">
           {toast.text}
+        </div>
+      )}
+      {toast?.actions && (
+        <div key={toast.id} className="sp-toast has-actions" dir="rtl">
+          {/* The text is read from the live line above; the buttons are reachable. */}
+          <bdi className="sp-toast-text" aria-hidden="true">
+            {toast.text}
+          </bdi>
+          {toast.actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className="sp-toast-action"
+              onClick={() => {
+                setToast(null);
+                action.onClick();
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
         </div>
       )}
     </ScheduleContext.Provider>

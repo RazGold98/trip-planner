@@ -26,6 +26,7 @@ import { MoreMenu } from '../MoreMenu';
 import { SchedulePanel } from '../schedule/SchedulePanel';
 import { useSchedule } from '../schedule/schedule-context';
 import { TelegramReadyButton } from '../schedule/TelegramReady';
+import { TripSheetsProvider } from './TripSheets';
 import './MobileTrip.css';
 
 const TAB_ICONS: Record<TripTab, ReactNode> = {
@@ -85,45 +86,47 @@ export function MobileTrip({ trip, token }: { trip: Trip; token: string }) {
   }
 
   return (
-    <div className="mt">
-      <TripHeader trip={trip} />
+    <TripSheetsProvider tripId={trip._id} onTab={selectTab}>
+      <div className="mt">
+        <TripHeader trip={trip} />
 
-      {TRIP_TABS.map((name) => (
-        <section
-          key={name}
-          id={`mt-panel-${name}`}
-          role="tabpanel"
-          aria-labelledby={`mt-tab-${name}`}
-          className={`mt-panel mt-panel-${name}`}
-          hidden={name !== tab}
-        >
-          {visited.has(name) && (
-            <TabContent tab={name} trip={trip} token={token} onTab={selectTab} />
-          )}
-        </section>
-      ))}
+        {TRIP_TABS.map((name) => (
+          <section
+            key={name}
+            id={`mt-panel-${name}`}
+            role="tabpanel"
+            aria-labelledby={`mt-tab-${name}`}
+            className={`mt-panel mt-panel-${name}`}
+            hidden={name !== tab}
+          >
+            {visited.has(name) && (
+              <TabContent tab={name} trip={trip} token={token} onTab={selectTab} />
+            )}
+          </section>
+        ))}
 
-      <nav className="mt-tabbar" aria-label="מסכי הטיול">
-        <div className="mt-tabbar-row" role="tablist" onKeyDown={handleTabKeys}>
-          {TRIP_TABS.map((name) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              id={`mt-tab-${name}`}
-              aria-selected={name === tab}
-              aria-controls={`mt-panel-${name}`}
-              tabIndex={name === tab ? 0 : -1}
-              className="mt-tab"
-              onClick={() => selectTab(name)}
-            >
-              {TAB_ICONS[name]}
-              <span>{TRIP_TAB_LABELS[name]}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
-    </div>
+        <nav className="mt-tabbar" aria-label="מסכי הטיול">
+          <div className="mt-tabbar-row" role="tablist" onKeyDown={handleTabKeys}>
+            {TRIP_TABS.map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                id={`mt-tab-${name}`}
+                aria-selected={name === tab}
+                aria-controls={`mt-panel-${name}`}
+                tabIndex={name === tab ? 0 : -1}
+                className="mt-tab"
+                onClick={() => selectTab(name)}
+              >
+                {TAB_ICONS[name]}
+                <span>{TRIP_TAB_LABELS[name]}</span>
+              </button>
+            ))}
+          </div>
+        </nav>
+      </div>
+    </TripSheetsProvider>
   );
 }
 
@@ -144,7 +147,7 @@ function TabContent({
     case 'map':
       return <DayMap tripId={trip._id} hotelName={trip.hotelName} />;
     case 'discover':
-      return <AttractionsBank key={trip._id} token={token} tripId={trip._id} />;
+      return <AttractionsBank key={trip._id} token={token} tripId={trip._id} variant="tab" />;
     case 'yoni':
       return (
         <div className="mt-yoni">

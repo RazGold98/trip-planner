@@ -590,6 +590,50 @@
   }
 }
 
+/* With buttons ("שנה מיקום", "בטל"): a wide dark bar that takes taps. */
+.sp-toast.has-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  padding: 6px var(--space-2) 6px var(--space-4);
+  text-align: start;
+  background: var(--color-ink);
+  border-radius: var(--radius-md);
+  pointer-events: auto;
+}
+
+.sp-toast-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-toast-action {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-weight: 700;
+  color: #8fd3cc;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.sp-toast-action:last-child {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.sp-toast-action:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
 @keyframes sp-toast-in {
   from {
     opacity: 0;

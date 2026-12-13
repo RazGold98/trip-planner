@@ -27,6 +27,9 @@ export type DropData =
   | { kind: 'item'; key: string; dayIndex: number }
   | { kind: 'fab' };
 
+/** A button in the toast; pressing it also closes the toast. */
+export type ToastAction = { label: string; onClick: () => void };
+
 export type ScheduleContextValue = {
   /** The schedule loaded from the server (actions are off until then). */
   status: 'loading' | 'ready' | 'error';
@@ -47,7 +50,8 @@ export type ScheduleContextValue = {
   /** Items removed because their days left the trip (shown once). */
   droppedCount: number;
   dismissDropped: () => void;
-  add: (place: Place, dayIndex: number, index?: number) => boolean;
+  /** Adds a place; quiet: no "נוסף" toast (the caller shows its own). Errors always show. */
+  add: (place: Place, dayIndex: number, index?: number, options?: { quiet?: boolean }) => boolean;
   /** Adds a block at the end of the open day (CUSTOM needs a title). */
   addBlock: (blockType: BlockType, title?: string) => boolean;
   /** Why the open day takes nothing more (or undefined). */
@@ -75,8 +79,11 @@ export type ScheduleContextValue = {
   editSeq: number;
   /** Saves unsent changes now; true when everything is saved. */
   saveNow: () => Promise<boolean>;
-  /** A short message as a toast (also read by screen readers). */
-  notify: (text: string) => void;
+  /**
+   * A short message as a toast (also read by screen readers). With actions ("שנה מיקום",
+   * "בטל") it stays 5 seconds and its buttons can be pressed.
+   */
+  notify: (text: string, actions?: readonly ToastAction[]) => void;
   /**
    * "בנה לי לוז" (button, confirmation, undo / re-roll bar). Kept here, not in the panel, so
    * it lives on while the panel is closed (the phone sheet, the collapsed desktop panel).

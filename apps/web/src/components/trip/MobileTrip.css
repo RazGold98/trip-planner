@@ -348,3 +348,107 @@
   border-bottom: 1px solid var(--color-border);
   border-radius: 0;
 }
+
+/* ---------- The "גלה" tab ---------- */
+
+.bank.is-tab {
+  padding: 0;
+  background: none;
+  border: none;
+}
+
+.bank.is-tab .bank-header {
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+.bank.is-tab .bank-title {
+  font-size: var(--font-size-page);
+}
+
+.bank.is-tab .bank-controls {
+  flex-basis: 100%;
+}
+
+.bank.is-tab .bank-radius {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mt-day-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: 700;
+  color: var(--color-brand-accent);
+  background: var(--color-brand-accent-soft);
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.mt-day-pill-chevron {
+  transform: rotate(-90deg);
+}
+
+.mt-day-pill:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* One compact row per place: tile, name and meta, and "+" at the end. */
+.bank.is-tab .bank-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.bank.is-tab .bank-place {
+  --bank-tile: 48px;
+  justify-content: center;
+  gap: 2px;
+  min-height: 76px;
+  padding: var(--space-3);
+  padding-inline-start: calc(var(--space-3) + var(--bank-tile) + var(--space-3));
+  padding-inline-end: calc(var(--space-3) + 44px + var(--space-2));
+  border-radius: var(--radius-lg);
+}
+
+.bank.is-tab .bank-place:hover {
+  transform: none;
+}
+
+.bank.is-tab .bank-place-tile {
+  top: 50%;
+  inset-inline-start: var(--space-3);
+  transform: translateY(-50%);
+}
+
+.bank.is-tab .bank-place-name {
+  font-size: var(--font-size-body);
+}
+
+.bank.is-tab .bank-place-address,
+.bank.is-tab .bank-place-end,
+.bank.is-tab .bank-place-footer .sp-badge {
+  display: none;
+}
+
+/* The footer keeps only the add button, at the end of the row. */
+.bank.is-tab .bank-place-footer {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: var(--space-3);
+  margin: 0;
+  padding: 0;
+  transform: translateY(-50%);
+}
+
+.bank.is-tab .sp-add-icon {
+  width: 44px;
+  height: 44px;
+}

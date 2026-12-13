@@ -9,6 +9,7 @@ import {
   type CancelReason,
   type RemoveConfirmEvent,
 } from '../../utils/schedule-button';
+import { useTripSheets } from '../trip/trip-sheets';
 import { CheckIcon, PlusIcon } from '../icons/Icons';
 import { DayMenu } from './DayMenu';
 import { dispatchRemoveConfirm, useRemoveConfirm } from './remove-confirm-store';
@@ -30,6 +31,8 @@ export function ScheduleButton({
   compact?: boolean;
 }) {
   const schedule = useSchedule();
+  // The phone's "גלה": "+" adds to the selected day at once; a check opens the stop's actions.
+  const sheets = useTripSheets();
   const owner = useId();
   const buttonId = useId();
   const questionId = useId();
@@ -99,6 +102,41 @@ export function ScheduleButton({
     () => () => void dispatchRemoveConfirm({ type: 'cancel', owner, reason: 'blur' }),
     [owner],
   );
+
+  if (sheets && compact) {
+    if (state.kind === 'remove') {
+      return (
+        <button
+          id={buttonId}
+          type="button"
+          className={`sp-add-icon is-added ${className}`}
+          aria-haspopup="dialog"
+          aria-label={`${place.name} בלוז, יום ${state.dayIndex + 1}. פעולות`}
+          onClick={(event) => sheets.openActions(placeKey(place.id), event.currentTarget)}
+        >
+          <CheckIcon size={18} />
+        </button>
+      );
+    }
+    const day = schedule.activeDay;
+    return (
+      <button
+        id={buttonId}
+        type="button"
+        className={`sp-add-icon ${className}`}
+        disabled={state.kind === 'add-menu' && state.disabled}
+        aria-label={`הוסף את ${place.name} ליום ${day + 1}`}
+        onClick={() => {
+          if (!schedule.add(place, day, undefined, { quiet: true })) return;
+          schedule.notify(`${place.name} נוסף ליום ${day + 1}`, [
+            { label: 'בטל', onClick: () => schedule.remove(placeKey(place.id)) },
+          ]);
+        }}
+      >
+        <PlusIcon size={18} />
+      </button>
+    );
+  }
 
   if (state.kind === 'remove' && confirming) {
     return (
