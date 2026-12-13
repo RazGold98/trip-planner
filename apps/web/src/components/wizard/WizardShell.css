@@ -1,0 +1,175 @@
+/*
+ * The new-trip wizard: one narrow column on the page background (no enclosing card), the
+ * question in heavy type, and a bottom bar that stays in view above the safe area.
+ */
+.wizard-page {
+  display: flex;
+  justify-content: center;
+  min-height: calc(100dvh - var(--header-height));
+  padding: var(--space-4) var(--space-4) 0;
+  background: var(--color-bg);
+}
+
+.wizard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+}
+
+/* Back button and progress */
+.wizard-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.wizard-back {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-start: calc(-1 * var(--space-2));
+  color: var(--color-ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.wizard-back:hover {
+  background: var(--color-hover);
+}
+
+.wizard-back:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.wizard-progress {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Five thin segments; the done ones are ink. The text says the same, so not color alone. */
+.wizard-progress-bar {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wizard-progress-bar li {
+  flex: 1;
+  height: 3px;
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
+  transition: background var(--duration-base) var(--ease-out);
+}
+
+.wizard-progress-bar li.is-done {
+  background: var(--color-ink);
+}
+
+.wizard-progress-text {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* The step */
+.wizard-body {
+  display: flex;
+  flex-direction: column;
+  /* Only during the entrance (backwards fill): no transform stays behind, so the
+     suggestion lists are never trapped under the bottom bar. */
+  animation: wizard-step-in var(--duration-base) var(--ease-out) backwards;
+}
+
+@keyframes wizard-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.wizard-question {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.875rem, 7vw, 2.5rem);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-heading);
+  letter-spacing: var(--letter-spacing-display);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Focused only from code (to announce the new step); not interactive, so no ring. */
+.wizard-question:focus,
+.wizard-question:focus-visible {
+  outline: none;
+}
+
+.wizard-hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-md);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.wizard-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding-bottom: var(--space-6);
+}
+
+/* Bottom bar: sticky inside the column, so it never covers the sidebar on desktop. */
+.wizard-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: var(--space-3) 0 max(var(--space-4), env(safe-area-inset-bottom));
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+
+.wizard-next {
+  width: 100%;
+  min-height: 52px;
+  font-size: var(--font-size-md);
+}
+
+.wizard-skip {
+  align-self: center;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* Fields keep clear of the bottom bar when the browser scrolls them into view. */
+.wizard input,
+.wizard textarea,
+.wizard button {
+  scroll-margin-bottom: 120px;
+}
+
+@media (min-width: 768px) {
+  .wizard-page {
+    padding-top: var(--space-7);
+  }
+
+  .wizard-top {
+    margin-bottom: var(--space-6);
+  }
+}

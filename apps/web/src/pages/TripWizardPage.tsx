@@ -1,0 +1,433 @@
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import type { CanonicalDestination } from '../api/destinations';
+import { AppHeader } from '../components/AppHeader';
+import { DestinationAutocomplete } from '../components/DestinationAutocomplete';
+import { CalendarIcon, CheckIcon, ChevronLeftIcon, SearchIcon } from '../components/icons/Icons';
+import { WizardDestination } from '../components/wizard/WizardDestination';
+import { WizardShell } from '../components/wizard/WizardShell';
+import { checkDestination, DESTINATION_TEXTS } from '../utils/destination-form';
+import type { TripForImage } from '../utils/destination-image';
+import {
+  advanceTarget,
+  backAction,
+  checkDates,
+  EMPTY_DRAFT,
+  parseStep,
+  resolveStep,
+  tripLength,
+  tripLengthText,
+  type DatesCheck,
+  type WizardDraft,
+  type WizardHistoryState,
+  type WizardProgress,
+  type WizardStep,
+  WIZARD_TEXTS,
+} from '../utils/trip-wizard';
+import './TripWizardPage.css';
+
+type FieldError = Extract<DatesCheck, { ok: false }>;
+
+/**
+ * /trips/new as a guided wizard (5 steps). The step is in the address (?step=2), so the
+ * browser's back goes to the previous step. An address that skips a step with missing
+ * required data opens that step instead, and "המשך" then returns to where the user was.
+ */
+export function TripWizardPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const requested = parseStep(searchParams.get('step'));
+
+  const [draft, setDraft] = useState<WizardDraft>(EMPTY_DRAFT);
+  // The city picked from the list (Google data: kept in memory only, never saved locally).
+  const [destination, setDestination] = useState<CanonicalDestination | null>(null);
+  const [cityText, setCityText] = useState('');
+  const [countryText, setCountryText] = useState('');
+  const [searchUnavailable, setSearchUnavailable] = useState(false);
+  const [cityError, setCityError] = useState<string | null>(null);
+  const [datesError, setDatesError] = useState<FieldError | null>(null);
+  // The step the user was on before a redirect to a step with missing data (read in handlers).
+  const resumeRef = useRef<{ step: WizardStep; state: unknown } | null>(null);
+
+  const cityCheck = checkDestination({
+    text: cityText,
+    country: countryText,
+    picked: destination,
+    fallback: searchUnavailable,
+  });
+  const progress: WizardProgress = { draft, hasDestination: cityCheck.ok, hasHotel: false };
+  const step = resolveStep(requested, progress);
+
+  // The address always names the step shown. A step that was skipped over is remembered.
+  useEffect(() => {
+    if (requested === step) return;
+    if (requested && requested > step && (resumeRef.current?.step ?? 0) < requested) {
+      resumeRef.current = { step: requested, state: location.state };
+    }
+    navigate({ search: `?step=${step}` }, { replace: true, state: null });
+  }, [requested, step, navigate, location.state]);
+
+  // Step 1 moves on by itself after a pick only when it opened without a city.
+  const autoAdvanceRef = useRef(true);
+  useEffect(() => {
+    if (step === 1) autoAdvanceRef.current = destination === null;
+    // Only on entering step 1.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  function goTo(target: { step: WizardStep; replace: boolean }) {
+    const resume = resumeRef.current;
+    if (target.replace && resume && target.step === resume.step) {
+      // Back where the user was: the entry gets its old state, so the history is as before.
+      navigate({ search: `?step=${target.step}` }, { replace: true, state: resume.state });
+      resumeRef.current = null;
+      return;
+    }
+    const state: WizardHistoryState = { wizardStep: target.step, from: step };
+    navigate({ search: `?step=${target.step}` }, { replace: target.replace, state });
+  }
+
+  function advance(over: Partial<WizardProgress> = {}) {
+    goTo(advanceTarget(step, resumeRef.current?.step ?? null, { ...progress, ...over }));
+  }
+
+  function handleBack() {
+    const action = backAction(step, location.state);
+    if (action.kind === 'exit') navigate('/');
+    else if (action.kind === 'pop') navigate(-1);
+    else navigate({ search: `?step=${action.step}` }, { replace: true, state: null });
+  }
+
+  function update(patch: Partial<WizardDraft>) {
+    setDraft((current) => ({ ...current, ...patch }));
+    setDatesError(null);
+  }
+
+  function handleDestinationPick(picked: CanonicalDestination | null) {
+    setDestination(picked);
+    if (!picked) return;
+    setCountryText(picked.countryHe);
+    setCityError(null);
+    if (autoAdvanceRef.current) {
+      autoAdvanceRef.current = false;
+      advance({ hasDestination: true });
+    }
+  }
+
+  function nextFromCity() {
+    if (!cityCheck.ok) {
+      setCityError(cityCheck.message);
+      document.getElementById(countryMissing() ? 'wizard-country' : 'wizard-city')?.focus();
+      return;
+    }
+    advance();
+  }
+
+  function countryMissing() {
+    return searchUnavailable && !destination && cityText.trim() !== '' && !countryText.trim();
+  }
+
+  function nextFromDates() {
+    const check = checkDates(draft);
+    if (!check.ok) {
+      setDatesError(check);
+      document.getElementById(`wizard-${check.field}`)?.focus();
+      return;
+    }
+    advance();
+  }
+
+  const city = destination?.cityHe ?? cityText.trim();
+  const imageTrip: TripForImage | null = destination
+    ? {
+        destinationCity: destination.cityHe,
+        destinationCountry: destination.countryHe,
+        destinationCityHe: destination.cityHe,
+        destinationCountryHe: destination.countryHe,
+        destinationCityEn: destination.cityEn,
+        destinationCountryEn: destination.countryEn,
+        destinationLat: destination.lat,
+        destinationLng: destination.lng,
+      }
+    : cityCheck.ok && city
+      ? { destinationCity: city, destinationCountry: countryText.trim() }
+      : null;
+
+  let view: {
+    question: string;
+    hint?: string;
+    next?: { label: string; onClick: () => void };
+    content: ReactNode;
+  };
+  if (step === 1) {
+    view = {
+      question: WIZARD_TEXTS.questions[1],
+      hint: WIZARD_TEXTS.destinationHint,
+      next: { label: WIZARD_TEXTS.next, onClick: nextFromCity },
+      content: (
+        <CityStep
+          cityText={cityText}
+          countryText={countryText}
+          picked={destination}
+          showCountry={searchUnavailable && !destination}
+          error={cityError}
+          countryMissing={countryMissing()}
+          onCityText={(text) => {
+            setCityText(text);
+            setCityError(null);
+          }}
+          onCountryText={(text) => {
+            setCountryText(text);
+            setCityError(null);
+          }}
+          onPick={handleDestinationPick}
+          onUnavailable={setSearchUnavailable}
+        />
+      ),
+    };
+  } else if (step === 2) {
+    view = {
+      question: WIZARD_TEXTS.questions[2],
+      next: { label: WIZARD_TEXTS.next, onClick: nextFromDates },
+      content: <DatesStep draft={draft} error={datesError} onChange={update} />,
+    };
+  } else {
+    view = {
+      question: step === 4 ? WIZARD_TEXTS.questions[4](city) : WIZARD_TEXTS.questions[step],
+      content: <p className="wizard-placeholder">{WIZARD_TEXTS.placeholder}</p>,
+    };
+  }
+
+  return (
+    <>
+      <AppHeader />
+      <main className="wizard-page" dir="rtl">
+        {/* One shell for every step (it stays mounted, so it sees each step change). */}
+        <WizardShell
+          step={step}
+          question={view.question}
+          hint={view.hint}
+          context={step > 1 && imageTrip ? <WizardDestination trip={imageTrip} /> : undefined}
+          next={view.next}
+          onBack={handleBack}
+          backLabel={step === 1 ? WIZARD_TEXTS.cancel : WIZARD_TEXTS.back}
+        >
+          {view.content}
+        </WizardShell>
+      </main>
+    </>
+  );
+}
+
+/** Step 1: the city search (or a typed city and country while the search is down). */
+function CityStep(props: {
+  cityText: string;
+  countryText: string;
+  picked: CanonicalDestination | null;
+  showCountry: boolean;
+  error: string | null;
+  countryMissing: boolean;
+  onCityText: (text: string) => void;
+  onCountryText: (text: string) => void;
+  onPick: (picked: CanonicalDestination | null) => void;
+  onUnavailable: (unavailable: boolean) => void;
+}) {
+  const errorId = useId();
+  const noteId = useId();
+  const cityInvalid = props.error !== null && !props.countryMissing;
+  return (
+    <>
+      <div className={`wizard-field${cityInvalid ? ' is-invalid' : ''}`}>
+        <label htmlFor="wizard-city" className="sr-only">
+          {DESTINATION_TEXTS.label}
+        </label>
+        <div className="wizard-search">
+          <SearchIcon size={20} className="wizard-search-icon" />
+          <DestinationAutocomplete
+            id="wizard-city"
+            value={props.cityText}
+            onChange={props.onCityText}
+            onPick={props.onPick}
+            onUnavailable={props.onUnavailable}
+            // Back on this step with a city: it is still picked (no new search).
+            initiallyPicked={props.picked !== null}
+            describedBy={
+              [cityInvalid ? errorId : '', props.showCountry ? noteId : '']
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+            placeholder={WIZARD_TEXTS.cityPlaceholder}
+          />
+        </div>
+        {props.picked && (
+          <p className="wizard-picked">
+            <CheckIcon size={16} />
+            <span className="sr-only">{DESTINATION_TEXTS.picked} </span>
+            <bdi>{props.picked.countryHe}</bdi>
+          </p>
+        )}
+        {props.showCountry && (
+          <p id={noteId} className="wizard-note">
+            {DESTINATION_TEXTS.fallbackNote}
+          </p>
+        )}
+        {cityInvalid && (
+          <p id={errorId} className="wizard-error" role="alert">
+            {props.error}
+          </p>
+        )}
+      </div>
+
+      {props.showCountry && (
+        <div className={`wizard-field${props.countryMissing && props.error ? ' is-invalid' : ''}`}>
+          <label htmlFor="wizard-country" className="wizard-label">
+            {DESTINATION_TEXTS.countryLabel}
+          </label>
+          <input
+            id="wizard-country"
+            type="text"
+            maxLength={100}
+            autoComplete="off"
+            value={props.countryText}
+            onChange={(e) => props.onCountryText(e.target.value)}
+            aria-invalid={(props.countryMissing && props.error !== null) || undefined}
+            aria-describedby={
+              props.countryMissing && props.error ? `${errorId}-country` : undefined
+            }
+          />
+          {props.countryMissing && props.error && (
+            <p id={`${errorId}-country`} className="wizard-error" role="alert">
+              {props.error}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Step 2: the two dates as one control, the trip length, and the optional flight times. */
+function DatesStep({
+  draft,
+  error,
+  onChange,
+}: {
+  draft: WizardDraft;
+  error: FieldError | null;
+  onChange: (patch: Partial<WizardDraft>) => void;
+}) {
+  const legendId = useId();
+  const errorId = useId();
+  const flightsId = useId();
+  const [flightsWanted, setFlightsWanted] = useState(
+    Boolean(draft.arrivalTime || draft.departureTime),
+  );
+  const days = tripLength(draft.startDate, draft.endDate);
+  const invalid = (field: FieldError['field']) => error?.field === field;
+  const described = (field: FieldError['field']) => (invalid(field) ? errorId : undefined);
+  const dateError = error && (error.field === 'startDate' || error.field === 'endDate');
+  const timeError = error && !dateError;
+
+  // A time error is in the flight section: it stays open so the field can take focus.
+  const flightsOpen = flightsWanted || Boolean(timeError);
+
+  return (
+    <>
+      <fieldset className="wizard-fieldset" aria-labelledby={legendId}>
+        <legend id={legendId} className="wizard-label">
+          {WIZARD_TEXTS.datesLegend}
+        </legend>
+        <div className={`wizard-pair${dateError ? ' is-invalid' : ''}`}>
+          <label className="wizard-pair-cell" htmlFor="wizard-startDate">
+            <span className="wizard-pair-label">{WIZARD_TEXTS.start}</span>
+            <input
+              id="wizard-startDate"
+              type="date"
+              value={draft.startDate}
+              max={draft.endDate || undefined}
+              onChange={(e) => onChange({ startDate: e.target.value })}
+              aria-invalid={invalid('startDate') || undefined}
+              aria-describedby={described('startDate')}
+            />
+          </label>
+          <label className="wizard-pair-cell" htmlFor="wizard-endDate">
+            <span className="wizard-pair-label">{WIZARD_TEXTS.end}</span>
+            <input
+              id="wizard-endDate"
+              type="date"
+              value={draft.endDate}
+              min={draft.startDate || undefined}
+              onChange={(e) => onChange({ endDate: e.target.value })}
+              aria-invalid={invalid('endDate') || undefined}
+              aria-describedby={described('endDate')}
+            />
+          </label>
+        </div>
+        {dateError && (
+          <p id={errorId} className="wizard-error" role="alert">
+            {error.message}
+          </p>
+        )}
+        <p className="wizard-length" aria-live="polite">
+          {days !== null && (
+            <>
+              <CalendarIcon size={16} aria-hidden="true" />
+              {tripLengthText(days)}
+            </>
+          )}
+        </p>
+      </fieldset>
+
+      <div className="wizard-flights">
+        <button
+          type="button"
+          className="wizard-disclosure"
+          aria-expanded={flightsOpen}
+          aria-controls={flightsId}
+          onClick={() => setFlightsWanted(!flightsOpen)}
+        >
+          <span>
+            {WIZARD_TEXTS.flightsToggle}{' '}
+            <span className="wizard-optional">{WIZARD_TEXTS.optional}</span>
+          </span>
+          <ChevronLeftIcon size={18} className="wizard-disclosure-mark" aria-hidden="true" />
+        </button>
+        <div id={flightsId} hidden={!flightsOpen}>
+          <p className="wizard-hint-small">{WIZARD_TEXTS.flightsHint}</p>
+          <div className={`wizard-pair${timeError ? ' is-invalid' : ''}`}>
+            <label className="wizard-pair-cell" htmlFor="wizard-arrivalTime">
+              <span className="wizard-pair-label">{WIZARD_TEXTS.arrival}</span>
+              <input
+                id="wizard-arrivalTime"
+                type="time"
+                step={300}
+                value={draft.arrivalTime}
+                onChange={(e) => onChange({ arrivalTime: e.target.value })}
+                aria-invalid={invalid('arrivalTime') || undefined}
+                aria-describedby={described('arrivalTime')}
+              />
+            </label>
+            <label className="wizard-pair-cell" htmlFor="wizard-departureTime">
+              <span className="wizard-pair-label">{WIZARD_TEXTS.departure}</span>
+              <input
+                id="wizard-departureTime"
+                type="time"
+                step={300}
+                value={draft.departureTime}
+                onChange={(e) => onChange({ departureTime: e.target.value })}
+                aria-invalid={invalid('departureTime') || undefined}
+                aria-describedby={described('departureTime')}
+              />
+            </label>
+          </div>
+          {timeError && (
+            <p id={errorId} className="wizard-error" role="alert">
+              {error.message}
+            </p>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

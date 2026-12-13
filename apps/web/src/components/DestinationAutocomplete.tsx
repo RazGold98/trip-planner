@@ -30,6 +30,8 @@ type Props = {
   initiallyPicked?: boolean;
   disabled?: boolean;
   describedBy?: string;
+  /** Optional input placeholder (none by default). */
+  placeholder?: string;
 };
 
 /**
@@ -46,6 +48,7 @@ export function DestinationAutocomplete({
   initiallyPicked = false,
   disabled,
   describedBy,
+  placeholder,
 }: Props) {
   const { token, logout } = useAuth();
   const listboxId = useId();
@@ -203,6 +206,7 @@ export function DestinationAutocomplete({
         enterKeyHint="search"
         maxLength={100}
         required
+        placeholder={placeholder}
         disabled={disabled}
         value={value}
         onChange={(e) => handleInputChange(e.target.value)}
