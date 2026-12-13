@@ -390,3 +390,14 @@ export function GripIcon({ size = 16, ...rest }: IconProps) {
     </svg>
   );
 }
+
+/** Three dots in a row: "more actions". */
+export function MoreIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="6" cy="12" r="1.1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.1" fill="currentColor" />
+      <circle cx="18" cy="12" r="1.1" fill="currentColor" />
+    </Icon>
+  );
+}

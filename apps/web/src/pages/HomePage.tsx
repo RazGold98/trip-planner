@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/request';
 import { listTrips, type Trip } from '../api/trips';
@@ -8,19 +8,26 @@ import { DeleteTripButton } from '../components/DeleteTripButton';
 import { PhotoCredit } from '../components/destinations/DestinationPhoto';
 import { useDestinationImage } from '../components/destinations/useDestinationImage';
 import { FlagChip } from '../components/flags/CountryFlag';
-import {
-  BedIcon,
-  CalendarIcon,
-  ChevronLeftIcon,
-  HelpCircleIcon,
-  PlusIcon,
-} from '../components/icons/Icons';
+import { BedIcon, CalendarIcon, HelpCircleIcon, PlusIcon } from '../components/icons/Icons';
+import { MoreMenu } from '../components/MoreMenu';
+import { useMediaQuery } from '../components/schedule/useMediaQuery';
 import { TripIntroModal } from '../components/TripIntroModal';
 import { formatErrorMessage } from '../utils/errors';
 import { formatTripDate as formatDate } from '../utils/format';
 import { hasSeenIntro } from '../utils/intro-storage';
+import {
+  countdownText,
+  featuredTrip,
+  localToday,
+  orderTrips,
+  tripLength,
+  tripLengthText,
+} from '../utils/trip-order';
 import './HomePage.css';
 import { destinationTitle } from '../utils/destination-form';
+
+/** Phones: the trips after the featured one are compact rows (no photo request). */
+const COMPACT_QUERY = '(max-width: 600px)';
 
 type TripsState =
   { status: 'loading' } | { status: 'ready'; trips: Trip[] } | { status: 'error'; message: string };
@@ -84,6 +91,14 @@ export function HomePage() {
   }
 
   const hasTrips = tripsState.status === 'ready' && tripsState.trips.length > 0;
+  const compact = useMediaQuery(COMPACT_QUERY);
+  // Today's date once per load of the list (the order does not change while looking).
+  const today = useMemo(() => localToday(), []);
+  const ordered = useMemo(
+    () => (tripsState.status === 'ready' ? orderTrips(tripsState.trips, today) : []),
+    [tripsState, today],
+  );
+  const featured = featuredTrip(ordered, today);
 
   return (
     <>
@@ -151,21 +166,23 @@ export function HomePage() {
 
           {hasTrips && (
             <ul className="trips-list">
-              {tripsState.trips.map((trip, index) => (
-                <li
-                  key={trip._id}
-                  className="trip-card-item animate-in"
-                  style={{ '--i': index } as CSSProperties}
-                >
-                  <TripCard trip={trip} />
-                  <div className="trip-card-actions">
-                    <DeleteTripButton
-                      tripId={trip._id}
+              {ordered.map((trip, index) => {
+                const variant = trip === featured ? 'featured' : compact ? 'row' : 'card';
+                return (
+                  <li
+                    key={trip._id}
+                    className={`trip-card-item is-${variant} animate-in`}
+                    style={{ '--i': index } as CSSProperties}
+                  >
+                    <TripCard
+                      trip={trip}
+                      variant={variant}
+                      badge={trip === featured ? countdownText(trip, today) : null}
                       onDeleted={() => handleTripDeleted(trip._id)}
                     />
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
@@ -176,17 +193,30 @@ export function HomePage() {
 }
 
 /**
- * One trip: the destination photo as the whole card (looked up only when the card is
- * near the viewport, through the shared queue of 3), under a flat dark overlay with
- * white text and the photo credit in the corner. Without a photo (none, still
- * loading, an error or the request limit) it is a flat neutral card with the flag.
+ * One trip: the destination photo on top (looked up only when the card is near the
+ * viewport, through the shared queue of 3) with its credit on the photo, then the name
+ * and dates. Without a photo it is a flat tint with the flag. Compact rows (phones)
+ * show the flag tile only and request no photo. The whole card is the link; the ⋯
+ * menu (delete, with its confirmation) and the credit links sit above it.
  */
-function TripCard({ trip }: { trip: Trip }) {
-  const frameRef = useRef<HTMLDivElement>(null);
+function TripCard({
+  trip,
+  variant,
+  badge,
+  onDeleted,
+}: {
+  trip: Trip;
+  variant: 'featured' | 'card' | 'row';
+  badge: string | null;
+  onDeleted: () => void;
+}) {
+  const frameRef = useRef<HTMLElement>(null);
   const [near, setNear] = useState(false);
-  const image = useDestinationImage(trip, near);
+  const image = useDestinationImage(trip, near && variant !== 'row');
   const [loadedUrl, setLoadedUrl] = useState<string>();
   const shown = Boolean(image && loadedUrl === image.url);
+  const { city, country } = destinationTitle(trip);
+  const days = tripLength(trip);
 
   useEffect(() => {
     const el = frameRef.current;
@@ -209,9 +239,9 @@ function TripCard({ trip }: { trip: Trip }) {
   }, [near]);
 
   return (
-    <div ref={frameRef} className={`trip-card-frame${shown ? ' has-photo' : ''}`}>
-      <Link to={`/trips/${trip._id}`} className="trip-card">
-        {image && (
+    <article ref={frameRef} className={`trip-card is-${variant}${shown ? ' has-photo' : ''}`}>
+      <div className="trip-card-media">
+        {image && variant !== 'row' && (
           <img
             className="trip-card-photo"
             src={image.url}
@@ -221,30 +251,43 @@ function TripCard({ trip }: { trip: Trip }) {
             onLoad={() => setLoadedUrl(image.url)}
           />
         )}
-        <div className="trip-card-body">
-          <div className="trip-card-destination">
+        {!shown && (
+          <span className="trip-card-flag">
             <FlagChip trip={trip} />
-            <h3 className="trip-card-title">{destinationTitle(trip).city}</h3>
-            <span className="trip-card-arrow" aria-hidden="true">
-              <ChevronLeftIcon size={24} />
-            </span>
-          </div>
-          <p className="trip-card-country">{destinationTitle(trip).country}</p>
-          <p className="trip-card-meta">
-            <CalendarIcon size={15} />
-            <span>
-              <time dateTime={trip.startDate}>{formatDate(trip.startDate)}</time>
-              {' – '}
-              <time dateTime={trip.endDate}>{formatDate(trip.endDate)}</time>
-            </span>
-          </p>
+          </span>
+        )}
+        {badge && <span className="trip-card-badge">{badge}</span>}
+        {shown && image && <PhotoCredit image={image} />}
+      </div>
+
+      <div className="trip-card-body">
+        <h3 className="trip-card-title">
+          <Link to={`/trips/${trip._id}`} className="trip-card-link">
+            {city}
+            {country && <span className="trip-card-country">, {country}</span>}
+          </Link>
+        </h3>
+        <p className="trip-card-meta">
+          {variant !== 'row' && <CalendarIcon size={15} />}
+          <span>
+            <time dateTime={trip.startDate}>{formatDate(trip.startDate)}</time>
+            {' – '}
+            <time dateTime={trip.endDate}>{formatDate(trip.endDate)}</time>
+            {' · '}
+            {tripLengthText(days)}
+          </span>
+        </p>
+        {variant === 'featured' && (
           <p className="trip-card-meta">
             <BedIcon size={15} />
             <span>{trip.hotelName}</span>
           </p>
-        </div>
-      </Link>
-      {shown && image && <PhotoCredit image={image} />}
-    </div>
+        )}
+      </div>
+
+      <MoreMenu className="trip-card-menu" label={`פעולות לטיול ${city}`}>
+        <DeleteTripButton tripId={trip._id} onDeleted={onDeleted} />
+      </MoreMenu>
+    </article>
   );
 }

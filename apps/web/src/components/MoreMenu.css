@@ -1,0 +1,61 @@
+/* "⋯" menu: a round button, a small panel under it (toward the inline end). */
+.more-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.more-menu-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+/* A 44px tap area around the 36px circle. */
+.more-menu-button::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.more-menu-button:hover,
+.more-menu-button[aria-expanded='true'] {
+  background: var(--color-surface);
+}
+
+.more-menu-button:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.more-menu-panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  inset-inline-start: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: max-content;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: var(--space-2);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card-hover);
+  animation: fade-slide-in var(--duration-fast) var(--ease-out) both;
+}
+
+.more-menu-panel > .btn {
+  justify-content: flex-start;
+}
