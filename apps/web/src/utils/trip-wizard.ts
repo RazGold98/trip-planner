@@ -53,6 +53,7 @@ export const WIZARD_TEXTS = {
   hotelLabel: 'שם המלון',
   hotelPlaceholder: 'חפשו מלון או הקלידו את שמו',
   hotelRequired: 'הקלידו את שם המלון או בחרו אותו מהרשימה',
+  hotelInterrupted: 'בחירת המלון לא הושלמה. בחרו אותו שוב מהרשימה.',
   hotelAddress: 'כתובת המלון',
   notes: 'הערות',
   summaryLegend: 'הטיול שלכם',

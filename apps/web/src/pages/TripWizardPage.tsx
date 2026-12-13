@@ -140,7 +140,8 @@ export function TripWizardPage() {
   const [pickedHotel, setPickedHotel] = useState<SelectedHotel | null>(null);
   const [hotelAddress, setHotelAddress] = useState('');
   const [hotelError, setHotelError] = useState<string | null>(null);
-  const [hotelCleared, setHotelCleared] = useState(false);
+  // Why the hotel was cleared (another city, or its pick did not finish), shown on step 5.
+  const [hotelNotice, setHotelNotice] = useState<string | null>(null);
   // A picked hotel's details are loading: no place id or coordinates yet, so no saving.
   const [hotelLoading, setHotelLoading] = useState(false);
   // The city the hotel was entered for (destinationKey): another city clears it.
@@ -201,11 +202,18 @@ export function TripWizardPage() {
   };
   const step = resolveStep(requested, progress);
 
-  // A confirm belongs to the step it was opened on: any step change closes it.
-  const [confirmStep, setConfirmStep] = useState(step);
-  if (confirmStep !== step) {
-    setConfirmStep(step);
+  // On any step change: a confirm (it belongs to the step it was opened on) closes, and a
+  // hotel picked from the list whose details were still loading is dropped (its request is
+  // cancelled with the field), so it never stays as a name-only hotel without a word.
+  const [shownStep, setShownStep] = useState(step);
+  if (shownStep !== step) {
+    setShownStep(step);
     setConfirming(null);
+    if (hotelLoading) {
+      clearHotel();
+      setHotelLoading(false);
+      setHotelNotice(WIZARD_TEXTS.hotelInterrupted);
+    }
   }
 
   // The address always names the step shown. A step that was skipped over is remembered.
@@ -294,7 +302,7 @@ export function TripWizardPage() {
     setDatesError(null);
     setWhoError(null);
     clearHotel();
-    setHotelCleared(false);
+    setHotelNotice(null);
     setSaveError(null);
     hotelCityRef.current = undefined;
     resumeRef.current = null;
@@ -352,7 +360,7 @@ export function TripWizardPage() {
     }
     clearHotel();
     hotelCityRef.current = undefined;
-    setHotelCleared(true);
+    setHotelNotice(DESTINATION_TEXTS.hotelCleared);
   }
 
   /** The city the hotel is entered for (step 5 always has one). */
@@ -614,7 +622,7 @@ export function TripWizardPage() {
           picked={pickedHotel}
           address={hotelAddress}
           error={hotelError}
-          cleared={hotelCleared}
+          notice={hotelNotice}
           loading={hotelLoading}
           near={hotelSearchCenter({ picked: destination, unchanged: false })}
           notes={draft.notes}
@@ -624,7 +632,7 @@ export function TripWizardPage() {
             setHotelName(text);
             hotelCityRef.current = currentCityKey();
             setHotelError(null);
-            setHotelCleared(false);
+            setHotelNotice(null);
           }}
           onPick={(hotel) => {
             setPickedHotel(hotel);
@@ -1076,7 +1084,7 @@ function HotelStep(props: {
   picked: SelectedHotel | null;
   address: string;
   error: string | null;
-  cleared: boolean;
+  notice: string | null;
   /** A picked hotel's details are loading. */
   loading: boolean;
   near: { lat: number; lng: number } | null;
@@ -1125,9 +1133,9 @@ function HotelStep(props: {
             <bdi>{props.picked.address || props.picked.name}</bdi>
           </p>
         )}
-        {props.cleared && (
+        {props.notice && (
           <p className="wizard-note" role="status">
-            {DESTINATION_TEXTS.hotelCleared}
+            {props.notice}
           </p>
         )}
         {props.error && (

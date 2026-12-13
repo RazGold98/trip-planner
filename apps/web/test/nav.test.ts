@@ -23,3 +23,12 @@ describe('navStateFor', () => {
     assert.deepEqual(navStateFor('/trips/a/b/c'), { active: null });
   });
 });
+
+describe('navStateFor: the new-trip wizard', () => {
+  it('"new" stays active on every wizard step (the step is in ?step=, not the path)', () => {
+    for (const step of ['', '?step=1', '?step=5']) {
+      const { pathname } = new URL(`https://example.test/trips/new${step}`);
+      assert.deepEqual(navStateFor(pathname), { active: 'new' });
+    }
+  });
+});

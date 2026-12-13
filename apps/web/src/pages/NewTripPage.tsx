@@ -2,14 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/request';
 import {
-  createTrip,
   getTrip,
   getTripOptions,
   updateTrip,
   type CreateTripBody,
   type Trip,
   type TripOptions,
-  type UpdateTripBody,
 } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
@@ -27,8 +25,8 @@ import {
   hotelSearchCenter,
   isDestinationChange,
 } from '../utils/destination-form';
-import { JUST_CREATED_STATE } from '../utils/build-schedule';
 import { checkFlightTimes, FLIGHT_TEXTS } from '../utils/flight-times';
+import { toDateInput, toUpdateBody } from '../utils/trip-edit';
 import './NewTripPage.css';
 
 const NOTES_MAX_LENGTH = 500;
@@ -48,36 +46,6 @@ function toggle(list: string[], key: string): string[] {
  * edited has only its place id (trips do not store coordinates).
  */
 type FormHotel = Omit<SelectedHotel, 'lat' | 'lng'> & Partial<Pick<SelectedHotel, 'lat' | 'lng'>>;
-
-/** "2026-12-01T00:00:00.000Z" -> "2026-12-01" for <input type="date">. */
-function toDateInput(iso: string): string {
-  return iso.slice(0, 10);
-}
-
-/**
- * PATCH body from the create body: optional fields the user emptied are sent as ""
- * so the server removes them, and a typed (not picked) hotel clears googlePlaceId.
- */
-function toUpdateBody(body: CreateTripBody, destinationUnchanged = false): UpdateTripBody {
-  const update: UpdateTripBody = { ...body };
-  if (destinationUnchanged) {
-    // Not sent: a destinationCity without its place id would clear the canonical fields.
-    delete update.destinationCity;
-    delete update.destinationCountry;
-  }
-  return {
-    ...update,
-    hotelAddress: body.hotelAddress ?? '',
-    notes: body.notes ?? '',
-    googlePlaceId: body.googlePlaceId ?? '',
-    arrivalTime: body.arrivalTime ?? '',
-    departureTime: body.departureTime ?? '',
-  };
-}
-
-export function NewTripPage() {
-  return <TripForm />;
-}
 
 type EditState =
   | { status: 'loading' }
@@ -146,33 +114,29 @@ export function EditTripPage() {
   );
 }
 
-/** The trip form: new trip without `initialTrip`, edit mode with it. */
-function TripForm({ initialTrip }: { initialTrip?: Trip }) {
+/** The trip form of /trips/:id/edit (new trips use the wizard, TripWizardPage). */
+function TripForm({ initialTrip }: { initialTrip: Trip }) {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
 
   const [optionsState, setOptionsState] = useState<OptionsState>({ status: 'loading' });
 
-  const [destinationCity, setDestinationCity] = useState(initialTrip?.destinationCity ?? '');
+  const [destinationCity, setDestinationCity] = useState(initialTrip.destinationCity ?? '');
   const [destinationCountry, setDestinationCountry] = useState(
-    initialTrip?.destinationCountry ?? '',
+    initialTrip.destinationCountry ?? '',
   );
   // The city picked from the suggestions (canonical names and coordinates); null when typed.
   const [pickedDestination, setPickedDestination] = useState<CanonicalDestination | null>(null);
   // The city search is unavailable (daily cap, network): a typed city is accepted.
   const [searchUnavailable, setSearchUnavailable] = useState(false);
-  const initialDestination = initialTrip
-    ? {
-        destinationCity: initialTrip.destinationCity,
-        destinationCountry: initialTrip.destinationCountry,
-        destinationPlaceId: initialTrip.destinationPlaceId,
-      }
-    : undefined;
-  // Edit form with the destination untouched: the stored one is kept as it is.
+  const initialDestination = {
+    destinationCity: initialTrip.destinationCity,
+    destinationCountry: initialTrip.destinationCountry,
+    destinationPlaceId: initialTrip.destinationPlaceId,
+  };
+  // The destination untouched: the stored one is kept as it is.
   const destinationUnchanged =
-    !pickedDestination &&
-    !!initialDestination &&
-    destinationCity.trim() === initialDestination.destinationCity.trim();
+    !pickedDestination && destinationCity.trim() === initialDestination.destinationCity.trim();
   const showCountryInput = searchUnavailable && !pickedDestination && !destinationUnchanged;
   // Hotel suggestions only around this point (null: from anywhere, see hotelSearchCenter).
   const hotelCenter = hotelSearchCenter({
@@ -181,16 +145,16 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
     stored: initialTrip,
   });
   // The last picked city, to tell when a new pick changes the destination.
-  const lastDestinationIdRef = useRef(initialTrip?.destinationPlaceId);
+  const lastDestinationIdRef = useRef(initialTrip.destinationPlaceId);
   // A new key remounts the hotel field, which forgets the cleared hotel.
   const [hotelFieldKey, setHotelFieldKey] = useState(0);
   const [hotelCleared, setHotelCleared] = useState(false);
-  const [hotelName, setHotelName] = useState(initialTrip?.hotelName ?? '');
-  const [hotelAddress, setHotelAddress] = useState(initialTrip?.hotelAddress ?? '');
+  const [hotelName, setHotelName] = useState(initialTrip.hotelName ?? '');
+  const [hotelAddress, setHotelAddress] = useState(initialTrip.hotelAddress ?? '');
   // The hotel picked from the suggestions (null for a typed hotel name).
   // Its placeId, lat and lng are for the request body: googlePlaceId, lat, lng.
   const [selectedHotel, setSelectedHotel] = useState<FormHotel | null>(() =>
-    initialTrip?.googlePlaceId
+    initialTrip.googlePlaceId
       ? {
           placeId: initialTrip.googlePlaceId,
           name: initialTrip.hotelName,
@@ -198,13 +162,13 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
         }
       : null,
   );
-  const [startDate, setStartDate] = useState(initialTrip ? toDateInput(initialTrip.startDate) : '');
-  const [endDate, setEndDate] = useState(initialTrip ? toDateInput(initialTrip.endDate) : '');
-  const [purposes, setPurposes] = useState<string[]>(initialTrip?.purposes ?? []);
-  const [interests, setInterests] = useState<string[]>(initialTrip?.interests ?? []);
-  const [notes, setNotes] = useState(initialTrip?.notes ?? '');
-  const [arrivalTime, setArrivalTime] = useState(initialTrip?.arrivalTime ?? '');
-  const [departureTime, setDepartureTime] = useState(initialTrip?.departureTime ?? '');
+  const [startDate, setStartDate] = useState(toDateInput(initialTrip.startDate));
+  const [endDate, setEndDate] = useState(toDateInput(initialTrip.endDate));
+  const [purposes, setPurposes] = useState<string[]>(initialTrip.purposes ?? []);
+  const [interests, setInterests] = useState<string[]>(initialTrip.interests ?? []);
+  const [notes, setNotes] = useState(initialTrip.notes ?? '');
+  const [arrivalTime, setArrivalTime] = useState(initialTrip.arrivalTime ?? '');
+  const [departureTime, setDepartureTime] = useState(initialTrip.departureTime ?? '');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -268,8 +232,8 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
     const body: CreateTripBody = {
       ...(destination.mode === 'unchanged'
         ? {
-            destinationCity: initialTrip?.destinationCity ?? '',
-            destinationCountry: initialTrip?.destinationCountry ?? '',
+            destinationCity: initialTrip.destinationCity ?? '',
+            destinationCountry: initialTrip.destinationCountry ?? '',
           }
         : destination.body),
       hotelName: hotelName.trim(),
@@ -292,15 +256,12 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
 
     setSubmitting(true);
     try {
-      const trip = initialTrip
-        ? await updateTrip(
-            token,
-            initialTrip._id,
-            toUpdateBody(body, destination.mode === 'unchanged'),
-          )
-        : await createTrip(token, body);
-      // A new trip: the trip page builds a first schedule once (a one-time flag).
-      navigate(`/trips/${trip._id}`, initialTrip ? undefined : { state: JUST_CREATED_STATE });
+      const trip = await updateTrip(
+        token,
+        initialTrip._id,
+        toUpdateBody(body, destination.mode === 'unchanged'),
+      );
+      navigate(`/trips/${trip._id}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         logout();
@@ -352,7 +313,7 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
           aria-labelledby="trip-form-title"
         >
           <h1 id="trip-form-title" className="trip-form-title">
-            {initialTrip ? 'עריכת טיול' : 'תכנון טיול'}
+            עריכת טיול
           </h1>
 
           <form className="trip-form" onSubmit={handleSubmit}>
@@ -373,7 +334,7 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
                 }}
                 onPick={handleDestinationPick}
                 onUnavailable={setSearchUnavailable}
-                initiallyPicked={!!initialTrip?.destinationPlaceId}
+                initiallyPicked={!!initialTrip.destinationPlaceId}
                 describedBy={showCountryInput ? 'destination-fallback-note' : undefined}
                 disabled={submitting}
               />
@@ -385,7 +346,7 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
                   </bdi>
                 </p>
               )}
-              {destinationUnchanged && initialTrip?.destinationPlaceId && (
+              {destinationUnchanged && initialTrip.destinationPlaceId && (
                 <p className="trip-hint trip-selected-hotel">
                   {DESTINATION_TEXTS.picked}{' '}
                   <bdi>
@@ -635,12 +596,9 @@ function TripForm({ initialTrip }: { initialTrip?: Trip }) {
                 className="btn btn-primary trip-submit"
                 disabled={submitting || optionsState.status !== 'ready'}
               >
-                {submitting ? 'שומר…' : initialTrip ? 'שמור שינויים' : 'שמור טיול'}
+                {submitting ? 'שומר…' : 'שמור שינויים'}
               </button>
-              <Link
-                to={initialTrip ? `/trips/${initialTrip._id}` : '/'}
-                className="btn btn-secondary trip-cancel"
-              >
+              <Link to={`/trips/${initialTrip._id}`} className="btn btn-secondary trip-cancel">
                 ביטול
               </Link>
             </div>
