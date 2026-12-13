@@ -195,9 +195,9 @@
 }
 
 .bank-chip[aria-pressed='true'] {
-  color: var(--color-accent-contrast);
-  background: var(--color-ink);
-  border-color: var(--color-ink);
+  color: var(--color-brand-accent-contrast);
+  background: var(--color-brand-accent);
+  border-color: var(--color-brand-accent);
 }
 
 .bank-chip:focus-visible {
@@ -305,7 +305,7 @@
 }
 
 .bank-place:hover {
-  border-color: #a1a1aa;
+  border-color: var(--color-border-strong);
   transform: translateY(-2px);
 }
 
@@ -657,7 +657,7 @@
 
 .place-search-label-icon {
   flex-shrink: 0;
-  color: var(--color-add);
+  color: var(--color-brand-accent);
 }
 
 .place-search-row {

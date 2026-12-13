@@ -280,7 +280,7 @@
   position: absolute;
   inset: 8px;
   border-radius: 50%;
-  background: #d4d4d8;
+  background: var(--color-accent-soft-strong);
 }
 
 .pd-dot[aria-current='true']::before {

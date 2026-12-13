@@ -48,7 +48,7 @@
   min-height: 360px;
   padding: var(--space-5) var(--space-6) var(--space-6);
   color: #ffffff;
-  background: #141414;
+  background: var(--color-ink);
   border-radius: var(--radius-xl);
 }
 

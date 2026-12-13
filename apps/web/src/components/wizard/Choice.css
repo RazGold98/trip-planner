@@ -38,11 +38,11 @@
   border-color: var(--color-ink);
 }
 
-/* Selected: ink fill, white text, and a check mark. */
+/* Selected: brand-accent fill, white text, and a check mark. */
 .choice-card.is-selected {
-  color: var(--color-accent-contrast);
-  background: var(--color-ink);
-  border-color: var(--color-ink);
+  color: var(--color-brand-accent-contrast);
+  background: var(--color-brand-accent);
+  border-color: var(--color-brand-accent);
 }
 
 .choice-card:has(.choice-input:focus-visible) {
@@ -110,8 +110,8 @@
 }
 
 .choice-chip.is-selected {
-  color: var(--color-accent-contrast);
-  background: var(--color-ink);
+  color: var(--color-brand-accent-contrast);
+  background: var(--color-brand-accent);
 }
 
 .choice-chip:has(.choice-input:focus-visible) {

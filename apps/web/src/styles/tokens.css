@@ -1,48 +1,58 @@
 /*
- * Design tokens: editorial, almost monochrome theme (4.4a), matching the landing page.
- * Near-black for every primary action and selected state, white surfaces, 1px lines,
- * flat colors (the old gradient tokens now hold flat colors), quiet semantic colors.
- * Use these variables instead of hard-coded values.
+ * Design tokens: warm sand background, white surfaces, warm ink text and 1px lines.
+ * One brand color (deep teal) for primary actions and selected states only; everything
+ * else stays ink. Flat colors (the old gradient tokens now hold flat colors), quiet
+ * semantic colors. Use these variables instead of hard-coded values.
  */
 :root {
   color-scheme: light;
 
   /* Ink and neutrals */
-  --color-ink: #0a0a0a;
-  --color-ink-hover: #27272a;
-  --color-hover: #f4f4f5;
+  --color-ink: #16140f;
+  --color-ink-hover: #2b2822;
+  --color-hover: #efebe3;
 
   /* Surfaces and text */
-  --color-bg: #fafafa;
-  --color-bg-tint: #f4f4f5;
+  --color-bg: #f6f4ef;
+  --color-bg-tint: #efebe3;
   --color-surface: #ffffff;
-  --color-surface-raised: #fafafa;
-  --color-text: #0a0a0a;
-  --color-text-muted: #52525b;
-  --color-border: #e4e4e7;
+  --color-surface-raised: #faf8f4;
+  --color-text: #16140f;
+  /* 5.2:1 on --color-bg, 4.8:1 on --color-bg-tint (AA). */
+  --color-text-muted: #6b655b;
+  --color-border: #e8e3d9;
   /* Input and control outlines (>= 3:1 on white). */
-  --color-border-strong: #8e8e96;
+  --color-border-strong: #9a948a;
 
-  /* Brand: headings and dark accents (near-black now) */
-  --color-brand: #0a0a0a;
+  /* Brand: headings and dark accents (warm ink) */
+  --color-brand: #16140f;
   --color-brand-contrast: #ffffff;
 
-  /* Accent: every primary action and selected state (solid black, white text) */
-  --color-accent: #0a0a0a;
-  --color-accent-hover: #27272a;
+  /*
+   * Brand accent (deep teal): primary actions and selected states only.
+   * White on it is 6:1; it on the soft variant is 5.1:1 (AA).
+   */
+  --color-brand-accent: #0e6f68;
+  --color-brand-accent-hover: #0b5a54;
+  --color-brand-accent-soft: #e2efed;
+  --color-brand-accent-contrast: #ffffff;
+
+  /* Accent: ink for dark surfaces, links and quiet emphasis (not primary or selected) */
+  --color-accent: #16140f;
+  --color-accent-hover: #2b2822;
   --color-accent-active: #000000;
   --color-accent-contrast: #ffffff;
-  /* Soft neutral for hover and quiet selected backgrounds */
-  --color-accent-soft: #f4f4f5;
-  --color-accent-soft-strong: #e4e4e7;
-  /* Kept names, flat values: no gradients anywhere in the app. */
-  --gradient-primary: #0a0a0a;
-  --gradient-primary-hover: #27272a;
+  /* Soft warm neutral for hover and quiet backgrounds */
+  --color-accent-soft: #efebe3;
+  --color-accent-soft-strong: #e3ddd1;
+  /* Kept names, flat values: no gradients anywhere in the app. Primary = brand accent. */
+  --gradient-primary: var(--color-brand-accent);
+  --gradient-primary-hover: var(--color-brand-accent-hover);
   --gradient-hero: #ffffff;
 
   /* Highlight (sparingly) */
   --color-highlight: #b8860b;
-  --color-highlight-contrast: #0a0a0a;
+  --color-highlight-contrast: #16140f;
 
   /* Status: quiet text colors; light boxes only where a box is needed */
   --color-success: #166534;
@@ -51,11 +61,6 @@
   --color-error-soft: #fef3f2;
   --color-warning: #92400e;
   --color-warning-soft: #fef7ec;
-
-  /* "הוסף ליום": one flat green (7.1:1 with white text, AAA) */
-  --color-add: #166534;
-  --color-add-hover: #14532d;
-  --color-add-contrast: #ffffff;
 
   /* Category dots in the attractions bank (one per interest group, desaturated) */
   --color-cat-sights: #6d5ba8;
@@ -68,9 +73,9 @@
   --color-google-attribution: #5e5e5e;
   --font-google-attribution: Roboto, Arial, sans-serif;
 
-  /* Focus: 2px black with a 2px white gap */
-  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #0a0a0a;
-  --focus-outline: 2px solid #0a0a0a;
+  /* Focus: 2px ink with a 2px white gap */
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #16140f;
+  --focus-outline: 2px solid #16140f;
 
   /* Radius: inputs 14px, cards 20px, big cards 24px, buttons and chips pills */
   --radius-sm: 10px;
@@ -215,7 +220,7 @@ svg {
   box-shadow: none;
 }
 
-/* Primary: solid black pill */
+/* Primary: solid brand-accent pill */
 .btn-primary {
   color: var(--color-accent-contrast);
   background: var(--gradient-primary);

@@ -430,7 +430,7 @@
 
 /*
  * Not available yet: a quiet gray pill (not a faded black one), still focusable so its
- * "בקרוב" tooltip can be read. Muted text on #F4F4F5 is 7:1.
+ * "בקרוב" tooltip can be read. Muted text on --color-bg-tint is 4.8:1.
  */
 .sp-ready.btn {
   color: var(--color-text-muted);
@@ -517,18 +517,18 @@
   opacity: 0.4;
 }
 
-/* "הוסף ליום": flat green; "הסר מהלוז": solid black (cards and the details window). */
+/* "הוסף ליום": soft brand accent; "הסר מהלוז": solid ink (cards and the details window). */
 .sp-add-go {
-  color: var(--color-add-contrast);
-  background: var(--color-add);
-  border-color: var(--color-add);
+  color: var(--color-brand-accent);
+  background: var(--color-brand-accent-soft);
+  border-color: var(--color-brand-accent-soft);
 }
 
 .sp-add-go:hover:not(:disabled),
 .sp-add-go[aria-expanded='true'] {
-  color: var(--color-add-contrast);
-  background: var(--color-add-hover);
-  border-color: var(--color-add-hover);
+  color: var(--color-brand-accent-contrast);
+  background: var(--color-brand-accent);
+  border-color: var(--color-brand-accent);
 }
 
 .sp-add-remove {
@@ -680,7 +680,7 @@
   white-space: nowrap;
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px dashed #a1a1aa;
+  border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition:

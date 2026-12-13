@@ -56,12 +56,12 @@
 }
 
 .sp-tab[aria-selected='true'] {
-  color: var(--color-accent-contrast);
-  background: var(--color-accent);
+  color: var(--color-brand-accent-contrast);
+  background: var(--color-brand-accent);
 }
 
 .sp-tab.is-over {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-brand-accent);
 }
 
 .sp-tab:focus-visible {
