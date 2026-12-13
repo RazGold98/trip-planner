@@ -181,7 +181,12 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
         <div className="sp-body" onScroll={handleScroll}>
           <div className="sp-day-head">
             <DaySelector counts={counts} listId={listId} />
-            <DailyOverview day={day} summary={summary} compact={narrow && compact} />
+            <DailyOverview
+              day={day}
+              summary={summary}
+              compact={narrow && compact}
+              covered={narrow}
+            />
           </div>
           {showTools && (
             <div className="sp-day-tools">

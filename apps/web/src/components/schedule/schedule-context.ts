@@ -1,5 +1,5 @@
 import { createContext, type RefObject, useContext } from 'react';
-import type { Place } from '../../api/trips';
+import type { Place, Trip } from '../../api/trips';
 import type { BlockType } from '../../utils/blocks';
 import type { BuildEvent, BuildState } from '../../utils/build-schedule';
 import type { ScheduleEntry, ScheduleError } from '../../utils/schedule';
@@ -31,6 +31,8 @@ export type ScheduleContextValue = {
   /** The schedule loaded from the server (actions are off until then). */
   status: 'loading' | 'ready' | 'error';
   reload: () => void;
+  /** The trip itself (for its destination photo in the day overview). */
+  trip: Trip;
   days: TripDay[];
   /** The trip's IANA zone from the server (missing on old trips). */
   timeZone?: string;

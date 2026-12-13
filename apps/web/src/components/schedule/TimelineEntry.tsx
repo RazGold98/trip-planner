@@ -9,16 +9,8 @@ import { formatDistance } from '../../utils/format';
 import { isClosedAtItem } from '../../utils/opening-hours';
 import { entryKey, entryName, MISSING_PLACE_TEXTS, type ScheduleEntry } from '../../utils/schedule';
 import { useDayMapFocus } from '../daymap/day-map-store';
-import {
-  CoffeeIcon,
-  GripIcon,
-  LandmarkIcon,
-  MapPinIcon,
-  MoonIcon,
-  MountainIcon,
-  TagIcon,
-  UtensilsIcon,
-} from '../icons/Icons';
+import { CategoryIcon } from '../CategoryIcon';
+import { GripIcon, MapPinIcon } from '../icons/Icons';
 import { BlockIcon } from './BlockIcon';
 import { type DragData, type DropData, useSchedule } from './schedule-context';
 
@@ -50,24 +42,6 @@ function placeContext(place: Place): string {
       : interestLabel(place.category);
   if (place.nameUnavailable) return what;
   return `${what} · ${formatDistance(place.distanceMeters)} מהמלון`;
-}
-
-/** The thumbnail: the category's line icon on a tinted square (no photo request). */
-function CategoryIcon({ category }: { category: string }) {
-  const size = 22;
-  if (category === 'coffee_and_cafes') return <CoffeeIcon size={size} />;
-  switch (categoryGroup(category)) {
-    case 'sights':
-      return <LandmarkIcon size={size} />;
-    case 'outdoors':
-      return <MountainIcon size={size} />;
-    case 'food':
-      return <UtensilsIcon size={size} />;
-    case 'nightlife':
-      return <MoonIcon size={size} />;
-    default:
-      return <TagIcon size={size} />;
-  }
 }
 
 /** One stop on the day's timeline: time, a marker on the rail, and the stop itself. */

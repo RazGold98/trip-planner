@@ -40,35 +40,62 @@
 .trip-hero {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  /* Not clipped: the ⋯ menu opens below the hero (the photo clips itself). */
+  overflow: visible;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-6);
-  min-height: 360px;
-  padding: var(--space-5) var(--space-6) var(--space-6);
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-height: 190px;
+  padding: var(--space-4) var(--space-5) var(--space-4);
   color: #ffffff;
   background: var(--color-ink);
   border-radius: var(--radius-xl);
 }
 
-/* Room at the bottom for the photo credit line. */
-.trip-hero-has-photo {
-  padding-bottom: calc(var(--space-6) + 28px);
+/* The open ⋯ menu stays above the map card that follows. */
+.trip-hero:has(.more-menu-button[aria-expanded='true']) {
+  z-index: 5;
 }
 
+.trip-hero .hero-photo {
+  border-radius: inherit;
+}
+
+/* Room at the bottom for the photo credit line. */
+.trip-hero-has-photo {
+  padding-bottom: calc(var(--space-4) + 22px);
+}
+
+/* A brighter photo: no flat scrim, a gradient only at the bottom behind the text. */
+.trip-hero .hero-photo::after {
+  background: linear-gradient(
+    to top,
+    rgba(22, 20, 15, 0.78) 0%,
+    rgba(22, 20, 15, 0.42) 45%,
+    rgba(22, 20, 15, 0.08) 100%
+  );
+}
+
+/* Edit and ⋯ in the top corner (left in RTL). */
 .trip-hero-top {
-  position: relative;
-  z-index: 1;
+  position: absolute;
+  top: var(--space-4);
+  inset-inline-end: var(--space-4);
+  z-index: 2;
   display: flex;
-  justify-content: flex-end;
 }
 
 .trip-details-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
+}
+
+.trip-hero-more .more-menu-panel {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 /* Edit: a white pill with dark text. Delete keeps its calm red outline on white. */
@@ -89,22 +116,20 @@
   font-size: var(--font-size-sm);
 }
 
-.trip-hero .delete-confirm {
-  background: #ffffff;
-}
-
 .trip-hero-main {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-2);
+  /* Clear of the top buttons. */
+  padding-top: var(--space-7);
 }
 
 .trip-hero-destination {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -134,8 +159,8 @@
 }
 
 .trip-hero-flag .flag-chip {
-  width: 44px;
-  height: 32px;
+  width: 36px;
+  height: 26px;
   border-radius: 6px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
 }
@@ -143,8 +168,9 @@
 .trip-hero-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
+  gap: var(--space-1) var(--space-5);
   margin: 0;
+  font-size: var(--font-size-body);
 }
 
 .trip-hero-meta-item {
@@ -167,15 +193,38 @@
 }
 
 .trip-details-hotel {
-  display: block;
   font-weight: 600;
 }
 
 .trip-details-address {
-  display: block;
-  font-size: var(--font-size-sm);
   color: rgba(255, 255, 255, 0.86);
   overflow-wrap: anywhere;
+}
+
+.trip-details-address::before {
+  content: ' · ';
+}
+
+/* The trip's purposes: light pills on the photo, in the hero's bottom row. */
+.trip-hero-purposes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-hero-purpose {
+  padding: 2px 10px;
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--radius-pill);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 /* Details card */
@@ -261,15 +310,12 @@
 
 @media (max-width: 600px) {
   .trip-hero {
-    padding: var(--space-5) var(--space-4);
-  }
-
-  .trip-hero {
-    min-height: 320px;
+    min-height: 220px;
+    padding: var(--space-4);
   }
 
   .trip-hero-has-photo {
-    padding-bottom: calc(var(--space-5) + 32px);
+    padding-bottom: calc(var(--space-4) + 28px);
   }
 
   .trip-details {

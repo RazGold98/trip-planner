@@ -42,6 +42,7 @@ import {
 import { hiddenPlacesText } from '../utils/hidden-places';
 import { SEARCH_TEXTS, shownToReveal, withAddedPlace, withoutPlace } from '../utils/place-search';
 import { PlaceSearch } from './PlaceSearch';
+import { CategoryIcon } from './CategoryIcon';
 import './AttractionsBank.css';
 
 const RADIUS_OPTIONS_KM = [1, 2, 3, 5, 10] as const;
@@ -530,6 +531,9 @@ export function AttractionsBank({ token, tripId }: Props) {
                 // Stagger only the newest page of cards.
                 style={{ '--i': index % PAGE_SIZE } as CSSProperties}
               >
+                <span className="bank-place-tile" aria-hidden="true">
+                  <CategoryIcon category={place.category} size={20} />
+                </span>
                 <h3 className="bank-place-name">
                   {/* Covers the whole card (::after): a click anywhere, or Enter / Space. */}
                   <button
@@ -626,7 +630,7 @@ export function AttractionsBank({ token, tripId }: Props) {
                 )}
                 <div className="bank-place-footer">
                   <div className="bank-place-actions">
-                    <ScheduleButton place={place} />
+                    <ScheduleButton place={place} compact />
                     <ScheduledBadge placeId={place.id} />
                   </div>
                   <span className="bank-place-end">

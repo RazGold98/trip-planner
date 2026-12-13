@@ -719,6 +719,7 @@ export function ScheduleProvider({ token, trip, autoBuild = false, children }: P
 
   const value: ScheduleContextValue = {
     status,
+    trip,
     reload: () => {
       setStatus('loading');
       setLoadKey((key) => key + 1);

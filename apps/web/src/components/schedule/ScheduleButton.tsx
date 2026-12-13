@@ -9,7 +9,7 @@ import {
   type CancelReason,
   type RemoveConfirmEvent,
 } from '../../utils/schedule-button';
-import { PlusIcon } from '../icons/Icons';
+import { CheckIcon, PlusIcon } from '../icons/Icons';
 import { DayMenu } from './DayMenu';
 import { dispatchRemoveConfirm, useRemoveConfirm } from './remove-confirm-store';
 import { useSchedule } from './schedule-context';
@@ -19,7 +19,16 @@ import { useSchedule } from './schedule-context';
  * the schedule. "הסר מהלוז" first asks "להסיר מהלוז?" inline; only "כן, הסר" removes, through
  * the schedule's normal save (autosave, version check).
  */
-export function ScheduleButton({ place, className = '' }: { place: Place; className?: string }) {
+export function ScheduleButton({
+  place,
+  className = '',
+  compact = false,
+}: {
+  place: Place;
+  className?: string;
+  /** A round icon button: "+" to add, a check once scheduled (the bank's cards). */
+  compact?: boolean;
+}) {
   const schedule = useSchedule();
   const owner = useId();
   const buttonId = useId();
@@ -138,11 +147,16 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
       <button
         id={buttonId}
         type="button"
-        className={`btn btn-sm sp-add sp-add-remove ${className}`}
+        className={
+          compact
+            ? `sp-add-icon is-added ${className}`
+            : `btn btn-sm sp-add sp-add-remove ${className}`
+        }
         aria-label={SCHEDULE_BUTTON_TEXTS.removeLabel(place.name, state.dayIndex)}
+        title={compact ? SCHEDULE_BUTTON_TEXTS.remove : undefined}
         onClick={() => step({ type: 'open', owner, placeId: place.id, now: Date.now() })}
       >
-        {SCHEDULE_BUTTON_TEXTS.remove}
+        {compact ? <CheckIcon size={18} /> : SCHEDULE_BUTTON_TEXTS.remove}
       </button>
     );
   }
@@ -152,12 +166,15 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
       <button
         id={buttonId}
         type="button"
-        className={`btn btn-sm sp-add sp-add-go ${className}`}
+        className={
+          compact ? `sp-add-icon ${className}` : `btn btn-sm sp-add sp-add-go ${className}`
+        }
         aria-label={SCHEDULE_BUTTON_TEXTS.addLabel(place.name)}
+        title={compact ? SCHEDULE_BUTTON_TEXTS.add : undefined}
         onClick={() => schedule.add(place, 0)}
       >
-        <PlusIcon size={14} />
-        {SCHEDULE_BUTTON_TEXTS.add}
+        <PlusIcon size={compact ? 18 : 14} />
+        {!compact && SCHEDULE_BUTTON_TEXTS.add}
       </button>
     );
   }
@@ -165,7 +182,7 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
   return (
     <DayMenu
       id={buttonId}
-      className={`btn btn-sm sp-add sp-add-go ${className}`}
+      className={compact ? `sp-add-icon ${className}` : `btn btn-sm sp-add sp-add-go ${className}`}
       ariaLabel={SCHEDULE_BUTTON_TEXTS.addMenuLabel(place.name)}
       days={schedule.days}
       counts={dayCounts(schedule.items, schedule.days.length)}
@@ -174,8 +191,8 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
       focusDay={schedule.activeDay}
       onPick={(dayIndex) => schedule.add(place, dayIndex)}
     >
-      <PlusIcon size={14} />
-      {SCHEDULE_BUTTON_TEXTS.add}
+      <PlusIcon size={compact ? 18 : 14} />
+      {!compact && SCHEDULE_BUTTON_TEXTS.add}
     </DayMenu>
   );
 }

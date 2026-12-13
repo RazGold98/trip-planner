@@ -288,13 +288,16 @@
 }
 
 .bank-place {
+  --bank-tile: 44px;
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   /* Lets the one-line address shrink with ellipsis instead of widening the grid column. */
   min-width: 0;
-  padding: var(--space-5);
+  padding: var(--space-4);
+  /* Room for the category tile at the start of the top rows. */
+  padding-inline-start: calc(var(--space-4) + var(--bank-tile) + var(--space-3));
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -367,7 +370,22 @@
   justify-content: space-between;
   gap: var(--space-2);
   margin-top: auto;
-  padding-top: var(--space-3);
+  padding-top: var(--space-3); /* The footer uses the whole width again (under the tile). */
+  margin-inline-start: calc(-1 * (var(--bank-tile) + var(--space-3)));
+}
+
+/* The category tile (the same icon as in the schedule's timeline). */
+.bank-place-tile {
+  position: absolute;
+  top: var(--space-4);
+  inset-inline-start: var(--space-4);
+  display: grid;
+  place-items: center;
+  width: var(--bank-tile);
+  height: var(--bank-tile);
+  color: var(--color-text);
+  background: var(--color-bg-tint);
+  border-radius: var(--radius-sm);
 }
 
 .bank-place-actions {

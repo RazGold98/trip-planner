@@ -12,17 +12,12 @@ import { DeleteTripButton } from '../components/DeleteTripButton';
 import { HeroPhoto, PhotoCredit } from '../components/destinations/DestinationPhoto';
 import { useDestinationImage } from '../components/destinations/useDestinationImage';
 import { FlagChip } from '../components/flags/CountryFlag';
-import {
-  BedIcon,
-  CalendarIcon,
-  HeartIcon,
-  NoteIcon,
-  PencilIcon,
-  TagIcon,
-} from '../components/icons/Icons';
+import { BedIcon, CalendarIcon, HeartIcon, NoteIcon, PencilIcon } from '../components/icons/Icons';
+import { MoreMenu } from '../components/MoreMenu';
 import { interestLabel, purposeLabel } from '../i18n/trip-labels';
 import { isJustCreated } from '../utils/build-schedule';
 import { formatTripDate } from '../utils/format';
+import { tripLength, tripLengthText } from '../utils/trip-order';
 import './TripPage.css';
 import { destinationTitle } from '../utils/destination-form';
 
@@ -158,10 +153,12 @@ function TripDetails({ trip }: { trip: Trip }) {
               <PencilIcon size={16} />
               ערוך טיול
             </Link>
-            <DeleteTripButton
-              tripId={trip._id}
-              onDeleted={() => navigate('/', { replace: true })}
-            />
+            <MoreMenu className="trip-hero-more" label="פעולות נוספות לטיול">
+              <DeleteTripButton
+                tripId={trip._id}
+                onDeleted={() => navigate('/', { replace: true })}
+              />
+            </MoreMenu>
           </div>
         </div>
 
@@ -185,6 +182,8 @@ function TripDetails({ trip }: { trip: Trip }) {
                 <time dateTime={trip.startDate}>{formatTripDate(trip.startDate)}</time>
                 {' – '}
                 <time dateTime={trip.endDate}>{formatTripDate(trip.endDate)}</time>
+                {' · '}
+                {tripLengthText(tripLength(trip))}
               </dd>
             </div>
 
@@ -201,59 +200,55 @@ function TripDetails({ trip }: { trip: Trip }) {
               </dd>
             </div>
           </dl>
+
+          {trip.purposes.length > 0 && (
+            <ul className="trip-hero-purposes" aria-label="מטרות">
+              {trip.purposes.map((purpose) => (
+                <li key={purpose} className="trip-hero-purpose">
+                  {purposeLabel(purpose)}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         {photo && <PhotoCredit image={photo} />}
       </section>
 
       <DayMap tripId={trip._id} hotelName={trip.hotelName} />
 
-      <section className="card trip-details animate-in" style={{ '--i': 1 } as CSSProperties}>
-        <dl className="trip-details-list">
-          <div className="trip-details-row">
-            <dt>
-              <TagIcon size={16} />
-              מטרות
-            </dt>
-            <dd>
-              <ul className="trip-details-tags">
-                {trip.purposes.map((purpose) => (
-                  <li key={purpose} className="trip-details-tag">
-                    {purposeLabel(purpose)}
-                  </li>
-                ))}
-              </ul>
-            </dd>
-          </div>
+      {(trip.interests.length > 0 || trip.notes) && (
+        <section className="card trip-details animate-in" style={{ '--i': 1 } as CSSProperties}>
+          <dl className="trip-details-list">
+            {trip.interests.length > 0 && (
+              <div className="trip-details-row">
+                <dt>
+                  <HeartIcon size={16} />
+                  תחומי עניין
+                </dt>
+                <dd>
+                  <ul className="trip-details-tags">
+                    {trip.interests.map((interest) => (
+                      <li key={interest} className="trip-details-tag">
+                        {interestLabel(interest)}
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
 
-          {trip.interests.length > 0 && (
-            <div className="trip-details-row">
-              <dt>
-                <HeartIcon size={16} />
-                תחומי עניין
-              </dt>
-              <dd>
-                <ul className="trip-details-tags">
-                  {trip.interests.map((interest) => (
-                    <li key={interest} className="trip-details-tag">
-                      {interestLabel(interest)}
-                    </li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          )}
-
-          {trip.notes && (
-            <div className="trip-details-row">
-              <dt>
-                <NoteIcon size={16} />
-                הערות
-              </dt>
-              <dd className="trip-details-notes">{trip.notes}</dd>
-            </div>
-          )}
-        </dl>
-      </section>
+            {trip.notes && (
+              <div className="trip-details-row">
+                <dt>
+                  <NoteIcon size={16} />
+                  הערות
+                </dt>
+                <dd className="trip-details-notes">{trip.notes}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
     </>
   );
 }

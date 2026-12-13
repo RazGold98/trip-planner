@@ -91,7 +91,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
+  /* Not clipped: the ⋯ menu opens outside the card (the photo clips itself). */
   color: var(--color-text);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -106,6 +106,13 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: var(--color-bg-tint);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+}
+
+/* The card with an open ⋯ menu stays above the cards after it. */
+.trip-card-item:has(.more-menu-button[aria-expanded='true']) {
+  position: relative;
+  z-index: 5;
 }
 
 .is-featured .trip-card-media {

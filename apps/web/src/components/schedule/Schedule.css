@@ -531,6 +531,56 @@
   border-color: var(--color-brand-accent);
 }
 
+/* The bank's cards: a round icon button, "+" (soft brand) or a check once in the schedule. */
+.sp-add-icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-brand-accent);
+  background: var(--color-brand-accent-soft);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+/* A 44px tap area around the 36px circle. */
+.sp-add-icon::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.sp-add-icon:hover:not(:disabled),
+.sp-add-icon[aria-expanded='true'] {
+  color: var(--color-brand-accent-contrast);
+  background: var(--color-brand-accent);
+}
+
+.sp-add-icon.is-added {
+  color: var(--color-brand-accent-contrast);
+  background: var(--color-brand-accent);
+}
+
+.sp-add-icon.is-added:hover {
+  background: var(--color-brand-accent-hover);
+}
+
+.sp-add-icon:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.sp-add-icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .sp-add-remove {
   color: var(--color-accent-contrast);
   background: var(--color-ink);
