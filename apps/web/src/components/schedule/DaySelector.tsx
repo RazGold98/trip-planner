@@ -3,8 +3,19 @@ import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { activitiesText } from './labels';
 import { type DropData, useSchedule } from './schedule-context';
 
-/** One chip per day in a sideways row (each one a drop target). Arrows move between days. */
-export function DaySelector({ counts, listId }: { counts: number[]; listId: string }) {
+/**
+ * One chip per day in a sideways row (each one a drop target, unless `droppable` is
+ * false: a second row of chips, like the phone map's). Arrows move between days.
+ */
+export function DaySelector({
+  counts,
+  listId,
+  droppable = true,
+}: {
+  counts: number[];
+  listId: string;
+  droppable?: boolean;
+}) {
   const { days, activeDay, setActiveDay } = useSchedule();
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -47,6 +58,7 @@ export function DaySelector({ counts, listId }: { counts: number[]; listId: stri
           count={counts[day.index] ?? 0}
           selected={day.index === activeDay}
           listId={listId}
+          droppable={droppable}
           onSelect={() => setActiveDay(day.index)}
         />
       ))}
@@ -61,11 +73,17 @@ function DayChip(props: {
   count: number;
   selected: boolean;
   listId: string;
+  droppable: boolean;
   onSelect: () => void;
 }) {
   const { dragging } = useSchedule();
   const data: DropData = { kind: 'day', dayIndex: props.dayIndex };
-  const { setNodeRef, isOver } = useDroppable({ id: `day:${props.dayIndex}`, data });
+  // Drop ids are unique: a row that takes no drops registers under its own id, disabled.
+  const { setNodeRef, isOver } = useDroppable({
+    id: props.droppable ? `day:${props.dayIndex}` : `${props.listId}:day:${props.dayIndex}`,
+    data,
+    disabled: !props.droppable,
+  });
 
   return (
     <button

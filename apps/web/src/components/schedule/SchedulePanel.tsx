@@ -38,7 +38,7 @@ type Props = {
   onHide?: () => void;
   hideLabel?: string;
   titleId?: string;
-  /** The phone: go to another tab ("הוסף תחנה ליום" -> גלה, "הצג במפה" -> מפה). */
+  /** The phone: go to another tab ("הוסף תחנה ליום", "אבחר בעצמי" -> גלה). */
   onTab?: (tab: TripTab) => void;
 };
 
@@ -102,8 +102,7 @@ export function SchedulePanel({
   function showOnMap(key: string) {
     setActions(null);
     focusDayMapEntry(key, 'panel');
-    if (isTab) onTab?.('map');
-    else reveal('.day-map', undefined, !reducedMotion);
+    reveal('.day-map', undefined, !reducedMotion);
   }
 
   function addStop() {

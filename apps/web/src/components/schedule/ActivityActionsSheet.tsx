@@ -5,6 +5,7 @@ import { MAX_BLOCK_TITLE_LENGTH } from '../../utils/blocks';
 import { dayCounts, dayItems, entryKey, entryName, MAX_NOTE_LENGTH } from '../../utils/schedule';
 import { REMOVE_CONFIRM_MS, REMOVE_CONFIRM_TEXTS } from '../../utils/schedule-button';
 import { isLatLng } from '../../utils/day-map';
+import { directionsUrl } from '../../utils/places';
 import {
   CalendarIcon,
   CloseIcon,
@@ -20,11 +21,6 @@ import { useSchedule } from './schedule-context';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** Directions to a place by its position, in Google Maps (a new tab; no API call). */
-function navigateUrl(point: { lat: number; lng: number }): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}`;
-}
 
 type Props = {
   /** The entry's key ("place:<id>" / "block:<itemId>"). */
@@ -332,7 +328,7 @@ export function ActivityActionsSheet({
         {narrow && place && isLatLng(place) && (
           <a
             className="tl-sheet-action"
-            href={navigateUrl(place)}
+            href={directionsUrl(place)}
             target="_blank"
             rel="noopener noreferrer"
           >

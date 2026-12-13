@@ -11,9 +11,12 @@ import {
   markerCardTarget,
 } from '../../utils/day-map';
 import { mapsUrl } from '../../utils/places';
-import { BedIcon, ChevronLeftIcon } from '../icons/Icons';
+import { BedIcon, ChevronLeftIcon, CompassIcon } from '../icons/Icons';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
+import { DaySelector } from '../schedule/DaySelector';
 import { useSchedule } from '../schedule/schedule-context';
+import { MapStops } from '../trip/MapStops';
+import { dayCounts } from '../../utils/schedule';
 import { focusDayMapEntry, useDayMapArea, useDayMapFocus } from './day-map-store';
 import { type GoogleMap, type MapsApi, type OverlayViewBase, useGoogleMaps } from './google-maps';
 import './DayMap.css';
@@ -50,7 +53,23 @@ type Pin = LatLng & { key: string; name: string; number?: number };
  * located places numbered in order with a thin line between them, and the bank's radius.
  * Not on the page at all without a browser key or when Google fails.
  */
-export function DayMap({ tripId, hotelName }: { tripId: string; hotelName: string }) {
+export function DayMap({
+  tripId,
+  hotelName,
+  variant = 'card',
+  onDiscover,
+}: {
+  tripId: string;
+  hotelName: string;
+  /**
+   * 'tab': the phone's "מפה" tab: the whole screen, day chips on top, stop cards at the
+   * bottom; a pin picks its card instead of opening the place window.
+   */
+  variant?: 'card' | 'tab';
+  /** The tab's empty day: go to "גלה". */
+  onDiscover?: () => void;
+}) {
+  const isTab = variant === 'tab';
   const { items, places, activeDay, days } = useSchedule();
   // The place card opened from a pin (the same card, day and time as in the panel).
   const [opened, setOpened] = useState<ReturnType<typeof markerCardTarget<Place>>>(null);
@@ -94,6 +113,55 @@ export function DayMap({ tripId, hotelName }: { tripId: string; hotelName: strin
   useEffect(() => {
     focusDayMapEntry(null);
   }, [activeDay]);
+
+  if (isTab) {
+    return (
+      <section ref={cardRef} className="day-map is-tab" aria-labelledby={titleId}>
+        <h2 id={titleId} className="sr-only">
+          המפה של יום {activeDay + 1}
+        </h2>
+        <div className="day-map-top">
+          <DaySelector counts={dayCounts(items, days.length)} listId={bodyId} droppable={false} />
+        </div>
+        <div
+          id={bodyId}
+          role="tabpanel"
+          aria-labelledby={`${bodyId}-tab-${activeDay}`}
+          className="day-map-tab-body"
+        >
+          <div className="day-map-frame" dir="ltr">
+            {shown && status === 'ready' && api ? (
+              <MapCanvas
+                api={api}
+                hotel={hotel}
+                hotelName={hotelName}
+                markers={markers}
+                radiusKm={area?.radiusKm}
+                dayIndex={activeDay}
+                collapsed={false}
+                greedy
+                onOpen={() => {}}
+              />
+            ) : (
+              <div className="day-map-placeholder" aria-hidden="true" />
+            )}
+          </div>
+          {!shown && markers.length > 0 && <p className="day-map-off">המפה לא זמינה כרגע</p>}
+          {markers.length > 0 ? (
+            <MapStops markers={markers} />
+          ) : (
+            <div className="day-map-empty-card">
+              <p>אין עדיין תחנות ביום {activeDay + 1}</p>
+              <button type="button" className="btn btn-primary btn-sm" onClick={onDiscover}>
+                <CompassIcon size={16} />
+                למקומות ב"גלה"
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   if (!shown) return null;
 
@@ -156,9 +224,12 @@ function MapCanvas(props: {
   radiusKm: number | undefined;
   dayIndex: number;
   collapsed: boolean;
+  /** One finger moves the map (the phone's full-screen map). */
+  greedy?: boolean;
   onOpen: (key: string) => void;
 }) {
-  const { api, hotel, hotelName, markers, radiusKm, dayIndex, collapsed, onOpen } = props;
+  const { api, hotel, hotelName, markers, radiusKm, dayIndex, collapsed, greedy, onOpen } = props;
+  const gestureHandling = greedy ? 'greedy' : 'cooperative';
   const [map, setMap] = useState<GoogleMap | null>(null);
   const focus = useDayMapFocus();
   const firstPoint = hotel ?? markers[0];
@@ -176,11 +247,13 @@ function MapCanvas(props: {
           disableDefaultUI: true,
           zoomControl: true,
           clickableIcons: false,
-          gestureHandling: 'cooperative',
+          gestureHandling,
           styles: MAP_STYLES,
         }),
       );
     },
+    // gestureHandling is fixed for a map's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [api],
   );
 

@@ -89,8 +89,9 @@ export function TripSheetsProvider({
           }}
           onShowOnMap={(key) => {
             setActions(null);
-            focusDayMapEntry(key, 'panel');
             onTab('map');
+            // Once the map tab is on screen, so its card can scroll into view.
+            requestAnimationFrame(() => focusDayMapEntry(key, 'panel'));
           }}
         />
       )}

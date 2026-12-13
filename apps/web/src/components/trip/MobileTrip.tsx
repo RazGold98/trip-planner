@@ -145,7 +145,14 @@ function TabContent({
     case 'schedule':
       return <SchedulePanel tripId={trip._id} variant="tab" onTab={onTab} />;
     case 'map':
-      return <DayMap tripId={trip._id} hotelName={trip.hotelName} />;
+      return (
+        <DayMap
+          tripId={trip._id}
+          hotelName={trip.hotelName}
+          variant="tab"
+          onDiscover={() => onTab('discover')}
+        />
+      );
     case 'discover':
       return <AttractionsBank key={trip._id} token={token} tripId={trip._id} variant="tab" />;
     case 'yoni':

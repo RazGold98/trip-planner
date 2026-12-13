@@ -577,3 +577,233 @@
   min-width: 96px;
   min-height: 52px;
 }
+
+/* ---------- The "מפה" tab: the whole screen above the tab bar ---------- */
+
+.mt-panel-map {
+  position: fixed;
+  inset: 0 0 calc(var(--mt-tabbar-height) + env(safe-area-inset-bottom));
+  z-index: 10;
+  padding: 0;
+}
+
+.day-map.is-tab {
+  position: relative;
+  height: 100%;
+}
+
+.day-map.is-tab .day-map-tab-body {
+  height: 100%;
+}
+
+.day-map.is-tab .day-map-frame {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border: none;
+  border-radius: 0;
+}
+
+/* The day chips float over the map. */
+.day-map-top {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 2;
+  padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-3) 0;
+  pointer-events: none;
+}
+
+.day-map-top .sp-tabs {
+  pointer-events: auto;
+}
+
+.day-map-top .sp-tab {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.day-map-top .sp-tab[aria-selected='true'] {
+  background: var(--color-brand-accent);
+}
+
+/* Pins: brand; the picked one larger and ink. */
+.day-map.is-tab .day-map-place {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  background: var(--color-brand-accent);
+}
+
+.day-map.is-tab .day-map-place.is-selected {
+  width: 42px;
+  height: 42px;
+  font-size: 16px;
+  color: #ffffff;
+  background: var(--color-ink);
+  border-color: #ffffff;
+  border-width: 3px;
+}
+
+.day-map-off,
+.day-map-empty-card {
+  position: absolute;
+  inset-inline: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 2;
+  margin: 0;
+  padding: var(--space-4);
+  font-size: var(--font-size-body);
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.day-map-off {
+  top: calc(80px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+.day-map-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.day-map-empty-card p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.day-map-empty-card .btn {
+  min-height: 44px;
+}
+
+/* Stop cards: a sideways row at the bottom, one card in the middle at a time. */
+.mt-stops {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--space-3);
+  z-index: 2;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-4);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--space-4);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.mt-stops::-webkit-scrollbar {
+  display: none;
+}
+
+.mt-stop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 min(86%, 360px);
+  padding: var(--space-2);
+  scroll-snap-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.mt-stop.is-selected {
+  border-color: var(--color-ink);
+}
+
+.mt-stop-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.mt-stop-number {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--color-brand-accent);
+  border-radius: 50%;
+}
+
+.mt-stop.is-selected .mt-stop-number {
+  background: var(--color-ink);
+}
+
+.mt-stop-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--color-bg-tint);
+  border-radius: var(--radius-sm);
+}
+
+.mt-stop-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mt-stop-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mt-stop-meta {
+  overflow: hidden;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mt-stop-nav {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 52px;
+  min-height: 52px;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-brand-accent-contrast);
+  text-decoration: none;
+  background: var(--color-brand-accent);
+  border-radius: var(--radius-md);
+}
+
+.mt-stop-main:focus-visible,
+.mt-stop-nav:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}

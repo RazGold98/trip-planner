@@ -16,6 +16,12 @@ export function filterPlaces(places: Place[], category: string, subcategory?: st
   return inCategory.filter((place) => place.subcategory === subcategory);
 }
 
+/** Directions in Google Maps to a position ("נווט"): a plain link, no API call. */
+export function directionsUrl(point: { lat: number; lng: number }): string {
+  const params = new URLSearchParams({ api: '1', destination: `${point.lat},${point.lng}` });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
 /** Google Maps link: by place id for Google places, otherwise by coordinates. */
 export function mapsUrl(place: Place): string {
   const params = new URLSearchParams({ api: '1', query: `${place.lat},${place.lng}` });
