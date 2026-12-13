@@ -1,0 +1,707 @@
+/*
+ * The schedule panel's content: day chips, the day overview, and the day as one vertical
+ * timeline (RTL: time on the right, then the rail, then the stop), plus the entry actions.
+ */
+
+/* ---------- Day chips and overview (stay on top while the timeline scrolls) ---------- */
+
+.sp-day-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+  background: var(--color-surface);
+}
+
+.sp-tabs {
+  display: flex;
+  gap: 6px;
+  padding-top: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.sp-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sp-tab {
+  flex: 1 0 auto;
+  min-width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 8px;
+  font: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--color-bg-tint);
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.sp-tab:hover {
+  background: var(--color-accent-soft-strong);
+}
+
+.sp-tab[aria-selected='true'] {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+}
+
+.sp-tab.is-over {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.sp-tab:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.sp-tab-label {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.sp-tab-count {
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.sp-tab-date {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.sp-tab[aria-selected='true'] .sp-tab-count,
+.sp-tab[aria-selected='true'] .sp-tab-date {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.sp-tab-skeleton {
+  width: 68px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+}
+
+.sp-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 110px;
+  padding: var(--space-3) 14px;
+  overflow: hidden;
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-radius: var(--radius-md);
+}
+
+.sp-overview p,
+.sp-overview h3 {
+  margin: 0;
+}
+
+.sp-overview-date {
+  font-size: var(--font-size-xs);
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.sp-overview-title {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-overview-text {
+  font-size: 0.8125rem;
+  color: rgba(255, 255, 255, 0.84);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-overview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-overview .sp-overview-stats {
+  margin-top: 4px;
+}
+
+.sp-overview-stats > span + span::before {
+  content: '·';
+  margin-inline-end: 10px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.sp-overview-inline-stats {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.sp-overview.is-compact {
+  padding: var(--space-2) var(--space-3);
+}
+
+.sp-overview-skeleton {
+  display: block;
+  height: 96px;
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 1100px) {
+  .sp-overview {
+    max-height: 96px;
+    padding: 10px var(--space-3);
+  }
+}
+
+/* "סדר לפי שעה" and "עריכה": quiet text buttons above the timeline. */
+.sp-day-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-bottom: -4px;
+}
+
+.sp-text-btn {
+  min-height: 28px;
+  padding: 0 2px;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.sp-text-btn:hover:not(:disabled) {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.sp-text-btn[aria-pressed='true'] {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.sp-text-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sp-text-btn:focus-visible,
+.tl-main:focus-visible,
+.tl-add:focus-visible,
+.tl-sheet-action:focus-visible,
+.tl-sheet-link:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* ---------- The timeline ---------- */
+
+/* Columns: time (44px), the rail (16px), the stop; the rail's center is 60px from the right. */
+.sp {
+  --tl-time: 44px;
+  --tl-rail: 16px;
+  --tl-gap: 8px;
+  --tl-line: calc(var(--tl-time) + var(--tl-gap) + var(--tl-rail) / 2 - 0.5px);
+}
+
+.tl-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-entry {
+  position: relative;
+}
+
+.tl-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tl-time) var(--tl-rail) minmax(0, 1fr) auto;
+  column-gap: var(--tl-gap);
+  align-items: center;
+}
+
+/* One continuous line: each row draws its part, through the gap to the next entry. */
+.tl-row::before,
+.tl-entry:not(:first-child) .tl-phase::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: var(--tl-line);
+  top: 0;
+  bottom: calc(-1 * var(--space-2));
+  border-inline-start: 1px solid var(--color-border);
+}
+
+.tl-entry:first-child .tl-row::before {
+  top: 50%;
+}
+
+.tl-entry:last-child .tl-row::before {
+  bottom: 50%;
+}
+
+.tl-entry:first-child:last-child .tl-row::before {
+  display: none;
+}
+
+/* Free time is flexible: a dashed part of the line. */
+.tl-entry.is-free .tl-row::before {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--color-border-strong);
+}
+
+.tl-time {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-text);
+}
+
+.tl-rail {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+}
+
+.tl-marker {
+  width: 9px;
+  height: 9px;
+  background: var(--color-border-strong);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--color-surface);
+}
+
+.tl-marker-sights {
+  background: var(--color-cat-sights);
+}
+
+.tl-marker-outdoors {
+  background: var(--color-cat-outdoors);
+}
+
+.tl-marker-food {
+  background: var(--color-cat-food);
+}
+
+.tl-marker-nightlife {
+  background: var(--color-cat-nightlife);
+}
+
+.tl-marker-other {
+  background: var(--color-cat-other);
+}
+
+.is-free .tl-marker,
+.is-logistics .tl-marker {
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+}
+
+.is-logistics .tl-marker {
+  border-color: var(--color-text);
+}
+
+.tl-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  width: 100%;
+  padding: var(--space-2);
+  font: inherit;
+  text-align: start;
+  color: var(--color-text);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.tl-main:hover {
+  background: var(--color-bg-tint);
+}
+
+.is-logistics .tl-main {
+  padding: 6px 10px;
+  background: var(--color-bg-tint);
+}
+
+.is-logistics .tl-main:hover {
+  background: var(--color-accent-soft-strong);
+}
+
+.is-free .tl-main {
+  padding-block: 4px;
+  color: var(--color-text-muted);
+}
+
+.tl-entry.is-map-picked .tl-main {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.tl-entry.is-dragging {
+  opacity: 0.4;
+}
+
+/* Where a card from the bank will go (before this entry). */
+.tl-entry.is-drop-target::after {
+  content: '';
+  position: absolute;
+  inset-inline: calc(var(--tl-line) - 4px) 0;
+  top: -6px;
+  height: 3px;
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
+}
+
+.tl-thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  color: var(--color-text);
+  background: var(--color-bg-tint);
+  border-radius: var(--radius-sm);
+}
+
+.tl-main:hover .tl-thumb {
+  background: var(--color-surface);
+}
+
+.tl-block-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: currentColor;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+
+.is-logistics .tl-block-icon {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: transparent;
+}
+
+.tl-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tl-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tl-name {
+  display: block;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-block-name {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.is-logistics .tl-block-name {
+  font-weight: 600;
+}
+
+.tl-meta,
+.tl-note {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-note {
+  font-style: italic;
+}
+
+/* "בוקר", "צהריים"...: a short label with a thin divider, aligned with the stops. */
+.tl-phase {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 2px 0 4px;
+  padding-inline-start: calc(var(--tl-time) + var(--tl-rail) + var(--tl-gap) * 2 + 8px);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+.tl-phase::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.tl-entry:not(:first-child) .tl-phase::before {
+  bottom: 0;
+  top: calc(-1 * var(--space-2));
+}
+
+/* "הוסף תחנה ליום": the timeline's quiet last row. */
+.tl-add {
+  display: grid;
+  grid-template-columns: var(--tl-time) var(--tl-rail) minmax(0, 1fr);
+  column-gap: var(--tl-gap);
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--space-2);
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: start;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.tl-add-icon {
+  grid-column: 2;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 26px;
+  height: 26px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 50%;
+}
+
+.tl-add:hover {
+  color: var(--color-text);
+}
+
+.tl-add:hover .tl-add-icon {
+  border-style: solid;
+  border-color: var(--color-text);
+}
+
+/* ---------- Entry actions (popover; bottom sheet on the phone) ---------- */
+
+.tl-sheet {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: var(--space-3);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.tl-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(10, 10, 10, 0.35);
+  animation: sp-fade var(--duration-base) var(--ease-out);
+}
+
+.tl-sheet.is-bottom {
+  position: static;
+  width: 100%;
+  max-width: 560px;
+  max-height: 80dvh;
+  padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  animation: sp-rise var(--duration-slow) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-sheet-backdrop,
+  .tl-sheet.is-bottom {
+    animation: none;
+  }
+}
+
+.tl-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tl-sheet-title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-sheet-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tl-sheet-field {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tl-sheet-field label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.tl-sheet-field .field-input {
+  min-width: 0;
+  padding: 6px 10px;
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-sm);
+}
+
+.tl-sheet-time {
+  justify-self: start;
+}
+
+.tl-sheet-link {
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tl-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.tl-sheet-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: start;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.tl-sheet-action:hover,
+.tl-sheet-action[aria-expanded='true'] {
+  background: var(--color-bg-tint);
+}
+
+.tl-sheet-remove {
+  color: var(--color-error);
+}
+
+.tl-sheet-remove:hover {
+  background: var(--color-error-soft);
+}
+
+.tl-sheet-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+/* The bank's day list: the day open in the schedule stands out. */
+.day-menu-item.is-selected-day {
+  font-weight: 700;
+}
+
+/* "הוסף תחנה ליום" and "הצג במפה" scroll these into view under the sticky header. */
+.bank,
+.day-map {
+  scroll-margin-top: calc(var(--header-height) + var(--space-4));
+}
+
+.bank-title:focus:not(:focus-visible) {
+  outline: none;
+}

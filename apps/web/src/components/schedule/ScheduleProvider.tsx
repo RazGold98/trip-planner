@@ -87,6 +87,7 @@ import {
 } from './schedule-context';
 import { REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
 import './Schedule.css';
+import './Timeline.css';
 
 /** At most this many ids per resolve call (the server's limit). */
 const RESOLVE_BATCH = 10;

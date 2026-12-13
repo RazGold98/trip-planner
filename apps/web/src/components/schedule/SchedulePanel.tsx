@@ -1,47 +1,28 @@
-import { useDroppable } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
-import { knownPlacePeriods, subscribeKnownPeriods } from '../../api/place-details';
+import { type UIEvent, useCallback, useId, useMemo, useRef, useState } from 'react';
 import type { Place } from '../../api/trips';
 import { scheduledOf } from '../../utils/day-map';
-import { formatDistance } from '../../utils/format';
-import { isClosedAtItem } from '../../utils/opening-hours';
+import { daySummary, type SummaryEntry } from '../../utils/day-summary';
 import { mapsUrl } from '../../utils/places';
 import {
   blockLabel,
   type BlockType,
-  blockTitle,
   cleanBlockTitle,
   MAX_BLOCK_TITLE_LENGTH,
 } from '../../utils/blocks';
-import {
-  dayCounts,
-  dayItems,
-  entryKey,
-  MAX_NOTE_LENGTH,
-  MISSING_PLACE_TEXTS,
-  type ScheduleEntry,
-} from '../../utils/schedule';
-import { BUILD_TEXTS } from '../../utils/build-schedule';
-import { CategoryDot } from '../CategoryDot';
-import { focusDayMapEntry, useDayMapFocus } from '../daymap/day-map-store';
+import { dayCounts, dayItems, entryKey, type ScheduleEntry } from '../../utils/schedule';
+import { focusDayMapEntry } from '../daymap/day-map-store';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
-import { CalendarIcon, CloseIcon, NoteIcon, TrashIcon } from '../icons/Icons';
+import { CalendarIcon, CloseIcon } from '../icons/Icons';
+import { ActivityActionsSheet } from './ActivityActionsSheet';
 import { BlockIcon } from './BlockIcon';
 import { BuildSchedule } from './BuildSchedule';
-import { DayMenu } from './DayMenu';
+import { DailyOverview } from './DailyOverview';
+import { DaySelector } from './DaySelector';
+import { ItineraryTimeline } from './ItineraryTimeline';
 import { TelegramReadyButton } from './TelegramReady';
 import { activitiesText } from './labels';
-import { type DragData, type DropData, useSchedule } from './schedule-context';
+import { useSchedule } from './schedule-context';
+import { NARROW_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
 
 type Props = {
   tripId: string;
@@ -51,17 +32,80 @@ type Props = {
   titleId?: string;
 };
 
-/** The schedule: day tabs, the day's list (sortable), and the save status. */
+/** The overview folds to one line (phone) once the timeline scrolls past this... */
+const COMPACT_FROM = 40;
+/** ...and opens again near the top (a gap, so it does not flicker). */
+const EXPAND_BELOW = 4;
+
+/** Brings a section of the trip page into view under the sticky header, and focuses it. */
+function reveal(selector: string, focusId: string | undefined, smooth: boolean) {
+  const target = document.querySelector<HTMLElement>(selector);
+  if (!target) return;
+  target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+  if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
+}
+
+/** The schedule: day chips, the day's overview and timeline, and the save status. */
 export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
   const schedule = useSchedule();
   const fallbackTitleId = useId();
   const listId = useId();
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
   const [opened, setOpened] = useState<{ place: Place; item: ScheduleEntry } | null>(null);
-  const { days, activeDay, items } = schedule;
+  const [actions, setActions] = useState<{ key: string; trigger: HTMLButtonElement } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const addStopRef = useRef<HTMLButtonElement>(null);
+  const { days, activeDay, items, places } = schedule;
   const counts = dayCounts(items, days.length);
-  const list = dayItems(items, activeDay);
+  const list = useMemo(() => dayItems(items, activeDay), [items, activeDay]);
   const timedCount = list.filter((item) => item.time).length;
   const day = days[activeDay];
+  const summary = useMemo(() => {
+    const entries: SummaryEntry[] = list.map((item) =>
+      item.kind === 'place'
+        ? { kind: 'place', category: places.get(item.placeId)?.category, time: item.time }
+        : { kind: 'block', blockType: item.blockType, time: item.time },
+    );
+    return daySummary({ entries, dayIndex: activeDay, dayCount: days.length });
+  }, [list, places, activeDay, days.length]);
+
+  const actionTrigger = actions?.trigger;
+  const closeActions = useCallback(() => {
+    const trigger = actionTrigger;
+    setActions(null);
+    // Back to the entry (if it is still there), else to "הוסף תחנה ליום".
+    requestAnimationFrame(() => (trigger?.isConnected ? trigger : addStopRef.current)?.focus());
+  }, [actionTrigger]);
+
+  function handleScroll(event: UIEvent<HTMLDivElement>) {
+    if (!narrow) return;
+    const top = event.currentTarget.scrollTop;
+    if (!compact && top > COMPACT_FROM) setCompact(true);
+    else if (compact && top < EXPAND_BELOW) setCompact(false);
+  }
+
+  /** Phone: the drawer closes first (it covers the page); the day stays selected. */
+  function leaveTo(selector: string, focusId?: string) {
+    if (narrow) {
+      onHide();
+      // After the drawer has returned focus to its button.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => reveal(selector, focusId, !reducedMotion)),
+      );
+    } else {
+      reveal(selector, focusId, !reducedMotion);
+    }
+  }
+
+  function showOnMap(key: string) {
+    setActions(null);
+    focusDayMapEntry(key, 'panel');
+    leaveTo('.day-map');
+  }
+
+  const showTools = list.length > 1;
 
   return (
     <div className="sp" dir="rtl">
@@ -106,10 +150,18 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
               <span key={i} className="skeleton sp-tab-skeleton" />
             ))}
           </div>
-          <ul className="sp-list" aria-hidden="true">
+          <span className="skeleton sp-overview-skeleton" aria-hidden="true" />
+          <ul className="tl-list" aria-hidden="true">
             {[0, 1].map((i) => (
-              <li key={i} className="sp-row sp-row-skeleton">
-                <span className="skeleton skeleton-line" style={{ width: '60%' }} />
+              <li key={i} className="tl-entry is-place">
+                <div className="tl-row">
+                  <span className="tl-time" />
+                  <span className="tl-rail" />
+                  <span className="tl-main">
+                    <span className="tl-thumb skeleton" />
+                    <span className="skeleton skeleton-line" style={{ width: '60%' }} />
+                  </span>
+                </div>
               </li>
             ))}
           </ul>
@@ -126,29 +178,44 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
       )}
 
       {schedule.status === 'ready' && day && (
-        <div className="sp-body">
-          <DayTabs counts={counts} listId={listId} />
+        <div className="sp-body" onScroll={handleScroll}>
           <div className="sp-day-head">
-            <h3 className="sp-day-title">{day.label}</h3>
-            {list.length > 1 && (
+            <DaySelector counts={counts} listId={listId} />
+            <DailyOverview day={day} summary={summary} compact={narrow && compact} />
+          </div>
+          {showTools && (
+            <div className="sp-day-tools">
               <button
                 type="button"
-                className="btn btn-sm btn-ghost sp-sort"
+                className="sp-text-btn"
                 disabled={timedCount === 0}
                 title={timedCount === 0 ? 'הוסיפו שעה לפחות לפעילות אחת' : undefined}
                 onClick={() => schedule.sortByTime(activeDay)}
               >
                 סדר לפי שעה
               </button>
-            )}
-          </div>
-          <DayList
+              <button
+                type="button"
+                className="sp-text-btn"
+                aria-pressed={editing}
+                onClick={() => setEditing((current) => !current)}
+              >
+                {editing ? 'סיום עריכה' : 'עריכה'}
+              </button>
+            </div>
+          )}
+          <ItineraryTimeline
             id={listId}
             dayIndex={activeDay}
             list={list}
-            counts={counts}
             tripId={tripId}
-            onOpen={(place, item) => setOpened({ place, item })}
+            editing={editing && showTools}
+            onOpen={(key, trigger) => {
+              focusDayMapEntry(key, 'panel');
+              setActions({ key, trigger });
+            }}
+            onAddStop={() => leaveTo('.bank', 'bank-title')}
+            addStopRef={addStopRef}
           />
           <BlockButtons />
         </div>
@@ -158,6 +225,24 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
         <SaveStatus />
         <TelegramReadyButton tripId={tripId} />
       </footer>
+
+      {actions && (
+        <ActivityActionsSheet
+          key={actions.key}
+          entryKeyValue={actions.key}
+          trigger={actions.trigger}
+          narrow={narrow}
+          onClose={closeActions}
+          onDetails={(place) => {
+            const item = items.find((entry) => entryKey(entry) === actions.key);
+            // Focus back on the entry first: the details window returns focus there.
+            actions.trigger.focus();
+            setActions(null);
+            if (item) setOpened({ place, item });
+          }}
+          onShowOnMap={showOnMap}
+        />
+      )}
 
       {opened && (
         <PlaceDetailsDialog
@@ -187,392 +272,6 @@ function SaveStatus() {
     <p className="sp-save" role="status">
       {saveStatus === 'saving' ? 'שומר...' : saveStatus === 'saved' ? 'נשמר' : ''}
     </p>
-  );
-}
-
-/** One tab per day (a drop target too). Arrows move between tabs. */
-function DayTabs({ counts, listId }: { counts: number[]; listId: string }) {
-  const { days, activeDay, setActiveDay } = useSchedule();
-  const tabsRef = useRef<HTMLDivElement>(null);
-  // Up to 4 days share the width equally; more scroll sideways (with a fade hint).
-  const scrolls = days.length > 4;
-
-  // Keep the selected day in view when the row scrolls (no page scroll otherwise).
-  useEffect(() => {
-    const row = tabsRef.current;
-    if (!row || row.scrollWidth <= row.clientWidth) return;
-    row
-      .querySelectorAll<HTMLElement>('[role="tab"]')
-      [activeDay]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [activeDay, days.length]);
-
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // RTL: the next day is to the left.
-    const step = event.key === 'ArrowLeft' ? 1 : event.key === 'ArrowRight' ? -1 : 0;
-    let next = activeDay + step;
-    if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = days.length - 1;
-    else if (step === 0) return;
-    event.preventDefault();
-    next = (next + days.length) % days.length;
-    setActiveDay(next);
-    tabsRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-  }
-
-  return (
-    <div
-      ref={tabsRef}
-      className={`sp-tabs ${scrolls ? 'is-scrolling' : 'is-fit'}`}
-      style={scrolls ? undefined : ({ '--days': days.length } as CSSProperties)}
-      role="tablist"
-      aria-label="ימי הטיול"
-      onKeyDown={handleKeyDown}
-    >
-      {days.map((day) => (
-        <DayTab
-          key={day.index}
-          dayIndex={day.index}
-          label={day.label}
-          date={day.date}
-          count={counts[day.index] ?? 0}
-          selected={day.index === activeDay}
-          listId={listId}
-          onSelect={() => setActiveDay(day.index)}
-        />
-      ))}
-    </div>
-  );
-}
-
-function DayTab(props: {
-  dayIndex: number;
-  label: string;
-  date: string;
-  count: number;
-  selected: boolean;
-  listId: string;
-  onSelect: () => void;
-}) {
-  const { dragging } = useSchedule();
-  const data: DropData = { kind: 'day', dayIndex: props.dayIndex };
-  const { setNodeRef, isOver } = useDroppable({ id: `day:${props.dayIndex}`, data });
-
-  return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      role="tab"
-      id={`${props.listId}-tab-${props.dayIndex}`}
-      aria-selected={props.selected}
-      aria-controls={props.listId}
-      tabIndex={props.selected ? 0 : -1}
-      className={`sp-tab${isOver && dragging ? ' is-over' : ''}`}
-      title={props.label}
-      onClick={props.onSelect}
-    >
-      <span className="sp-tab-label">
-        יום {props.dayIndex + 1}
-        <span className="sp-tab-count" aria-hidden="true">
-          {props.count}
-        </span>
-      </span>
-      <span className="sp-tab-date">{props.date}</span>
-      <span className="sr-only">, {activitiesText(props.count)}</span>
-    </button>
-  );
-}
-
-function DayList(props: {
-  id: string;
-  dayIndex: number;
-  list: ScheduleEntry[];
-  counts: number[];
-  tripId: string;
-  onOpen: (place: Place, item: ScheduleEntry) => void;
-}) {
-  const { dragging } = useSchedule();
-  const data: DropData = { kind: 'list', dayIndex: props.dayIndex };
-  const { setNodeRef, isOver } = useDroppable({ id: `list:${props.dayIndex}`, data });
-  const ids = props.list.map((item) => `item:${entryKey(item)}`);
-
-  return (
-    <div
-      ref={setNodeRef}
-      id={props.id}
-      role="tabpanel"
-      aria-labelledby={`${props.id}-tab-${props.dayIndex}`}
-      className={`sp-drop${dragging ? ' is-dragging' : ''}${isOver && dragging ? ' is-over' : ''}`}
-    >
-      {props.list.length === 0 ? (
-        <p className="sp-empty">
-          גררו לכאן אטרקציות מהבנק או לחצו הוסף ליום. אפשר גם להוסיף בלוקים כמו מנוחה או הגעה מהשדה.{' '}
-          {BUILD_TEXTS.emptyHint}
-        </p>
-      ) : (
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          <ol className="sp-list">
-            {props.list.map((item, index) => (
-              <ScheduleRow
-                key={entryKey(item)}
-                item={item}
-                position={index + 1}
-                counts={props.counts}
-                tripId={props.tripId}
-                onOpen={props.onOpen}
-              />
-            ))}
-          </ol>
-        </SortableContext>
-      )}
-    </div>
-  );
-}
-
-function ScheduleRow(props: {
-  item: ScheduleEntry;
-  position: number;
-  counts: number[];
-  tripId: string;
-  onOpen: (place: Place, item: ScheduleEntry) => void;
-}) {
-  const { item } = props;
-  const schedule = useSchedule();
-  // Hours only from place windows already opened in this visit (never a new request).
-  const periods = useSyncExternalStore(subscribeKnownPeriods, () =>
-    item.kind === 'place' ? knownPlacePeriods(props.tripId, item.placeId) : undefined,
-  );
-  const closedThen = isClosedAtItem(periods, schedule.days[item.dayIndex]?.iso, item.time);
-  const key = entryKey(item);
-  const place = item.kind === 'place' ? schedule.places.get(item.placeId) : undefined;
-  const missing = item.kind === 'place' ? schedule.missing.get(item.placeId) : undefined;
-  const name =
-    item.kind === 'block'
-      ? blockTitle(item)
-      : (place?.name ?? (missing === 'unavailable' ? MISSING_PLACE_TEXTS.unavailable : 'פעילות'));
-  const data: DragData = { kind: 'item', key, dayIndex: item.dayIndex };
-  const {
-    setNodeRef,
-    setActivatorNodeRef,
-    attributes,
-    listeners,
-    transform,
-    transition,
-    isDragging,
-    isOver,
-  } = useSortable({ id: `item:${key}`, data: { ...data } as DragData & DropData });
-  const [noteOpen, setNoteOpen] = useState(Boolean(item.note));
-  const [timeOpen, setTimeOpen] = useState(false);
-  const noteId = useId();
-  // A card dragged from the bank onto this row goes in before it.
-  const showDropLine = isOver && schedule.dragging?.kind === 'bank';
-  // Picked on the day map: highlighted and brought into view.
-  const mapFocus = useDayMapFocus();
-  const mapPicked = mapFocus?.from === 'map' && mapFocus.key === key;
-  const rowRef = useRef<HTMLLIElement | null>(null);
-  useEffect(() => {
-    if (mapPicked) rowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [mapPicked, mapFocus?.seq]);
-
-  return (
-    <li
-      ref={(element) => {
-        setNodeRef(element);
-        rowRef.current = element;
-      }}
-      className={`sp-row${item.kind === 'block' ? ' sp-row-block' : ''}${isDragging ? ' is-dragging' : ''}${showDropLine ? ' is-drop-target' : ''}${mapPicked ? ' is-map-picked' : ''}`}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-    >
-      <div className="sp-row-main">
-        <button
-          ref={setActivatorNodeRef}
-          type="button"
-          className="sp-handle"
-          {...attributes}
-          {...listeners}
-          aria-label={`גרירה: ${name} (מקום ${props.position})`}
-        >
-          <GripIcon />
-        </button>
-
-        {item.kind === 'block' ? (
-          <>
-            <span className="sp-block-icon">
-              <BlockIcon type={item.blockType} size={15} />
-            </span>
-            {item.blockType === 'CUSTOM' ? (
-              <EditableTitle title={name} onSave={(title) => schedule.setTitle(key, title)} />
-            ) : (
-              <span className="sp-block-title">{name}</span>
-            )}
-          </>
-        ) : place ? (
-          <>
-            <CategoryDot category={place.category} />
-            <button
-              type="button"
-              className="sp-name"
-              dir="auto"
-              aria-haspopup="dialog"
-              onClick={() => {
-                // The day map (when shown) centers on it.
-                focusDayMapEntry(key, 'panel');
-                props.onOpen(place, item);
-              }}
-            >
-              {place.name}
-            </button>
-            {closedThen && (
-              <span
-                className="sp-closed"
-                role="img"
-                aria-label="סגור בשעה הזו"
-                title="סגור בשעה הזו"
-              >
-                !
-              </span>
-            )}
-            <span className="sp-distance">{formatDistance(place.distanceMeters)}</span>
-          </>
-        ) : missing ? (
-          <span className="sp-missing">{MISSING_PLACE_TEXTS[missing]}</span>
-        ) : (
-          <span className="sp-resolving" role="status">
-            <span className="sr-only">טוען את פרטי המקום…</span>
-            <span className="skeleton skeleton-line" aria-hidden="true" />
-          </span>
-        )}
-
-        <button
-          type="button"
-          className="sp-icon-btn sp-remove"
-          aria-label={`הסר את ${name} מהלוז`}
-          onClick={() => schedule.remove(key)}
-        >
-          <TrashIcon size={16} />
-        </button>
-      </div>
-
-      {/* A place that is gone (or could not load) offers only removing it. */}
-      {!missing && (
-        <div className="sp-row-tools">
-          {timeOpen || item.time ? (
-            <label className="sp-time">
-              <span className="sr-only">שעה ל{name}</span>
-              <input
-                type="time"
-                value={item.time ?? ''}
-                // Focus only when opened by the "הוסף שעה" button.
-                autoFocus={timeOpen && !item.time}
-                onChange={(event) => schedule.setTime(key, event.target.value || undefined)}
-                onBlur={() => setTimeOpen(false)}
-              />
-            </label>
-          ) : (
-            <button type="button" className="sp-chip" onClick={() => setTimeOpen(true)}>
-              הוסף שעה
-            </button>
-          )}
-          <button
-            type="button"
-            className="sp-chip"
-            aria-expanded={noteOpen}
-            aria-controls={noteId}
-            onClick={() => setNoteOpen((open) => !open)}
-          >
-            <NoteIcon size={13} />
-            {item.note ? 'הערה' : 'הוסף הערה'}
-          </button>
-          {schedule.days.length > 1 && (
-            <DayMenu
-              className="sp-chip"
-              ariaLabel={`העבר את ${name} ליום אחר`}
-              days={schedule.days}
-              counts={props.counts}
-              currentDay={item.dayIndex}
-              onPick={(dayIndex) => schedule.move(key, dayIndex)}
-            >
-              העבר ליום...
-            </DayMenu>
-          )}
-        </div>
-      )}
-
-      {noteOpen && !missing && (
-        <div className="sp-note" id={noteId}>
-          <label className="sr-only" htmlFor={`${noteId}-input`}>
-            הערה ל{name}
-          </label>
-          <input
-            id={`${noteId}-input`}
-            className="field-input sp-note-input"
-            type="text"
-            dir="auto"
-            maxLength={MAX_NOTE_LENGTH}
-            placeholder="למשל: להזמין כרטיסים מראש"
-            value={item.note ?? ''}
-            onChange={(event) => schedule.setNote(key, event.target.value)}
-          />
-          <span className="sp-note-count" aria-hidden="true">
-            {(item.note ?? '').length}/{MAX_NOTE_LENGTH}
-          </span>
-        </div>
-      )}
-    </li>
-  );
-}
-
-/** A custom block's title: a button that turns into an input (Enter saves, Escape cancels). */
-function EditableTitle({ title, onSave }: { title: string; onSave: (title: string) => boolean }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(title);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  function finish(save: boolean) {
-    if (save && draft.trim() && draft.trim() !== title && !onSave(draft)) return;
-    setEditing(false);
-    requestAnimationFrame(() => buttonRef.current?.focus());
-  }
-
-  if (editing) {
-    return (
-      <input
-        className="field-input sp-title-input"
-        type="text"
-        dir="auto"
-        aria-label="שם הבלוק"
-        maxLength={MAX_BLOCK_TITLE_LENGTH}
-        value={draft}
-        autoFocus
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            finish(true);
-          } else if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            finish(false);
-          }
-        }}
-        onBlur={() => finish(true)}
-      />
-    );
-  }
-  return (
-    <button
-      ref={buttonRef}
-      type="button"
-      className="sp-block-title sp-block-title-edit"
-      dir="auto"
-      title="לחצו כדי לשנות את השם"
-      aria-label={`${title}, שינוי השם`}
-      onClick={() => {
-        setDraft(title);
-        setEditing(true);
-      }}
-    >
-      {title}
-    </button>
   );
 }
 
@@ -661,18 +360,5 @@ function BlockButtons() {
       )}
       {blocked && <p className="sp-blocks-limit">{schedule.limitText(blocked)}</p>}
     </div>
-  );
-}
-
-function GripIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      {[6, 12, 18].map((y) => (
-        <g key={y}>
-          <circle cx="9" cy={y} r="1.6" />
-          <circle cx="15" cy={y} r="1.6" />
-        </g>
-      ))}
-    </svg>
   );
 }

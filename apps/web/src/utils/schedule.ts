@@ -3,7 +3,7 @@
  * An entry holds only what the server stores: a place id, or a block of the user's own
  * (arrival, rest, nap, custom title), plus the user's choices (day, order, time, note).
  */
-import { type BlockType, cleanBlockTitle, isBlockType } from './blocks.ts';
+import { type BlockType, blockTitle, cleanBlockTitle, isBlockType } from './blocks.ts';
 
 export const MAX_SCHEDULE_ITEMS = 60;
 export const MAX_ITEMS_PER_DAY = 15;
@@ -361,6 +361,16 @@ export const MISSING_PLACE_TEXTS = {
   unavailable: 'המקום כבר לא זמין',
   failed: 'לא הצלחנו לטעון את המקום כרגע, נסו שוב מאוחר יותר',
 } as const;
+
+/** A readable name for an entry: the place's, a block's title, or a neutral word. */
+export function entryName(
+  item: ScheduleEntry,
+  place: { name: string } | undefined,
+  missing: keyof typeof MISSING_PLACE_TEXTS | undefined,
+): string {
+  if (item.kind === 'block') return blockTitle(item);
+  return place?.name ?? (missing === 'unavailable' ? MISSING_PLACE_TEXTS.unavailable : 'פעילות');
+}
 
 /**
  * A resolve answer without a place. `unavailable` (Google says the place is gone or it

@@ -1,0 +1,95 @@
+import { useDroppable } from '@dnd-kit/core';
+import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { activitiesText } from './labels';
+import { type DropData, useSchedule } from './schedule-context';
+
+/** One chip per day in a sideways row (each one a drop target). Arrows move between days. */
+export function DaySelector({ counts, listId }: { counts: number[]; listId: string }) {
+  const { days, activeDay, setActiveDay } = useSchedule();
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  // Keep the selected day in view when the row scrolls (no page scroll otherwise).
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    row
+      .querySelectorAll<HTMLElement>('[role="tab"]')
+      [activeDay]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeDay, days.length]);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // RTL: the next day is to the left.
+    const step = event.key === 'ArrowLeft' ? 1 : event.key === 'ArrowRight' ? -1 : 0;
+    let next = activeDay + step;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = days.length - 1;
+    else if (step === 0) return;
+    event.preventDefault();
+    next = (next + days.length) % days.length;
+    setActiveDay(next);
+    rowRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  }
+
+  return (
+    <div
+      ref={rowRef}
+      className="sp-tabs"
+      role="tablist"
+      aria-label="ימי הטיול"
+      onKeyDown={handleKeyDown}
+    >
+      {days.map((day) => (
+        <DayChip
+          key={day.index}
+          dayIndex={day.index}
+          label={day.label}
+          date={day.date}
+          count={counts[day.index] ?? 0}
+          selected={day.index === activeDay}
+          listId={listId}
+          onSelect={() => setActiveDay(day.index)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function DayChip(props: {
+  dayIndex: number;
+  label: string;
+  date: string;
+  count: number;
+  selected: boolean;
+  listId: string;
+  onSelect: () => void;
+}) {
+  const { dragging } = useSchedule();
+  const data: DropData = { kind: 'day', dayIndex: props.dayIndex };
+  const { setNodeRef, isOver } = useDroppable({ id: `day:${props.dayIndex}`, data });
+
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      role="tab"
+      id={`${props.listId}-tab-${props.dayIndex}`}
+      aria-selected={props.selected}
+      aria-controls={props.listId}
+      tabIndex={props.selected ? 0 : -1}
+      className={`sp-tab${isOver && dragging ? ' is-over' : ''}`}
+      title={props.label}
+      onClick={props.onSelect}
+    >
+      <span className="sp-tab-label">
+        יום {props.dayIndex + 1}
+        {props.count > 0 && (
+          <span className="sp-tab-count" aria-hidden="true">
+            · {props.count}
+          </span>
+        )}
+      </span>
+      <span className="sp-tab-date">{props.date}</span>
+      <span className="sr-only">, {activitiesText(props.count)}</span>
+    </button>
+  );
+}

@@ -170,6 +170,8 @@ export function ScheduleButton({ place, className = '' }: { place: Place; classN
       days={schedule.days}
       counts={dayCounts(schedule.items, schedule.days.length)}
       disabled={state.disabled}
+      // The day open in the schedule comes first ("הוסף תחנה ליום" leads here).
+      focusDay={schedule.activeDay}
       onPick={(dayIndex) => schedule.add(place, dayIndex)}
     >
       <PlusIcon size={14} />

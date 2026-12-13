@@ -251,11 +251,9 @@
 }
 
 .sp-icon-btn:focus-visible,
-.sp-tab:focus-visible,
 .sp-handle:focus-visible,
-.sp-name:focus-visible,
-.sp-chip:focus-visible,
 .sp-retry:focus-visible,
+.sp-block-btn:focus-visible,
 .day-menu-item:focus-visible {
   outline: var(--focus-outline);
   outline-offset: 2px;
@@ -304,96 +302,6 @@
   color: var(--color-error);
 }
 
-/* Day tabs: one row that scrolls sideways. */
-.sp-tabs {
-  display: flex;
-  gap: 6px;
-  padding: var(--space-1) 2px var(--space-2);
-  overflow-x: auto;
-  scrollbar-width: thin;
-  flex-shrink: 0;
-}
-
-.sp-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  min-height: 40px;
-  padding: var(--space-1) 12px;
-  font: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid #d4d4d8;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.sp-tab:hover {
-  border-color: var(--color-ink);
-}
-
-.sp-tab[aria-selected='true'] {
-  color: var(--color-accent-contrast);
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-.sp-tab.is-over {
-  border-color: var(--color-ink);
-  box-shadow: 0 0 0 2px var(--color-ink);
-  background: var(--color-hover);
-  color: var(--color-ink);
-}
-
-.sp-tab-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  background: transparent;
-  border-radius: var(--radius-pill);
-}
-
-.sp-tab[aria-selected='true'] .sp-tab-count {
-  color: rgba(255, 255, 255, 0.78);
-  background: transparent;
-}
-
-.sp-tab-skeleton {
-  width: 92px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: var(--radius-pill);
-}
-
-.sp-day-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: 36px;
-}
-
-.sp-day-title {
-  margin: 0;
-  font-size: var(--font-size-md);
-}
-
-.sp-sort {
-  min-height: 32px;
-}
-
 /* The day's list: also the drop area for cards. */
 .sp-drop {
   min-height: 120px;
@@ -431,63 +339,6 @@
   border-color: transparent;
 }
 
-.sp-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sp-row {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-/* Picked on the day map. */
-.sp-row.is-map-picked {
-  border-color: var(--color-ink);
-  box-shadow: 0 0 0 2px var(--color-ink);
-}
-
-.sp-row.is-dragging {
-  opacity: 0.4;
-}
-
-/* Where a card from the bank will go (before this row). */
-.sp-row.is-drop-target::before {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: -6px;
-  height: 3px;
-  background: var(--color-accent);
-  border-radius: var(--radius-pill);
-}
-
-.sp-row-skeleton {
-  min-height: 52px;
-  justify-content: center;
-}
-
-.sp-row-main {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.sp-row-main .bank-dot {
-  margin: 0;
-}
-
 .sp-handle {
   display: inline-grid;
   place-items: center;
@@ -506,34 +357,6 @@
 .sp-handle:hover {
   color: var(--color-accent);
   background: var(--color-accent-soft);
-}
-
-.sp-name {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  font: inherit;
-  font-weight: 700;
-  text-align: start;
-  color: var(--color-ink);
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sp-name:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-
-.sp-distance {
-  flex-shrink: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
 }
 
 .sp-closed {
@@ -565,78 +388,6 @@
 .sp-resolving .skeleton-line {
   display: block;
   width: 70%;
-}
-
-.sp-remove {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-}
-
-.sp-remove:hover {
-  color: var(--color-error);
-  background: var(--color-error-soft);
-}
-
-.sp-row-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  padding-inline-start: 30px;
-}
-
-.sp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 2px var(--space-2);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-  background: var(--color-bg-tint);
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.sp-chip:hover,
-.sp-chip[aria-expanded='true'] {
-  color: var(--color-accent-hover);
-  background: var(--color-accent-soft);
-}
-
-.sp-time input {
-  min-height: 28px;
-  padding: 0 var(--space-2);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-accent-hover);
-  background: var(--color-accent-soft);
-  border: 1px solid var(--color-accent-soft-strong);
-  border-radius: var(--radius-pill);
-}
-
-.sp-time input:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: 1px;
-}
-
-.sp-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-inline-start: 36px;
-}
-
-.sp-note-input {
-  flex: 1;
-  min-width: 0;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--font-size-sm);
 }
 
 .sp-note-count {
@@ -886,13 +637,6 @@
 
 /* ---------- Blocks (arrival, rest, nap, custom) ---------- */
 
-/* The user's own time, not a place: light gray, a dashed line, a round outlined icon. */
-.sp-row-block {
-  background: #f4f4f5;
-  border: 1px dashed #a1a1aa;
-  box-shadow: none;
-}
-
 .sp-block-icon {
   display: inline-grid;
   place-items: center;
@@ -908,45 +652,6 @@
 .sp-overlay .sp-block-icon {
   width: 22px;
   height: 22px;
-}
-
-.sp-block-title {
-  flex: 1;
-  min-width: 0;
-  font-weight: 700;
-  color: var(--color-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sp-block-title-edit {
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  text-align: start;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: text;
-}
-
-.sp-block-title-edit:hover {
-  text-decoration: underline dashed;
-}
-
-.sp-block-title-edit:focus-visible,
-.sp-block-btn:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: 2px;
-}
-
-.sp-title-input {
-  flex: 1;
-  min-width: 0;
-  padding: 2px var(--space-2);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
 }
 
 /* The "add a block" pills under the day's list. */
@@ -1016,27 +721,14 @@
   color: var(--color-text-muted);
 }
 
-/* Compact controls keep a 40px tap area (an invisible extension around them). */
-.sp-chip,
-.sp-remove,
-.sp-handle,
-.sp-time {
+/* The drag handle keeps a 40px tap area (an invisible extension around it). */
+.sp-handle {
   position: relative;
 }
 
-.sp-chip::after,
-.sp-remove::after,
 .sp-handle::after {
   content: '';
   position: absolute;
-  inset: -6px -2px;
-}
-
-.sp-remove::after {
-  inset: -4px;
-}
-
-.sp-handle::after {
   inset: -2px -6px;
 }
 
@@ -1050,85 +742,9 @@
   align-self: center;
 }
 
-/* ---------- Compact day tabs (4.4c) ---------- */
-
-/* Up to 4 days: equal widths, no scrolling. */
-.sp-tabs.is-fit {
-  display: grid;
-  grid-template-columns: repeat(var(--days, 1), minmax(0, 1fr));
-  overflow: visible;
-}
-
-/* More days: a sideways row with a fade at the far end as a hint. */
-.sp-tabs.is-scrolling {
-  scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 32px);
-  mask-image: linear-gradient(to left, transparent 0, #000 32px);
-}
-
-.sp-tabs.is-scrolling::-webkit-scrollbar {
-  display: none;
-}
-
-.sp-tabs.is-scrolling .sp-tab {
-  min-width: 74px;
-}
-
-.sp-tab {
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  min-height: 48px;
-  padding: 4px 6px;
-  line-height: 1.2;
-  border-radius: var(--radius-md);
-}
-
-.sp-tab-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-}
-
-.sp-tab-date {
-  font-size: 0.6875rem;
-  font-weight: 500;
-  color: var(--color-text-muted);
-}
-
-.sp-tab[aria-selected='true'] .sp-tab-date {
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.sp-tab-count {
-  min-width: 0;
-  height: auto;
-  padding: 0;
-  font-size: 0.6875rem;
-}
-
-.sp-tab-skeleton {
-  width: 74px;
-  height: 48px;
-  border-radius: var(--radius-md);
-}
-
 /* ---------- "בנה לי לוז" (6.3) ---------- */
 
-/*
- * The day tabs stay at the top of the scrolling body (the list scrolls under them), and
- * the build area above the body never shrinks into it: neither covers the other.
- */
-.sp-body > .sp-tabs {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--color-surface);
-}
-
+/* The build area above the body never shrinks into it. */
 .sp-build {
   flex-shrink: 0;
   display: flex;

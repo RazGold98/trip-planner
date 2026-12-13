@@ -318,7 +318,7 @@ export function AttractionsBank({ token, tripId }: Props) {
   return (
     <section className="card bank" aria-labelledby="bank-title">
       <div className="bank-header">
-        <h2 id="bank-title" className="bank-title">
+        <h2 id="bank-title" className="bank-title" tabIndex={-1}>
           בנק אטרקציות
         </h2>
         <div className="bank-controls">

@@ -23,6 +23,8 @@ type Props = {
   counts: number[];
   /** A day that cannot be picked (the item's current day). */
   currentDay?: number;
+  /** The day focused first when the list opens (the schedule's selected day). */
+  focusDay?: number;
   disabled?: boolean;
   onPick: (dayIndex: number) => void;
 };
@@ -39,6 +41,7 @@ export function DayMenu({
   days,
   counts,
   currentDay,
+  focusDay,
   disabled,
   onPick,
 }: Props) {
@@ -62,7 +65,13 @@ export function DayMenu({
     const left = Math.min(Math.max(margin, rect.right - width), window.innerWidth - width - margin);
     menu.style.top = `${top}px`;
     menu.style.left = `${left}px`;
-    menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    const preferred =
+      focusDay === undefined
+        ? null
+        : menu.querySelector<HTMLButtonElement>(`[data-day="${focusDay}"]:not(:disabled)`);
+    (preferred ?? menu.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
+    // Only when the list opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
@@ -153,7 +162,8 @@ export function DayMenu({
                   <button
                     type="button"
                     role="menuitem"
-                    className="day-menu-item"
+                    data-day={day.index}
+                    className={`day-menu-item${day.index === focusDay ? ' is-selected-day' : ''}`}
                     disabled={full || current}
                     onClick={() => {
                       closeAndFocus();

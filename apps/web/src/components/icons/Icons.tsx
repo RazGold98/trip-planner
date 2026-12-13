@@ -337,3 +337,56 @@ export function ZzzIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A clock (an entry's time). */
+export function ClockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Icon>
+  );
+}
+
+/** An "i" in a circle (place details). */
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5M12 7.8v.2" />
+    </Icon>
+  );
+}
+
+/** A cup (cafes). */
+export function CoffeeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5Z" />
+      <path d="M15.5 10.5h1.5a2.5 2.5 0 0 1 0 5h-1.8" />
+      <path d="M8.5 3.5v2.5M12 3.5v2.5" />
+    </Icon>
+  );
+}
+
+/** Six dots: a drag handle (filled, unlike the line icons). */
+export function GripIcon({ size = 16, ...rest }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      {...rest}
+    >
+      {[6, 12, 18].map((y) => (
+        <g key={y}>
+          <circle cx="9" cy={y} r="1.6" />
+          <circle cx="15" cy={y} r="1.6" />
+        </g>
+      ))}
+    </svg>
+  );
+}
