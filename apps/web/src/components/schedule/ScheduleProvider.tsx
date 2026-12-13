@@ -85,7 +85,7 @@ import {
   ScheduleContext,
   type ScheduleContextValue,
 } from './schedule-context';
-import { REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
+import { NARROW_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
 import './Schedule.css';
 import './Timeline.css';
 
@@ -174,6 +174,7 @@ export function ScheduleProvider({
     [trip.startDate, trip.endDate],
   );
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
+  const narrow = useMediaQuery(NARROW_QUERY);
 
   const [status, setStatus] = useState<ScheduleContextValue['status']>('loading');
   const [loadKey, setLoadKey] = useState(0);
@@ -666,7 +667,8 @@ export function ScheduleProvider({
 
   const sensors = useSensors(
     useSensor(MousePointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    // The phone drags with a long press on the entry itself (about 400ms).
+    useSensor(TouchSensor, { activationConstraint: { delay: narrow ? 400 : 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 

@@ -54,6 +54,18 @@ export function dayMarkers(
   return markers;
 }
 
+/**
+ * The number each located place carries on the day map, by entry key: the timeline shows
+ * the same number next to the stop. Blocks and places without a position have none.
+ */
+export function dayNumbers(
+  items: readonly ScheduleEntry[],
+  dayIndex: number,
+  places: ReadonlyMap<string, MapPlace>,
+): Map<string, number> {
+  return new Map(dayMarkers(items, dayIndex, places).map((marker) => [marker.key, marker.number]));
+}
+
 export type Bounds = { south: number; west: number; north: number; east: number };
 
 /** The smallest box around the points (invalid ones skipped); null when there are none. */

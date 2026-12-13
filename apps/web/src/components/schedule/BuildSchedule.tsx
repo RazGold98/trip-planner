@@ -11,10 +11,11 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * "בנה לי לוז" at the top of the schedule panel: asks first when the schedule has items,
  * builds on the server (nothing saved there), applies the result through the normal save,
  * then offers "בטל" and "הגרל שוב" in a bar for 15 seconds or until the next edit.
- * The state and the steps live in ScheduleProvider (they go on while the panel is closed);
+ * On the phone the button is shown only on an empty day (showButton); the bar, the
+ * messages and the question stay. The state and the steps live in ScheduleProvider (they go on while the panel is closed);
  * this shows them. The bar's 15 seconds count only while it is on screen.
  */
-export function BuildSchedule() {
+export function BuildSchedule({ showButton = true }: { showButton?: boolean }) {
   const schedule = useSchedule();
   const { build: state, buildDispatch: dispatch, buildButtonRef, registerBuildView } = schedule;
   const barRef = useRef<HTMLDivElement>(null);
@@ -43,22 +44,24 @@ export function BuildSchedule() {
   const ready = schedule.status === 'ready' && schedule.days.length > 0;
 
   return (
-    <div className="sp-build">
-      <button
-        ref={buildButtonRef}
-        type="button"
-        className="btn btn-primary sp-build-btn"
-        disabled={!ready || busy}
-        aria-busy={state.phase === 'building'}
-        onClick={() => dispatch({ type: 'CLICK', hasItems: schedule.items.length > 0 })}
-      >
-        {state.phase === 'building' ? (
-          <span className="sp-build-spinner" aria-hidden="true" />
-        ) : (
-          <SparklesIcon size={17} />
-        )}
-        {buildButtonLabel(state)}
-      </button>
+    <div className={`sp-build${showButton ? '' : ' is-quiet'}`}>
+      {showButton && (
+        <button
+          ref={buildButtonRef}
+          type="button"
+          className="btn btn-primary sp-build-btn"
+          disabled={!ready || busy}
+          aria-busy={state.phase === 'building'}
+          onClick={() => dispatch({ type: 'CLICK', hasItems: schedule.items.length > 0 })}
+        >
+          {state.phase === 'building' ? (
+            <span className="sp-build-spinner" aria-hidden="true" />
+          ) : (
+            <SparklesIcon size={17} />
+          )}
+          {buildButtonLabel(state)}
+        </button>
+      )}
 
       {state.bar && (
         <div ref={barRef} className="sp-build-bar" role="group" aria-label={BUILD_TEXTS.built}>

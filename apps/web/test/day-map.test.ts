@@ -8,6 +8,7 @@ import {
 import {
   boundsOf,
   dayMarkers,
+  dayNumbers,
   isDayMapShown,
   isSinglePoint,
   markerCardTarget,
@@ -76,6 +77,38 @@ describe('day map markers', () => {
   it('is empty for a day with no located places', () => {
     assert.deepEqual(dayMarkers([block('nap', 0, 0)], 0, places), []);
     assert.deepEqual(dayMarkers([], 3, places), []);
+  });
+});
+
+describe('shared stop numbers (timeline and map)', () => {
+  it('gives each located place the same number as its map pin, keyed by entry', () => {
+    const items = [
+      block('arrival', 0, 0),
+      place('b', 0, 2, '12:00'),
+      place('a', 0, 1, '09:00'),
+      place('unknown', 0, 3),
+      place('c', 0, 4),
+      place('a2', 1, 0),
+    ];
+    const numbers = dayNumbers(items, 0, places);
+    assert.deepEqual(
+      [...numbers],
+      [
+        ['place:a', 1],
+        ['place:b', 2],
+        ['place:c', 3],
+      ],
+    );
+    for (const marker of dayMarkers(items, 0, places)) {
+      assert.equal(numbers.get(marker.key), marker.number);
+    }
+  });
+
+  it('blocks and places without a position have no number', () => {
+    const numbers = dayNumbers([block('rest', 0, 0), place('bad', 0, 1)], 0, places);
+    assert.equal(numbers.get('block:rest'), undefined);
+    assert.equal(numbers.get('place:bad'), undefined);
+    assert.equal(numbers.size, 0);
   });
 });
 

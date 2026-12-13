@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { type TouchEventHandler, useEffect, useRef, useSyncExternalStore } from 'react';
 import { knownPlacePeriods, subscribeKnownPeriods } from '../../api/place-details';
 import type { Place } from '../../api/trips';
 import { interestLabel, restaurantSubcategoryLabel } from '../../i18n/trip-labels';
@@ -30,6 +30,10 @@ type Props = {
   /** A phase label ("בוקר", "ערב"...) starts at this entry. */
   phase?: DayPhase;
   status?: EntryStatus;
+  /** The stop's number on the day map (located places only). */
+  number?: number;
+  /** The phone: a long press (about 400ms) on the entry starts dragging it. */
+  longPress?: boolean;
   /** Opens the entry's actions (the button is where focus returns). */
   onOpen: (key: string, trigger: HTMLButtonElement) => void;
 };
@@ -52,6 +56,8 @@ export function TimelineEntry({
   editing,
   phase,
   status = 'planned',
+  number,
+  longPress = false,
   onOpen,
 }: Props) {
   const schedule = useSchedule();
@@ -78,8 +84,16 @@ export function TimelineEntry({
     id: `item:${key}`,
     data: { ...data } as DragData & DropData,
     // Outside edit mode an entry is not dragged, but bank cards still drop onto it.
-    disabled: { draggable: !editing, droppable: false },
+    disabled: { draggable: !editing && !longPress, droppable: false },
   });
+  // A long-press drag that ends where it started must not also open the actions.
+  const draggedAt = useRef(0);
+  useEffect(() => {
+    if (!isDragging) return;
+    return () => {
+      draggedAt.current = Date.now();
+    };
+  }, [isDragging]);
   // A card dragged from the bank onto this entry goes in before it.
   const showDropLine = isOver && schedule.dragging?.kind === 'bank';
   // Picked on the day map: highlighted and brought into view.
@@ -118,7 +132,9 @@ export function TimelineEntry({
           {item.time ?? ''}
         </span>
         <span className="tl-rail" aria-hidden="true">
-          <span className={`tl-marker tl-marker-${group}`} />
+          <span className={`tl-marker tl-marker-${group}${number ? ' has-number' : ''}`}>
+            {number}
+          </span>
         </span>
 
         <button
@@ -126,7 +142,16 @@ export function TimelineEntry({
           className="tl-main"
           aria-haspopup="dialog"
           aria-label={`${name}${item.time ? `, ${item.time}` : ''}. פעולות`}
-          onClick={(event) => onOpen(key, event.currentTarget)}
+          onClick={(event) => {
+            if (Date.now() - draggedAt.current < 500) return;
+            onOpen(key, event.currentTarget);
+          }}
+          // Touch only: a mouse still drags with the handle in edit mode.
+          onTouchStart={
+            longPress && !editing
+              ? (listeners?.onTouchStart as TouchEventHandler<HTMLButtonElement> | undefined)
+              : undefined
+          }
         >
           {item.kind === 'block' ? (
             <>

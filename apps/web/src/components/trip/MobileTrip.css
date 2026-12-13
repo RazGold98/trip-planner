@@ -25,7 +25,7 @@
   display: flex;
   align-items: flex-end;
   gap: var(--space-3);
-  min-height: 118px;
+  min-height: calc(118px + env(safe-area-inset-top));
   padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-4) var(--space-3);
   color: #ffffff;
   background: var(--color-ink);
@@ -71,20 +71,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Back (right in RTL) and ⋯ (left) in the top corners. */
+/* Back (right in RTL), the title, then ⋯ (left), on one row at the bottom. */
 .mt-back,
 .mt-header-more {
-  position: absolute;
-  top: calc(var(--space-3) + env(safe-area-inset-top));
+  position: relative;
   z-index: 2;
-}
-
-.mt-back {
-  inset-inline-start: var(--space-3);
-}
-
-.mt-header-more {
-  inset-inline-end: var(--space-3);
+  flex-shrink: 0;
+  align-self: center;
 }
 
 .mt-header-btn {
@@ -190,4 +183,168 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* ---------- The "לוז" tab ---------- */
+
+.mt-panel-schedule {
+  padding-top: 0;
+}
+
+/* Only the day chips stay at the top; the summary scrolls away. */
+.sp.is-tab .sp-body {
+  overflow: visible;
+  padding: 0;
+  gap: var(--space-3);
+}
+
+.sp.is-tab .sp-day-head {
+  display: contents;
+}
+
+.sp.is-tab .sp-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  background: var(--color-bg);
+}
+
+.sp.is-tab .sp-build {
+  margin: 0 0 var(--space-2);
+}
+
+.sp-build.is-quiet:empty {
+  display: none;
+}
+
+.sp.is-tab .sp-footer {
+  padding-inline: 0;
+  border-top: none;
+}
+
+/* Names wrap to two lines instead of cutting off. */
+.sp.is-tab .tl-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A long press drags the entry: no text selection or system menu under the finger. */
+.sp.is-tab .tl-main {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The stop's number, as on its map pin. */
+.tl-marker.has-number {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp.is-tab .tl-add {
+  color: var(--color-brand-accent);
+  font-weight: 700;
+}
+
+.sp.is-tab .tl-add-icon {
+  border: 1.5px solid currentColor;
+}
+
+/* ---------- Empty day ---------- */
+
+.sp-empty-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-2) var(--space-4);
+  text-align: center;
+}
+
+.sp-empty-day-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  color: var(--color-brand-accent);
+  background: var(--color-brand-accent-soft);
+  border-radius: var(--radius-lg);
+}
+
+.sp-empty-day-title {
+  margin: 0;
+  font-size: var(--font-size-section);
+  font-weight: 800;
+}
+
+.sp-empty-day-text {
+  max-width: 34ch;
+  margin: 0;
+  font-size: var(--font-size-body);
+  color: var(--color-text-muted);
+}
+
+.sp-empty-day .sp-build {
+  align-self: stretch;
+  margin: var(--space-2) 0 0;
+}
+
+.sp-empty-day .sp-build-btn.btn,
+.sp-empty-day-pick.btn {
+  width: 100%;
+  min-height: 52px;
+  justify-content: center;
+}
+
+.sp-empty-day-pick.btn {
+  align-self: stretch;
+}
+
+.sp-empty-day-blocks {
+  margin: 0;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
+
+.sp-empty-day-block {
+  min-height: 44px;
+  padding: 0 2px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-brand-accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.sp-empty-day-block:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sp-empty-day-block:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* ---------- Actions sheet on the phone ---------- */
+
+.tl-sheet.is-bottom .tl-sheet-action {
+  min-height: 48px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
 }

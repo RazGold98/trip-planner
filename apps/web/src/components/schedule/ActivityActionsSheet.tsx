@@ -4,13 +4,26 @@ import type { Place } from '../../api/trips';
 import { MAX_BLOCK_TITLE_LENGTH } from '../../utils/blocks';
 import { dayCounts, entryKey, entryName, MAX_NOTE_LENGTH } from '../../utils/schedule';
 import { REMOVE_CONFIRM_MS, REMOVE_CONFIRM_TEXTS } from '../../utils/schedule-button';
-import { CalendarIcon, CloseIcon, InfoIcon, MapPinIcon, TrashIcon } from '../icons/Icons';
+import { isLatLng } from '../../utils/day-map';
+import {
+  CalendarIcon,
+  CloseIcon,
+  InfoIcon,
+  MapPinIcon,
+  NavigateIcon,
+  TrashIcon,
+} from '../icons/Icons';
 import { DayMenu } from './DayMenu';
 import { dispatchRemoveConfirm, useRemoveConfirm } from './remove-confirm-store';
 import { useSchedule } from './schedule-context';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Directions to a place by its position, in Google Maps (a new tab; no API call). */
+function navigateUrl(point: { lat: number; lng: number }): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}`;
+}
 
 type Props = {
   /** The entry's key ("place:<id>" / "block:<itemId>"). */
@@ -289,6 +302,18 @@ export function ActivityActionsSheet({
             <MapPinIcon size={16} />
             הצג במפה
           </button>
+        )}
+        {narrow && place && isLatLng(place) && (
+          <a
+            className="tl-sheet-action"
+            href={navigateUrl(place)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <NavigateIcon size={16} />
+            נווט עם Google Maps
+            <span className="sr-only"> (נפתח בחלון חדש)</span>
+          </a>
         )}
 
         {confirming ? (

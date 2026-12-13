@@ -1,6 +1,6 @@
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { BUILD_TEXTS } from '../../utils/build-schedule';
 import { phaseStarts } from '../../utils/day-summary';
 import { entryKey, type ScheduleEntry } from '../../utils/schedule';
@@ -18,6 +18,14 @@ type Props = {
   /** "הוסף תחנה ליום": takes the user to the attractions bank. */
   onAddStop: () => void;
   addStopRef?: Ref<HTMLButtonElement>;
+  /** "הוסף תחנה ליום 3" on the phone. */
+  addLabel?: string;
+  /** The map's numbers by entry key, shown on the rail (the phone). */
+  numbers?: ReadonlyMap<string, number>;
+  /** The phone: long press drags an entry. */
+  longPress?: boolean;
+  /** Shown instead of the hint for an empty day; then there is no add button either. */
+  empty?: ReactNode;
 };
 
 /** The selected day as one continuous timeline (also the drop area for bank cards). */
@@ -30,6 +38,10 @@ export function ItineraryTimeline({
   onOpen,
   onAddStop,
   addStopRef,
+  addLabel = 'הוסף תחנה ליום',
+  numbers,
+  longPress,
+  empty,
 }: Props) {
   const { dragging } = useSchedule();
   const data: DropData = { kind: 'list', dayIndex };
@@ -46,7 +58,9 @@ export function ItineraryTimeline({
       aria-labelledby={`${id}-tab-${dayIndex}`}
       className={`sp-drop${dragging ? ' is-dragging' : ''}${isOver && dragging ? ' is-over' : ''}`}
     >
-      {list.length === 0 ? (
+      {list.length === 0 && empty ? (
+        empty
+      ) : list.length === 0 ? (
         <p className="sp-empty">
           גררו לכאן מקומות מהבנק, או הוסיפו בלוק כמו מנוחה או הגעה מהשדה. {BUILD_TEXTS.emptyHint}
         </p>
@@ -61,18 +75,22 @@ export function ItineraryTimeline({
                 tripId={tripId}
                 editing={editing}
                 phase={phases.get(index)}
+                number={numbers?.get(entryKey(item))}
+                longPress={longPress}
                 onOpen={onOpen}
               />
             ))}
           </ol>
         </SortableContext>
       )}
-      <button ref={addStopRef} type="button" className="tl-add" onClick={onAddStop}>
-        <span className="tl-add-icon" aria-hidden="true">
-          <PlusIcon size={16} />
-        </span>
-        הוסף תחנה ליום
-      </button>
+      {!(list.length === 0 && empty) && (
+        <button ref={addStopRef} type="button" className="tl-add" onClick={onAddStop}>
+          <span className="tl-add-icon" aria-hidden="true">
+            <PlusIcon size={16} />
+          </span>
+          {addLabel}
+        </button>
+      )}
     </div>
   );
 }

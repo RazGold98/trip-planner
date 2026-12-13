@@ -1,6 +1,7 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { type TouchEvent, useCallback, useId, useMemo, useRef, useState } from 'react';
 import type { Place } from '../../api/trips';
-import { scheduledOf } from '../../utils/day-map';
+import { dayNumbers, scheduledOf } from '../../utils/day-map';
+import { swipeDayStep } from '../../utils/day-swipe';
 import { daySummary, type SummaryEntry } from '../../utils/day-summary';
 import { mapsUrl } from '../../utils/places';
 import {
@@ -12,7 +13,7 @@ import {
 import { dayCounts, dayItems, entryKey, type ScheduleEntry } from '../../utils/schedule';
 import { focusDayMapEntry } from '../daymap/day-map-store';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
-import { CalendarIcon, CloseIcon } from '../icons/Icons';
+import { CalendarIcon, CloseIcon, CompassIcon, SparklesIcon } from '../icons/Icons';
 import { ActivityActionsSheet } from './ActivityActionsSheet';
 import { BlockIcon } from './BlockIcon';
 import { BuildSchedule } from './BuildSchedule';
@@ -80,6 +81,12 @@ export function SchedulePanel({
     );
     return daySummary({ entries, dayIndex: activeDay, dayCount: days.length });
   }, [list, places, activeDay, days.length]);
+  // The phone: each located stop shows its map pin's number.
+  const numbers = useMemo(
+    () => (isTab ? dayNumbers(items, activeDay, places) : undefined),
+    [isTab, items, activeDay, places],
+  );
+  const swipe = useDaySwipe(isTab && !editing);
 
   const actionTrigger = actions?.trigger;
   const closeActions = useCallback(() => {
@@ -143,7 +150,9 @@ export function SchedulePanel({
         </p>
       )}
 
-      {schedule.status === 'ready' && <BuildSchedule />}
+      {schedule.status === 'ready' && (!isTab || list.length > 0) && (
+        <BuildSchedule showButton={!isTab} />
+      )}
 
       {schedule.status === 'loading' && (
         <div className="sp-body" role="status">
@@ -181,7 +190,7 @@ export function SchedulePanel({
       )}
 
       {schedule.status === 'ready' && day && (
-        <div className="sp-body">
+        <div className="sp-body" {...swipe}>
           <div className="sp-day-head">
             <DaySelector counts={counts} listId={listId} />
             <DailyOverview day={day} summary={summary} light={isTab} />
@@ -219,8 +228,12 @@ export function SchedulePanel({
             }}
             onAddStop={addStop}
             addStopRef={addStopRef}
+            addLabel={isTab ? `הוסף תחנה ליום ${activeDay + 1}` : undefined}
+            numbers={numbers}
+            longPress={isTab}
+            empty={isTab ? <EmptyDay onDiscover={() => onTab?.('discover')} /> : undefined}
           />
-          <BlockButtons />
+          {!(isTab && list.length === 0) && <BlockButtons />}
         </div>
       )}
 
@@ -256,6 +269,84 @@ export function SchedulePanel({
           onClose={() => setOpened(null)}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * The phone: a sideways swipe on the day changes it (past a threshold, never during a
+ * drag or over the day chips, which scroll sideways). Listeners are passive: vertical
+ * scroll is never blocked.
+ */
+function useDaySwipe(enabled: boolean) {
+  const { activeDay, setActiveDay, dragging } = useSchedule();
+  const start = useRef<{ x: number; y: number; cancelled: boolean } | null>(null);
+
+  if (!enabled) return {};
+  return {
+    onTouchStart(event: TouchEvent<HTMLElement>) {
+      const target = event.target as Element;
+      const ignore =
+        event.touches.length > 1 || target.closest('.sp-tabs, input, textarea, .sp-custom');
+      const touch = event.touches[0];
+      start.current = ignore ? null : { x: touch.clientX, y: touch.clientY, cancelled: false };
+    },
+    onTouchMove(event: TouchEvent<HTMLElement>) {
+      // A long-press drag (or a second finger) is not a swipe.
+      if (start.current && (dragging || event.touches.length > 1)) start.current.cancelled = true;
+    },
+    onTouchEnd(event: TouchEvent<HTMLElement>) {
+      const from = start.current;
+      start.current = null;
+      if (!from || from.cancelled || dragging) return;
+      const touch = event.changedTouches[0];
+      const step = swipeDayStep(touch.clientX - from.x, touch.clientY - from.y);
+      if (step !== 0) setActiveDay(activeDay + step);
+    },
+    onTouchCancel() {
+      start.current = null;
+    },
+  };
+}
+
+/** The phone's empty day: build a schedule, pick places yourself, or add a block. */
+function EmptyDay({ onDiscover }: { onDiscover: () => void }) {
+  const schedule = useSchedule();
+  const tripEmpty = schedule.items.length === 0;
+  const blocked = Boolean(schedule.addBlocked);
+
+  return (
+    <div className="sp-empty-day">
+      <span className="sp-empty-day-icon" aria-hidden="true">
+        <SparklesIcon size={28} />
+      </span>
+      <p className="sp-empty-day-title">{tripEmpty ? 'הלוז עוד ריק' : 'היום הזה עוד ריק'}</p>
+      <p className="sp-empty-day-text">
+        {tripEmpty
+          ? 'נבנה לך לוז לכל הימים מתוך המקומות שמצאנו ליד המלון. אחר כך משנים מה שרוצים.'
+          : 'אפשר לבנות לוז לכל הטיול, או לבחור מקומות ליום הזה.'}
+      </p>
+      <BuildSchedule />
+      <button type="button" className="btn btn-secondary sp-empty-day-pick" onClick={onDiscover}>
+        <CompassIcon size={18} />
+        אבחר בעצמי
+      </button>
+      <p className="sp-empty-day-blocks">
+        או הוסף בלוק:{' '}
+        {FIXED_BLOCKS.map((type, index) => (
+          <span key={type}>
+            {index > 0 && ' · '}
+            <button
+              type="button"
+              className="sp-empty-day-block"
+              disabled={blocked}
+              onClick={() => schedule.addBlock(type)}
+            >
+              {blockLabel(type)}
+            </button>
+          </span>
+        ))}
+      </p>
     </div>
   );
 }
