@@ -154,11 +154,19 @@ type Props = {
   trip: Trip;
   /** The trip was just created: build a first schedule once the bank has loaded. */
   autoBuild?: boolean;
+  /** The day selected first (0-based), e.g. from the address on a phone. */
+  initialDay?: number;
   children: ReactNode;
 };
 
 /** Loads, edits and autosaves the trip's schedule; hosts drag and drop for the bank and the panel. */
-export function ScheduleProvider({ token, trip, autoBuild = false, children }: Props) {
+export function ScheduleProvider({
+  token,
+  trip,
+  autoBuild = false,
+  initialDay = 0,
+  children,
+}: Props) {
   const { logout } = useAuth();
   const tripId = trip._id;
   const days = useMemo(
@@ -178,7 +186,7 @@ export function ScheduleProvider({ token, trip, autoBuild = false, children }: P
   // The bank's FIRST load only (not the 4-second fallback of bankSettled): usable places,
   // 'failed', or null while loading. Later loads (another radius) do not change it.
   const [firstBank, setFirstBank] = useState<number | 'failed' | null>(null);
-  const [activeDay, setActiveDayState] = useState(0);
+  const [activeDay, setActiveDayState] = useState(initialDay);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [droppedCount, setDroppedCount] = useState(0);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);

@@ -1,0 +1,193 @@
+/* The trip on a phone (≤ 1100px): a compact header, one tab at a time, a bottom tab bar. */
+
+:root {
+  /* The tab bar without the safe area under it (the toast and the pages clear it). */
+  --mt-tabbar-height: 60px;
+}
+
+.trip-page-mobile {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-bg);
+}
+
+.mt {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--mt-tabbar-height) + env(safe-area-inset-bottom));
+}
+
+/* ---------- Compact header ---------- */
+
+.mt-header {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-height: 118px;
+  padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-4) var(--space-3);
+  color: #ffffff;
+  background: var(--color-ink);
+}
+
+.mt-header.has-photo {
+  padding-bottom: calc(var(--space-3) + 18px);
+}
+
+.mt-header .hero-photo::after {
+  background: linear-gradient(
+    to top,
+    rgba(22, 20, 15, 0.8) 0%,
+    rgba(22, 20, 15, 0.4) 55%,
+    rgba(22, 20, 15, 0.2) 100%
+  );
+}
+
+.mt-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.mt-title {
+  margin: 0;
+  font-size: var(--font-size-section);
+  font-weight: 800;
+  line-height: 1.2;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mt-sub {
+  margin: 2px 0 0;
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.84);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Back (right in RTL) and ⋯ (left) in the top corners. */
+.mt-back,
+.mt-header-more {
+  position: absolute;
+  top: calc(var(--space-3) + env(safe-area-inset-top));
+  z-index: 2;
+}
+
+.mt-back {
+  inset-inline-start: var(--space-3);
+}
+
+.mt-header-more {
+  inset-inline-end: var(--space-3);
+}
+
+.mt-header-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+}
+
+/* A 44px tap area around the 36px circle. */
+.mt-header-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.mt-header-btn:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.mt-header-more .more-menu-panel {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.mt-header .photo-credit {
+  bottom: 4px;
+  font-size: 0.625rem;
+}
+
+/* The open ⋯ menu stays above the tab content. */
+.mt-header:has(.more-menu-button[aria-expanded='true']) {
+  z-index: 5;
+}
+
+/* ---------- Tabs ---------- */
+
+.mt-panel {
+  padding: var(--space-4);
+}
+
+.mt-panel[hidden] {
+  display: none;
+}
+
+.mt-panel-schedule .sp {
+  gap: var(--space-3);
+}
+
+/* ---------- Bottom tab bar ---------- */
+
+.mt-tabbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 50;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.mt-tabbar-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: var(--mt-tabbar-height);
+}
+
+.mt-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mt-tab[aria-selected='true'] {
+  font-weight: 700;
+  color: var(--color-brand-accent);
+}
+
+.mt-tab:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -4px;
+  border-radius: var(--radius-md);
+}
+
+.mt-yoni {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

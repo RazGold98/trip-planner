@@ -1,4 +1,4 @@
-import { type UIEvent, useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import type { Place } from '../../api/trips';
 import { scheduledOf } from '../../utils/day-map';
 import { daySummary, type SummaryEntry } from '../../utils/day-summary';
@@ -22,20 +22,23 @@ import { ItineraryTimeline } from './ItineraryTimeline';
 import { TelegramReadyButton } from './TelegramReady';
 import { activitiesText } from './labels';
 import { useSchedule } from './schedule-context';
+import type { TripTab } from '../../utils/trip-tabs';
 import { NARROW_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
 
 type Props = {
   tripId: string;
-  /** Collapse (desktop) or close (mobile drawer). */
-  onHide: () => void;
-  hideLabel: string;
+  /**
+   * 'panel': the desktop side panel (header with collapse, "הטיול מוכן" in the footer).
+   * 'tab': the phone's "לוז" tab (no header; other tabs take the map, bank and bot).
+   */
+  variant?: 'panel' | 'tab';
+  /** Collapse the desktop panel. */
+  onHide?: () => void;
+  hideLabel?: string;
   titleId?: string;
+  /** The phone: go to another tab ("הוסף תחנה ליום" -> גלה, "הצג במפה" -> מפה). */
+  onTab?: (tab: TripTab) => void;
 };
-
-/** The overview folds to one line (phone) once the timeline scrolls past this... */
-const COMPACT_FROM = 40;
-/** ...and opens again near the top (a gap, so it does not flicker). */
-const EXPAND_BELOW = 4;
 
 /** Brings a section of the trip page into view under the sticky header, and focuses it. */
 function reveal(selector: string, focusId: string | undefined, smooth: boolean) {
@@ -46,7 +49,15 @@ function reveal(selector: string, focusId: string | undefined, smooth: boolean) 
 }
 
 /** The schedule: day chips, the day's overview and timeline, and the save status. */
-export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
+export function SchedulePanel({
+  tripId,
+  variant = 'panel',
+  onHide,
+  hideLabel,
+  titleId,
+  onTab,
+}: Props) {
+  const isTab = variant === 'tab';
   const schedule = useSchedule();
   const fallbackTitleId = useId();
   const listId = useId();
@@ -55,7 +66,6 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
   const [opened, setOpened] = useState<{ place: Place; item: ScheduleEntry } | null>(null);
   const [actions, setActions] = useState<{ key: string; trigger: HTMLButtonElement } | null>(null);
   const [editing, setEditing] = useState(false);
-  const [compact, setCompact] = useState(false);
   const addStopRef = useRef<HTMLButtonElement>(null);
   const { days, activeDay, items, places } = schedule;
   const counts = dayCounts(items, days.length);
@@ -79,47 +89,40 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
     requestAnimationFrame(() => (trigger?.isConnected ? trigger : addStopRef.current)?.focus());
   }, [actionTrigger]);
 
-  function handleScroll(event: UIEvent<HTMLDivElement>) {
-    if (!narrow) return;
-    const top = event.currentTarget.scrollTop;
-    if (!compact && top > COMPACT_FROM) setCompact(true);
-    else if (compact && top < EXPAND_BELOW) setCompact(false);
-  }
-
-  /** Phone: the drawer closes first (it covers the page); the day stays selected. */
-  function leaveTo(selector: string, focusId?: string) {
-    if (narrow) {
-      onHide();
-      // After the drawer has returned focus to its button.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => reveal(selector, focusId, !reducedMotion)),
-      );
-    } else {
-      reveal(selector, focusId, !reducedMotion);
-    }
-  }
-
   function showOnMap(key: string) {
     setActions(null);
     focusDayMapEntry(key, 'panel');
-    leaveTo('.day-map');
+    if (isTab) onTab?.('map');
+    else reveal('.day-map', undefined, !reducedMotion);
+  }
+
+  function addStop() {
+    // The selected day stays the target (the bank's day list starts on it).
+    if (isTab) onTab?.('discover');
+    else reveal('.bank', 'bank-title', !reducedMotion);
   }
 
   const showTools = list.length > 1;
 
   return (
-    <div className="sp" dir="rtl">
-      <header className="sp-header">
-        <div>
-          <h2 id={titleId ?? fallbackTitleId} className="sp-title">
-            הלוז שלי
-          </h2>
-          <p className="sp-subtitle">{activitiesText(items.length)}</p>
-        </div>
-        <button type="button" className="sp-icon-btn" aria-label={hideLabel} onClick={onHide}>
-          <CloseIcon size={18} />
-        </button>
-      </header>
+    <div className={`sp${isTab ? ' is-tab' : ''}`} dir="rtl">
+      {isTab ? (
+        <h2 id={titleId ?? fallbackTitleId} className="sr-only">
+          הלוז שלי
+        </h2>
+      ) : (
+        <header className="sp-header">
+          <div>
+            <h2 id={titleId ?? fallbackTitleId} className="sp-title">
+              הלוז שלי
+            </h2>
+            <p className="sp-subtitle">{activitiesText(items.length)}</p>
+          </div>
+          <button type="button" className="sp-icon-btn" aria-label={hideLabel} onClick={onHide}>
+            <CloseIcon size={18} />
+          </button>
+        </header>
+      )}
 
       {schedule.droppedCount > 0 && (
         <p className="sp-notice" role="status">
@@ -178,15 +181,10 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
       )}
 
       {schedule.status === 'ready' && day && (
-        <div className="sp-body" onScroll={handleScroll}>
+        <div className="sp-body">
           <div className="sp-day-head">
             <DaySelector counts={counts} listId={listId} />
-            <DailyOverview
-              day={day}
-              summary={summary}
-              compact={narrow && compact}
-              covered={narrow}
-            />
+            <DailyOverview day={day} summary={summary} light={isTab} />
           </div>
           {showTools && (
             <div className="sp-day-tools">
@@ -219,7 +217,7 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
               focusDayMapEntry(key, 'panel');
               setActions({ key, trigger });
             }}
-            onAddStop={() => leaveTo('.bank', 'bank-title')}
+            onAddStop={addStop}
             addStopRef={addStopRef}
           />
           <BlockButtons />
@@ -228,7 +226,7 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
 
       <footer className="sp-footer">
         <SaveStatus />
-        <TelegramReadyButton tripId={tripId} />
+        {!isTab && <TelegramReadyButton tripId={tripId} />}
       </footer>
 
       {actions && (

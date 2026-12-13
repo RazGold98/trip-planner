@@ -401,3 +401,63 @@ export function MoreIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A list with bullets (the schedule tab). */
+export function ListIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M10 6.5h10M10 12h10M10 17.5h10" />
+      <rect x="3.5" y="4.5" width="4" height="4" rx="1" />
+      <rect x="3.5" y="10" width="4" height="4" rx="1" />
+      <rect x="3.5" y="15.5" width="4" height="4" rx="1" />
+    </Icon>
+  );
+}
+
+/** A folded map (the map tab). */
+export function MapIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m3.5 6.5 5.5-2.5 6 2.5 5.5-2.5v13.5L15 20l-6-2.5-5.5 2.5Z" />
+      <path d="M9 4v13.5M15 6.5V20" />
+    </Icon>
+  );
+}
+
+/** A compass (the discover tab). */
+export function CompassIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m15.5 8.5-2 5-5 2 2-5Z" />
+    </Icon>
+  );
+}
+
+/** An arrow pointing right: "back" in RTL. */
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </Icon>
+  );
+}
+
+/** A navigation arrow (open directions). */
+export function NavigateIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3 19.5 20 12 16.5 4.5 20Z" />
+    </Icon>
+  );
+}
+
+/** Up and down arrows (change the position in the day). */
+export function ReorderIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 4v16M4.5 7.5 8 4l3.5 3.5" />
+      <path d="M16 20V4M12.5 16.5 16 20l3.5-3.5" />
+    </Icon>
+  );
+}

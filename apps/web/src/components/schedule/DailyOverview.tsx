@@ -8,10 +8,8 @@ import { useSchedule } from './schedule-context';
 type Props = {
   day: TripDay;
   summary: DaySummary;
-  /** One line (title and stop count): the phone drawer while the timeline is scrolled. */
-  compact?: boolean;
-  /** The phone drawer covers the page: the hero's photo credit is never on screen then. */
-  covered?: boolean;
+  /** The phone's "לוז" tab: plain text on the page, no dark card or photo (saves height). */
+  light?: boolean;
 };
 
 /**
@@ -34,12 +32,12 @@ function useHeroCreditVisible(enabled: boolean): boolean {
 }
 
 /** The selected day at a glance: date, a short title, one sentence and real stats. */
-export function DailyOverview({ day, summary, compact = false, covered = false }: Props) {
+export function DailyOverview({ day, summary, light = false }: Props) {
   // The same image as the hero: cached for the session, no new request.
-  const image = useDestinationImage(useSchedule().trip);
+  const image = useDestinationImage(useSchedule().trip, !light);
   const [loadedUrl, setLoadedUrl] = useState<string>();
-  const shown = Boolean(image && loadedUrl === image.url);
-  const heroCreditVisible = useHeroCreditVisible(shown && !covered);
+  const shown = Boolean(image && loadedUrl === image.url) && !light;
+  const heroCreditVisible = useHeroCreditVisible(shown);
   const stats = [
     summary.stops > 0 ? stopsText(summary.stops) : undefined,
     summary.span,
@@ -48,10 +46,10 @@ export function DailyOverview({ day, summary, compact = false, covered = false }
 
   return (
     <section
-      className={`sp-overview${compact ? ' is-compact' : ''}${shown ? ' has-photo' : ''}`}
+      className={`sp-overview${light ? ' is-light' : ''}${shown ? ' has-photo' : ''}`}
       aria-label={`סקירה של ${day.label}`}
     >
-      {image && (
+      {image && !light && (
         <img
           className="sp-overview-photo"
           src={image.url}
@@ -60,16 +58,11 @@ export function DailyOverview({ day, summary, compact = false, covered = false }
           onLoad={() => setLoadedUrl(image.url)}
         />
       )}
-      {shown && image && !compact && !heroCreditVisible && <PhotoCredit image={image} />}
-      {!compact && <p className="sp-overview-date">{fullDayDate(day.iso)}</p>}
-      <h3 className="sp-overview-title">
-        {summary.title}
-        {compact && summary.stops > 0 && (
-          <span className="sp-overview-inline-stats"> · {stopsText(summary.stops)}</span>
-        )}
-      </h3>
-      {!compact && <p className="sp-overview-text">{summary.description}</p>}
-      {!compact && stats.length > 0 && (
+      {shown && image && !heroCreditVisible && <PhotoCredit image={image} />}
+      <p className="sp-overview-date">{fullDayDate(day.iso)}</p>
+      <h3 className="sp-overview-title">{summary.title}</h3>
+      {!light && <p className="sp-overview-text">{summary.description}</p>}
+      {stats.length > 0 && (
         <p className="sp-overview-stats" title={stats.join(' · ')}>
           {stats.map((part, index) => (
             // The time span reads left to right; the separator stays on the RTL side.

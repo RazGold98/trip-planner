@@ -7,6 +7,8 @@ import { AppHeader } from '../components/AppHeader';
 import { AttractionsBank } from '../components/AttractionsBank';
 import { ScheduleDock } from '../components/schedule/ScheduleDock';
 import { ScheduleProvider } from '../components/schedule/ScheduleProvider';
+import { NARROW_QUERY, useMediaQuery } from '../components/schedule/useMediaQuery';
+import { MobileTrip } from '../components/trip/MobileTrip';
 import { DayMap } from '../components/daymap/DayMap';
 import { DeleteTripButton } from '../components/DeleteTripButton';
 import { HeroPhoto, PhotoCredit } from '../components/destinations/DestinationPhoto';
@@ -17,7 +19,9 @@ import { MoreMenu } from '../components/MoreMenu';
 import { interestLabel, purposeLabel } from '../i18n/trip-labels';
 import { isJustCreated } from '../utils/build-schedule';
 import { formatTripDate } from '../utils/format';
+import { tripDays } from '../utils/trip-days';
 import { tripLength, tripLengthText } from '../utils/trip-order';
+import { parseTripView } from '../utils/trip-tabs';
 import './TripPage.css';
 import { destinationTitle } from '../utils/destination-form';
 
@@ -69,6 +73,20 @@ function TripView({ id }: { id: string }) {
 
     return () => controller.abort();
   }, [token, id, logout]);
+
+  // Phones: the trip as tabs (its own compact header and a bottom tab bar).
+  const narrow = useMediaQuery(NARROW_QUERY);
+  if (narrow && state.status === 'ready' && token) {
+    const { trip } = state;
+    const { day } = parseTripView(location.search, tripDays(trip.startDate, trip.endDate).length);
+    return (
+      <main className="trip-page-mobile" dir="rtl">
+        <ScheduleProvider token={token} trip={trip} autoBuild={justCreated} initialDay={day}>
+          <MobileTrip trip={trip} token={token} />
+        </ScheduleProvider>
+      </main>
+    );
+  }
 
   return (
     <>

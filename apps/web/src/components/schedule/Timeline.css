@@ -228,16 +228,6 @@
   color: rgba(255, 255, 255, 0.45);
 }
 
-.sp-overview-inline-stats {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.sp-overview.is-compact {
-  padding: var(--space-2) var(--space-3);
-}
-
 .sp-overview-skeleton {
   display: block;
   height: 96px;
@@ -248,6 +238,30 @@
   .sp-overview {
     padding: 10px var(--space-3);
   }
+}
+
+/* The phone's schedule tab: a light summary, no dark card. */
+.sp-overview.is-light {
+  padding: var(--space-1) 2px 0;
+  color: var(--color-text);
+  background: none;
+  border-radius: 0;
+}
+
+.sp-overview.is-light .sp-overview-date {
+  color: var(--color-text-muted);
+}
+
+.sp-overview.is-light .sp-overview-title {
+  font-size: var(--font-size-section);
+}
+
+.sp-overview.is-light .sp-overview-stats {
+  color: var(--color-text-muted);
+}
+
+.sp-overview.is-light .sp-overview-stats > span + span::before {
+  color: var(--color-border-strong);
 }
 
 /* "סדר לפי שעה" and "עריכה": quiet text buttons above the timeline. */

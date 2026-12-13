@@ -326,6 +326,23 @@
   border-radius: var(--radius-lg);
 }
 
+/* Phones and tablets: "טיול חדש" is a full-width button fixed at the bottom. */
+@media (max-width: 1100px) {
+  .home-main:has(.trips-header-actions .trips-plan-button) {
+    padding-bottom: calc(var(--space-8) + 56px + env(safe-area-inset-bottom));
+  }
+
+  .trips-header-actions .trips-plan-button {
+    position: fixed;
+    inset-inline: var(--space-4);
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+    z-index: 30;
+    justify-content: center;
+    min-height: 52px;
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
 @media (max-width: 600px) {
   .home-main {
     padding-top: var(--space-5);
