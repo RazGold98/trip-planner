@@ -179,12 +179,6 @@
   border-radius: var(--radius-md);
 }
 
-.mt-yoni {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 /* ---------- The "לוז" tab ---------- */
 
 .mt-panel-schedule {
@@ -806,4 +800,124 @@
 .mt-stop-nav:focus-visible {
   outline: var(--focus-outline);
   outline-offset: 2px;
+}
+
+/* ---------- The "יוני" tab ---------- */
+
+.tg-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tg-tab-header {
+  margin-bottom: var(--space-1);
+}
+
+.tg-tab-title {
+  margin: 0;
+  font-size: var(--font-size-page);
+  font-weight: 800;
+  line-height: var(--line-height-heading);
+}
+
+.tg-tab-lead,
+.tg-tab-soon {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-body);
+  color: var(--color-text-muted);
+}
+
+.tg-tab-soon {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.tg-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.tg-step.is-main {
+  border-color: var(--color-brand-accent);
+}
+
+.tg-step-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: #ffffff;
+  background: #2aabee;
+  border-radius: 50%;
+}
+
+.tg-step-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tg-step-title {
+  margin: 0;
+  font-size: var(--font-size-card);
+  font-weight: 800;
+}
+
+.tg-step-sub {
+  margin: 2px 0 0;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
+
+.tg-step-check {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-brand-accent);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.tg-step-action.btn {
+  min-height: 44px;
+}
+
+.tg-ready-chips {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg-ready-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px var(--space-3);
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+  background: var(--color-bg-tint);
+  border-radius: var(--radius-pill);
+}
+
+.tg-ready-chip.is-warning {
+  color: #8a4b00;
+  background: #fdf0dc;
+}
+
+.tg-tab-send.btn {
+  flex-basis: 100%;
+  justify-content: center;
+  min-height: 52px;
 }

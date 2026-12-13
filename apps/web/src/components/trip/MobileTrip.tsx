@@ -25,7 +25,7 @@ import {
 import { MoreMenu } from '../MoreMenu';
 import { SchedulePanel } from '../schedule/SchedulePanel';
 import { useSchedule } from '../schedule/schedule-context';
-import { TelegramReadyButton } from '../schedule/TelegramReady';
+import { TelegramReadyTab } from '../schedule/TelegramReady';
 import { TripSheetsProvider } from './TripSheets';
 import './MobileTrip.css';
 
@@ -156,11 +156,7 @@ function TabContent({
     case 'discover':
       return <AttractionsBank key={trip._id} token={token} tripId={trip._id} variant="tab" />;
     case 'yoni':
-      return (
-        <div className="mt-yoni">
-          <TelegramReadyButton tripId={trip._id} />
-        </div>
-      );
+      return <TelegramReadyTab tripId={trip._id} />;
   }
 }
 

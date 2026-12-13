@@ -124,3 +124,36 @@ export function sendFailure(status: number | undefined, data: unknown): SendFail
   if (status === 429) return { action: 'toast', text: 'יותר מדי שליחות. נסו שוב בעוד דקה.' };
   return { action: 'toast', text: 'השליחה לטלגרם נכשלה. נסו שוב.' };
 }
+
+/** "הטיול מוכן, שלח ליוני" on the phone: how ready the schedule is. */
+export type TripReadiness = {
+  /** Days with at least one entry (a place or a block). */
+  daysWithStops: number;
+  /** Places in the schedule (blocks are not stops). */
+  stops: number;
+  /** 0-based days with nothing in them. */
+  emptyDays: number[];
+};
+
+export function tripReadiness(
+  items: readonly { kind: 'place' | 'block'; dayIndex: number }[],
+  dayCount: number,
+): TripReadiness {
+  const perDay = Array.from({ length: dayCount }, () => 0);
+  let stops = 0;
+  for (const item of items) {
+    if (item.dayIndex < 0 || item.dayIndex >= dayCount) continue;
+    perDay[item.dayIndex] += 1;
+    if (item.kind === 'place') stops += 1;
+  }
+  const emptyDays = perDay.flatMap((count, day) => (count === 0 ? [day] : []));
+  return { daysWithStops: dayCount - emptyDays.length, stops, emptyDays };
+}
+
+/** The warning chip: "יום 6 ריק", "ימים 2, 6 ריקים", "4 ימים ריקים"; undefined when none. */
+export function emptyDaysText(emptyDays: readonly number[]): string | undefined {
+  if (emptyDays.length === 0) return undefined;
+  if (emptyDays.length === 1) return `יום ${emptyDays[0] + 1} ריק`;
+  if (emptyDays.length <= 3) return `ימים ${emptyDays.map((day) => day + 1).join(', ')} ריקים`;
+  return `${emptyDays.length} ימים ריקים`;
+}

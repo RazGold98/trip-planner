@@ -24,11 +24,13 @@ import {
   linkStatusText,
   POLL_INTERVAL_MS,
   readyButtonState,
+  emptyDaysText,
   sendFailure,
   shouldPoll,
+  tripReadiness,
 } from '../../utils/telegram';
 import { BadgeTooltip } from '../BadgeTooltip';
-import { CloseIcon, SendIcon } from '../icons/Icons';
+import { CheckIcon, CloseIcon, InfoIcon, SendIcon } from '../icons/Icons';
 import { useSchedule } from './schedule-context';
 import '../PlaceDetailsDialog.css';
 import './TelegramReady.css';
@@ -38,11 +40,10 @@ type SendState = 'idle' | 'sending' | 'sent' | 'failed';
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * "הטיול מוכן": sends the schedule to the Telegram bot. Not linked yet: opens the link
- * dialog first, then sends by itself once linked. With the bot off on the server it stays
- * the disabled "בקרוב" button.
+ * The bot's status and the send, shared by the desktop button and the phone's "יוני" tab
+ * (the same requests: status once, save, send; the link dialog polls while open).
  */
-export function TelegramReadyButton({ tripId }: { tripId: string }) {
+function useTelegramReady(tripId: string) {
   const { token, logout } = useAuth();
   const { saveNow, notify } = useSchedule();
   const [status, setStatus] = useState<TelegramStatus | null>(null);
@@ -96,6 +97,30 @@ export function TelegramReadyButton({ tripId }: { tripId: string }) {
   }, [token, tripId, saveNow, notify, logout]);
 
   const state = readyButtonState({ enabled: status?.enabled, sending: sendState === 'sending' });
+  const setLinked = (linked: boolean) =>
+    setStatus((current) => (current ? { ...current, linked } : current));
+
+  return {
+    status,
+    state,
+    sendState,
+    setSendState,
+    dialogOpen,
+    setDialogOpen,
+    send,
+    setLinked,
+    notify,
+  };
+}
+
+/**
+ * "הטיול מוכן": sends the schedule to the Telegram bot. Not linked yet: opens the link
+ * dialog first, then sends by itself once linked. With the bot off on the server it stays
+ * the disabled "בקרוב" button.
+ */
+export function TelegramReadyButton({ tripId }: { tripId: string }) {
+  const ready = useTelegramReady(tripId);
+  const { status, state, sendState, setSendState, dialogOpen, setDialogOpen, send } = ready;
 
   if (state === 'soon') {
     return (
@@ -127,18 +152,140 @@ export function TelegramReadyButton({ tripId }: { tripId: string }) {
         <TelegramLinkDialog
           sendState={sendState}
           onLinked={() => {
-            setStatus((current) => (current ? { ...current, linked: true } : current));
+            ready.setLinked(true);
             void send();
           }}
           onUnlinked={() => {
-            setStatus((current) => (current ? { ...current, linked: false } : current));
+            ready.setLinked(false);
             setDialogOpen(false);
-            notify('החיבור לטלגרם נותק');
+            ready.notify('החיבור לטלגרם נותק');
           }}
           onClose={() => setDialogOpen(false)}
         />
       )}
     </>
+  );
+}
+
+/**
+ * The phone's "יוני" tab: two steps. 1: connect Telegram (once per account, a check when
+ * done). 2: "הטיול מוכן, שלח ליוני", with how ready the schedule is and a warning for
+ * empty days.
+ */
+export function TelegramReadyTab({ tripId }: { tripId: string }) {
+  const ready = useTelegramReady(tripId);
+  const { status, state, sendState, setSendState, dialogOpen, setDialogOpen, send } = ready;
+  const { items, days } = useSchedule();
+  // The dialog was opened by "שלח": send once linked. From step 1: only connect.
+  const [sendAfterLink, setSendAfterLink] = useState(false);
+  const readiness = tripReadiness(items, days.length);
+  const warning = emptyDaysText(readiness.emptyDays);
+  const linked = Boolean(status?.linked);
+  const soon = state === 'soon';
+
+  function openDialog(thenSend: boolean) {
+    setSendState('idle');
+    setSendAfterLink(thenSend);
+    setDialogOpen(true);
+  }
+
+  return (
+    <div className="tg-tab">
+      <header className="tg-tab-header">
+        <h2 className="tg-tab-title">יוני, מדריך הטיולים</h2>
+        <p className="tg-tab-lead">עוזר בטלגרם שמכיר את הלוז שלך ועונה בזמן הטיול.</p>
+        {soon && <p className="tg-tab-soon">{BADGE_TOOLTIPS.tripReady}</p>}
+      </header>
+
+      <section className={`tg-step${linked ? ' is-done' : ''}`} aria-labelledby="tg-step-1">
+        <span className="tg-step-icon" aria-hidden="true">
+          <SendIcon size={22} />
+        </span>
+        <div className="tg-step-text">
+          <h3 id="tg-step-1" className="tg-step-title">
+            שלב 1 · מחברים את טלגרם
+          </h3>
+          <p className="tg-step-sub">{linked ? 'מחובר' : 'פעם אחת לכל החשבון'}</p>
+        </div>
+        {linked ? (
+          <span className="tg-step-check">
+            <CheckIcon size={20} />
+            <span className="sr-only">הושלם</span>
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm tg-step-action"
+            disabled={state !== 'ready'}
+            onClick={() => openDialog(false)}
+          >
+            חבר
+          </button>
+        )}
+      </section>
+
+      <section className="tg-step is-main" aria-labelledby="tg-step-2">
+        <div className="tg-step-text">
+          <h3 id="tg-step-2" className="tg-step-title">
+            שלב 2 · הטיול מוכן
+          </h3>
+          <p className="tg-step-sub">
+            יוני ישלח לך כל בוקר את הלוז של היום, ויענה על שאלות כמו &quot;מה פתוח עכשיו ליד
+            המלון?&quot;
+          </p>
+        </div>
+        <ul className="tg-ready-chips" aria-label="מצב הלוז">
+          <li className="tg-ready-chip">
+            <CheckIcon size={14} />
+            {readiness.daysWithStops === 1 ? 'יום אחד' : `${readiness.daysWithStops} ימים`} בלוז
+          </li>
+          <li className="tg-ready-chip">
+            <CheckIcon size={14} />
+            {readiness.stops === 1 ? 'תחנה אחת' : `${readiness.stops} תחנות`}
+          </li>
+          {warning && (
+            <li className="tg-ready-chip is-warning">
+              <InfoIcon size={14} />
+              {warning}
+            </li>
+          )}
+        </ul>
+        <button
+          type="button"
+          className="btn btn-primary tg-tab-send"
+          disabled={state !== 'ready'}
+          aria-busy={state === 'sending' || state === 'loading'}
+          onClick={() => {
+            setSendState('idle');
+            if (linked) void send();
+            else openDialog(true);
+          }}
+        >
+          <SendIcon size={18} />
+          {state === 'sending'
+            ? 'שולח…'
+            : sendState === 'sent'
+              ? 'נשלח. לשלוח שוב?'
+              : 'הטיול מוכן, שלח ליוני'}
+        </button>
+      </section>
+
+      {dialogOpen && (
+        <TelegramLinkDialog
+          sendState={sendState}
+          onLinked={() => {
+            ready.setLinked(true);
+            if (sendAfterLink) void send();
+          }}
+          onUnlinked={() => {
+            ready.setLinked(false);
+            setDialogOpen(false);
+            ready.notify('החיבור לטלגרם נותק');
+          }}
+          onClose={() => setDialogOpen(false)}
+        />
+      )}
+    </div>
   );
 }
 
