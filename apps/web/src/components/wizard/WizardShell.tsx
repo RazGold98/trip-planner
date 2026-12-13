@@ -14,7 +14,7 @@ type Props = {
   /** "חזרה", or "ביטול" on the first step (it leaves the wizard). */
   backLabel: string;
   /** The main button; without it the bottom bar shows only "דלג" (if given). */
-  next?: { label: string; onClick: () => void; busy?: boolean };
+  next?: { label: string; onClick: () => void; busy?: boolean; disabled?: boolean };
   /** A quiet "דלג" for optional steps. */
   onSkip?: () => void;
   children: ReactNode;
@@ -52,7 +52,7 @@ export function WizardShell({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (next && !next.busy) next.onClick();
+    if (next && !next.busy && !next.disabled) next.onClick();
   }
 
   return (
@@ -101,7 +101,7 @@ export function WizardShell({
               type="submit"
               className="btn btn-primary wizard-next"
               aria-busy={next.busy || undefined}
-              disabled={next.busy}
+              disabled={next.busy || next.disabled}
             >
               {next.label}
             </button>

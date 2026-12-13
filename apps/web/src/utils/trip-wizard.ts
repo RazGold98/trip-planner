@@ -39,6 +39,16 @@ export const WIZARD_TEXTS = {
   departure: 'טיסה חזרה',
   cityPlaceholder: 'לדוגמה: רומא',
   placeholder: 'השלב הזה עוד בבנייה.',
+  whoLegend: 'עם מי נוסעים',
+  whoRequired: 'בחרו עם מי נוסעים',
+  more: 'עוד על הטיול',
+  selected: (count: number) => (count === 1 ? 'נבחרה אחת' : `נבחרו ${count}`),
+  discoverHint: 'אפשר לבחור כמה. כל בחירה פותחת אפשרויות מדויקות יותר',
+  discoverLegend: 'תחומי עניין',
+  chipsLabel: (card: string) => `${card}: מה בדיוק?`,
+  optionsLoading: 'טוען אפשרויות…',
+  optionsFailed: 'לא הצלחנו לטעון את האפשרויות',
+  retry: 'נסו שוב',
 } as const;
 
 /** What the steps check. Serializable (stage 4 keeps it in sessionStorage, without Google data). */
@@ -135,9 +145,7 @@ export function isStepComplete(step: WizardStep, progress: WizardProgress): bool
     case 2:
       return checkDates(progress.draft).ok;
     case 3:
-      return progress.draft.purposes.some((key) =>
-        (WHO_PURPOSES as readonly string[]).includes(key),
-      );
+      return progress.draft.purposes.some(isWho);
     case 4:
       return true;
     case 5:
@@ -199,4 +207,161 @@ export function backAction(
   if (step === 1) return { kind: 'exit' };
   if (cameFromPreviousStep(historyState, step)) return { kind: 'pop' };
   return { kind: 'replace', step: (step - 1) as WizardStep };
+}
+
+// ---------- Step 3: who is traveling ----------
+
+export type WhoPurpose = (typeof WHO_PURPOSES)[number];
+
+export const WHO_LABELS: Record<WhoPurpose, string> = {
+  couples_getaway: 'זוג',
+  family: 'משפחה',
+  friends: 'חברים',
+  solo: 'לבד',
+};
+
+export function isWho(key: string): key is WhoPurpose {
+  return (WHO_PURPOSES as readonly string[]).includes(key);
+}
+
+/** The chosen "who" (the first of the four in the purposes), or null. */
+export function whoOf(purposes: readonly string[]): WhoPurpose | null {
+  return purposes.find(isWho) ?? null;
+}
+
+/** Picks `who`: only the previous choice among the four is removed; other purposes stay. */
+export function selectWho(purposes: readonly string[], who: WhoPurpose): string[] {
+  return [who, ...purposes.filter((key) => !isWho(key))];
+}
+
+/** The server's purposes for "עוד על הטיול": all except the four "who" values. */
+export function morePurposes(available: readonly string[]): string[] {
+  return available.filter((key) => !isWho(key));
+}
+
+/** Adds the key if missing, removes it if present (no duplicates). */
+export function toggleKey(list: readonly string[], key: string): string[] {
+  return list.includes(key) ? list.filter((item) => item !== key) : [...list, key];
+}
+
+// ---------- Step 4: how to discover the city ----------
+
+export type DiscoverCard = {
+  key: string;
+  label: string;
+  /** Its interests, in chip order. */
+  interests: readonly string[];
+  /** Selected when the card is picked. */
+  defaults: readonly string[];
+};
+
+/** The seven cards (all 25 interests, each exactly once). */
+export const DISCOVER_CARDS: readonly DiscoverCard[] = [
+  {
+    key: 'food',
+    label: 'אוכל וקולינריה',
+    interests: [
+      'restaurants',
+      'street_food',
+      'coffee_and_cafes',
+      'wine_tasting',
+      'craft_beer_and_pubs',
+    ],
+    defaults: ['restaurants'],
+  },
+  {
+    key: 'culture',
+    label: 'תרבות והיסטוריה',
+    interests: ['museums', 'history_sites', 'architecture', 'art_galleries'],
+    defaults: ['museums', 'history_sites'],
+  },
+  {
+    key: 'nature',
+    label: 'טבע ונופים',
+    interests: ['nature', 'scenic_views', 'hiking', 'beaches', 'water_sports'],
+    defaults: ['nature', 'scenic_views'],
+  },
+  {
+    key: 'shopping',
+    label: 'קניות',
+    interests: ['shopping', 'local_markets'],
+    defaults: ['shopping'],
+  },
+  {
+    key: 'nightlife',
+    label: 'חיי לילה',
+    interests: ['nightlife', 'clubs', 'bars_and_cocktails', 'live_music', 'casinos'],
+    defaults: ['nightlife'],
+  },
+  {
+    key: 'rest',
+    label: 'מנוחה וספא',
+    interests: ['spa_and_wellness'],
+    defaults: ['spa_and_wellness'],
+  },
+  {
+    key: 'attractions',
+    label: 'אטרקציות',
+    interests: ['theme_parks', 'sports_events', 'photography'],
+    defaults: ['theme_parks'],
+  },
+];
+
+export const OTHER_CARD_KEY = 'other';
+export const OTHER_CARD_LABEL = 'עוד';
+
+/**
+ * The cards for the interests the server sent: each card keeps only those (cards left with
+ * none are dropped), and an extra "עוד" card holds interests the mapping does not know.
+ * A card whose defaults are all missing selects its first interest instead.
+ */
+export function discoverCards(available: readonly string[]): DiscoverCard[] {
+  const offered = new Set(available);
+  const known = new Set(DISCOVER_CARDS.flatMap((card) => card.interests));
+  const cards = DISCOVER_CARDS.flatMap((card) => {
+    const interests = card.interests.filter((key) => offered.has(key));
+    if (interests.length === 0) return [];
+    const defaults = card.defaults.filter((key) => offered.has(key));
+    return [{ ...card, interests, defaults: defaults.length > 0 ? defaults : [interests[0]] }];
+  });
+  const unknown = available.filter((key) => !known.has(key));
+  if (unknown.length > 0) {
+    cards.push({
+      key: OTHER_CARD_KEY,
+      label: OTHER_CARD_LABEL,
+      interests: unknown,
+      defaults: [unknown[0]],
+    });
+  }
+  return cards;
+}
+
+/**
+ * Whether a picked card opens chips: only with more than one interest (a one-interest card
+ * IS that interest). The "עוד" card always does: its name does not say what was picked.
+ */
+export function showsChips(card: DiscoverCard): boolean {
+  return card.key === OTHER_CARD_KEY || card.interests.length > 1;
+}
+
+/** Toggling chip `key` would un-pick its card (it was the card's last selected interest). */
+export function chipClosesCard(
+  card: DiscoverCard,
+  interests: readonly string[],
+  key: string,
+): boolean {
+  return isCardSelected(card, interests) && !isCardSelected(card, toggleKey(interests, key));
+}
+
+/** A card is selected while any of its interests is (so removing its last chip clears it). */
+export function isCardSelected(card: DiscoverCard, interests: readonly string[]): boolean {
+  return card.interests.some((key) => interests.includes(key));
+}
+
+/** Picking a card adds its defaults; un-picking removes all of its interests. */
+export function toggleCard(card: DiscoverCard, interests: readonly string[]): string[] {
+  if (isCardSelected(card, interests)) {
+    return interests.filter((key) => !card.interests.includes(key));
+  }
+  return [...interests, ...card.defaults.filter((key) => !interests.includes(key))];
 }

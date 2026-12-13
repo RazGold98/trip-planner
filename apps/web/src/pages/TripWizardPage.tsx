@@ -1,20 +1,56 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CanonicalDestination } from '../api/destinations';
+import { ApiError } from '../api/request';
+import { getTripOptions, type TripOptions } from '../api/trips';
+import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
 import { DestinationAutocomplete } from '../components/DestinationAutocomplete';
-import { CalendarIcon, CheckIcon, ChevronLeftIcon, SearchIcon } from '../components/icons/Icons';
+import {
+  CalendarIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  HeartIcon,
+  HomeIcon,
+  LandmarkIcon,
+  MoonIcon,
+  MountainIcon,
+  PlusIcon,
+  SearchIcon,
+  SofaIcon,
+  SparklesIcon,
+  TagIcon,
+  UserIcon,
+  UsersIcon,
+  UtensilsIcon,
+} from '../components/icons/Icons';
+import { Chip, ChoiceCard } from '../components/wizard/Choice';
 import { WizardDestination } from '../components/wizard/WizardDestination';
 import { WizardShell } from '../components/wizard/WizardShell';
+import { interestLabel, purposeLabel } from '../i18n/trip-labels';
 import { checkDestination, DESTINATION_TEXTS } from '../utils/destination-form';
 import type { TripForImage } from '../utils/destination-image';
 import {
   advanceTarget,
   backAction,
   checkDates,
+  chipClosesCard,
+  type DiscoverCard,
+  discoverCards,
   EMPTY_DRAFT,
+  isCardSelected,
+  isWho,
+  morePurposes,
   parseStep,
   resolveStep,
+  selectWho,
+  showsChips,
+  toggleCard,
+  toggleKey,
+  type WhoPurpose,
+  WHO_LABELS,
+  WHO_PURPOSES,
+  whoOf,
   tripLength,
   tripLengthText,
   type DatesCheck,
@@ -27,6 +63,26 @@ import {
 import './TripWizardPage.css';
 
 type FieldError = Extract<DatesCheck, { ok: false }>;
+
+type OptionsState =
+  { status: 'loading' } | { status: 'ready'; options: TripOptions } | { status: 'error' };
+
+const WHO_ICONS: Record<WhoPurpose, ReactNode> = {
+  couples_getaway: <HeartIcon size={24} />,
+  family: <HomeIcon size={24} />,
+  friends: <UsersIcon size={24} />,
+  solo: <UserIcon size={24} />,
+};
+
+const CARD_ICONS: Record<string, ReactNode> = {
+  food: <UtensilsIcon size={22} />,
+  culture: <LandmarkIcon size={22} />,
+  nature: <MountainIcon size={22} />,
+  shopping: <TagIcon size={22} />,
+  nightlife: <MoonIcon size={22} />,
+  rest: <SofaIcon size={22} />,
+  attractions: <SparklesIcon size={22} />,
+};
 
 /**
  * /trips/new as a guided wizard (5 steps). The step is in the address (?step=2), so the
@@ -47,6 +103,34 @@ export function TripWizardPage() {
   const [searchUnavailable, setSearchUnavailable] = useState(false);
   const [cityError, setCityError] = useState<string | null>(null);
   const [datesError, setDatesError] = useState<FieldError | null>(null);
+  const [whoError, setWhoError] = useState<string | null>(null);
+  const firstWhoRef = useRef<HTMLInputElement>(null);
+
+  // The purposes and interests: one request for the whole wizard (again only on "נסו שוב").
+  const { token, logout } = useAuth();
+  const [optionsState, setOptionsState] = useState<OptionsState>({ status: 'loading' });
+  const [optionsAttempt, setOptionsAttempt] = useState(0);
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    getTripOptions(token, { signal: controller.signal })
+      .then((options) => setOptionsState({ status: 'ready', options }))
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          logout();
+          return;
+        }
+        setOptionsState({ status: 'error' });
+      });
+    return () => controller.abort();
+  }, [token, logout, optionsAttempt]);
+
+  function retryOptions() {
+    setWhoError(null);
+    setOptionsState({ status: 'loading' });
+    setOptionsAttempt((n) => n + 1);
+  }
   // The step the user was on before a redirect to a step with missing data (read in handlers).
   const resumeRef = useRef<{ step: WizardStep; state: unknown } | null>(null);
 
@@ -138,6 +222,15 @@ export function TripWizardPage() {
     advance();
   }
 
+  function nextFromWho() {
+    if (!whoOf(draft.purposes)) {
+      setWhoError(WIZARD_TEXTS.whoRequired);
+      firstWhoRef.current?.focus();
+      return;
+    }
+    advance();
+  }
+
   const city = destination?.cityHe ?? cityText.trim();
   const imageTrip: TripForImage | null = destination
     ? {
@@ -157,7 +250,8 @@ export function TripWizardPage() {
   let view: {
     question: string;
     hint?: string;
-    next?: { label: string; onClick: () => void };
+    next?: { label: string; onClick: () => void; disabled?: boolean };
+    onSkip?: () => void;
     content: ReactNode;
   };
   if (step === 1) {
@@ -192,9 +286,54 @@ export function TripWizardPage() {
       next: { label: WIZARD_TEXTS.next, onClick: nextFromDates },
       content: <DatesStep draft={draft} error={datesError} onChange={update} />,
     };
+  } else if (step === 3) {
+    view = {
+      question: WIZARD_TEXTS.questions[3],
+      // Required, so not before its options are here (step 4 is optional and stays active).
+      next: {
+        label: WIZARD_TEXTS.next,
+        onClick: nextFromWho,
+        disabled: optionsState.status !== 'ready',
+      },
+      content: (
+        <OptionsGate state={optionsState} onRetry={retryOptions}>
+          {(options) => (
+            <WhoStep
+              available={options.purposes}
+              purposes={draft.purposes}
+              error={whoError}
+              firstRef={firstWhoRef}
+              onWho={(who) => {
+                update({ purposes: selectWho(draft.purposes, who) });
+                setWhoError(null);
+              }}
+              onToggle={(key) => update({ purposes: toggleKey(draft.purposes, key) })}
+            />
+          )}
+        </OptionsGate>
+      ),
+    };
+  } else if (step === 4) {
+    view = {
+      question: WIZARD_TEXTS.questions[4](city),
+      hint: WIZARD_TEXTS.discoverHint,
+      next: { label: WIZARD_TEXTS.next, onClick: () => advance() },
+      onSkip: draft.interests.length === 0 ? () => advance() : undefined,
+      content: (
+        <OptionsGate state={optionsState} onRetry={retryOptions}>
+          {(options) => (
+            <DiscoverStep
+              cards={discoverCards(options.interests)}
+              interests={draft.interests}
+              onChange={(interests) => update({ interests })}
+            />
+          )}
+        </OptionsGate>
+      ),
+    };
   } else {
     view = {
-      question: step === 4 ? WIZARD_TEXTS.questions[4](city) : WIZARD_TEXTS.questions[step],
+      question: WIZARD_TEXTS.questions[5],
       content: <p className="wizard-placeholder">{WIZARD_TEXTS.placeholder}</p>,
     };
   }
@@ -210,6 +349,7 @@ export function TripWizardPage() {
           hint={view.hint}
           context={step > 1 && imageTrip ? <WizardDestination trip={imageTrip} /> : undefined}
           next={view.next}
+          onSkip={view.onSkip}
           onBack={handleBack}
           backLabel={step === 1 ? WIZARD_TEXTS.cancel : WIZARD_TEXTS.back}
         >
@@ -429,5 +569,181 @@ function DatesStep({
         </div>
       </div>
     </>
+  );
+}
+
+/** The options of steps 3 and 4: a skeleton while loading, an error with "נסו שוב". */
+function OptionsGate({
+  state,
+  onRetry,
+  children,
+}: {
+  state: OptionsState;
+  onRetry: () => void;
+  children: (options: TripOptions) => ReactNode;
+}) {
+  if (state.status === 'ready') return <>{children(state.options)}</>;
+  if (state.status === 'error') {
+    return (
+      <div className="wizard-options-error" role="alert">
+        <p>{WIZARD_TEXTS.optionsFailed}</p>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
+          {WIZARD_TEXTS.retry}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="wizard-options-skeleton" role="status">
+      <span className="sr-only">{WIZARD_TEXTS.optionsLoading}</span>
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className="skeleton" aria-hidden="true" />
+      ))}
+    </div>
+  );
+}
+
+/** Step 3: one required "who" (2x2 radio tiles), and the other purposes folded below. */
+function WhoStep(props: {
+  available: readonly string[];
+  purposes: readonly string[];
+  error: string | null;
+  firstRef: Ref<HTMLInputElement>;
+  onWho: (who: WhoPurpose) => void;
+  onToggle: (key: string) => void;
+}) {
+  const legendId = useId();
+  const errorId = useId();
+  const moreId = useId();
+  const who = whoOf(props.purposes);
+  const tiles = WHO_PURPOSES.filter((key) => props.available.includes(key));
+  const more = morePurposes(props.available);
+  const moreChosen = props.purposes.filter((key) => !isWho(key) && more.includes(key)).length;
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  return (
+    <>
+      <fieldset
+        className="wizard-fieldset"
+        aria-labelledby={legendId}
+        aria-describedby={props.error ? errorId : undefined}
+      >
+        <legend id={legendId} className="sr-only">
+          {WIZARD_TEXTS.whoLegend}
+        </legend>
+        <div className="wizard-who-grid">
+          {tiles.map((key, index) => (
+            <ChoiceCard
+              key={key}
+              type="radio"
+              name="wizard-who"
+              value={key}
+              checked={who === key}
+              onChange={() => props.onWho(key)}
+              icon={WHO_ICONS[key]}
+              label={WHO_LABELS[key]}
+              inputRef={index === 0 ? props.firstRef : undefined}
+            />
+          ))}
+        </div>
+        {props.error && (
+          <p id={errorId} className="wizard-error" role="alert">
+            {props.error}
+          </p>
+        )}
+      </fieldset>
+
+      {more.length > 0 && (
+        <div className="wizard-fold">
+          <button
+            type="button"
+            className="wizard-disclosure"
+            aria-expanded={moreOpen}
+            aria-controls={moreId}
+            onClick={() => setMoreOpen(!moreOpen)}
+          >
+            <span>
+              {WIZARD_TEXTS.more} <span className="wizard-optional">{WIZARD_TEXTS.optional}</span>
+              {!moreOpen && moreChosen > 0 && (
+                <span className="wizard-count"> · {WIZARD_TEXTS.selected(moreChosen)}</span>
+              )}
+            </span>
+            <ChevronLeftIcon size={18} className="wizard-disclosure-mark" aria-hidden="true" />
+          </button>
+          <fieldset id={moreId} className="wizard-chips" hidden={!moreOpen}>
+            <legend className="sr-only">{WIZARD_TEXTS.more}</legend>
+            {more.map((key) => (
+              <Chip
+                key={key}
+                name="wizard-purpose"
+                value={key}
+                checked={props.purposes.includes(key)}
+                onChange={() => props.onToggle(key)}
+                label={purposeLabel(key)}
+              />
+            ))}
+          </fieldset>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Step 4: cards (multi-select); a picked card opens its chips right under it. */
+function DiscoverStep(props: {
+  cards: DiscoverCard[];
+  interests: readonly string[];
+  onChange: (interests: string[]) => void;
+}) {
+  // The cards' own checkboxes, to take the focus when a card closes under it.
+  const cardInputs = useRef(new Map<string, HTMLInputElement>());
+
+  function toggleChip(card: DiscoverCard, key: string) {
+    const closes = chipClosesCard(card, props.interests, key);
+    props.onChange(toggleKey(props.interests, key));
+    // The chip (and its whole row) disappears: focus its card, not the page.
+    if (closes) cardInputs.current.get(card.key)?.focus();
+  }
+
+  return (
+    <fieldset className="wizard-fieldset wizard-discover">
+      <legend className="sr-only">{WIZARD_TEXTS.discoverLegend}</legend>
+      {props.cards.map((card) => {
+        const selected = isCardSelected(card, props.interests);
+        return (
+          <div key={card.key} className={`wizard-discover-card${selected ? ' is-open' : ''}`}>
+            <ChoiceCard
+              type="checkbox"
+              variant="row"
+              name="wizard-card"
+              value={card.key}
+              checked={selected}
+              onChange={() => props.onChange(toggleCard(card, props.interests))}
+              icon={CARD_ICONS[card.key] ?? <PlusIcon size={22} />}
+              label={card.label}
+              inputRef={(element) => {
+                if (element) cardInputs.current.set(card.key, element);
+                else cardInputs.current.delete(card.key);
+              }}
+            />
+            {selected && showsChips(card) && (
+              <fieldset className="wizard-chips">
+                <legend className="sr-only">{WIZARD_TEXTS.chipsLabel(card.label)}</legend>
+                {card.interests.map((key) => (
+                  <Chip
+                    key={key}
+                    name="wizard-interest"
+                    value={key}
+                    checked={props.interests.includes(key)}
+                    onChange={() => toggleChip(card, key)}
+                    label={interestLabel(key)}
+                  />
+                ))}
+              </fieldset>
+            )}
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }

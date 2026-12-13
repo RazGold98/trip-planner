@@ -181,6 +181,57 @@ export function LayersIcon(props: IconProps) {
   );
 }
 
+/** Two people (friends). */
+export function UsersIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="8" r="3.25" />
+      <path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" />
+      <path d="M15.5 5.2a3.25 3.25 0 0 1 0 5.6" />
+      <path d="M17 14.3a5.5 5.5 0 0 1 3.5 5.2" />
+    </Icon>
+  );
+}
+
+/** Fork and knife (food). */
+export function UtensilsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10" />
+      <path d="M17 21V3c-2 1.2-3 3.6-3 6.5V14h3" />
+    </Icon>
+  );
+}
+
+/** A building with columns (culture and history). */
+export function LandmarkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 9 12 4l8.5 5Z" />
+      <path d="M6 10.5v7M10 10.5v7M14 10.5v7M18 10.5v7" />
+      <path d="M3.5 20.5h17" />
+    </Icon>
+  );
+}
+
+/** Mountains (nature). */
+export function MountainIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m3 19 6.5-11 4 6.5 2-3L21 19Z" />
+    </Icon>
+  );
+}
+
+/** A crescent moon (nightlife). */
+export function MoonIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
+    </Icon>
+  );
+}
+
 export function CheckIcon(props: IconProps) {
   return (
     <Icon {...props}>

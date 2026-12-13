@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { TRIP_INTERESTS, TRIP_PURPOSES } from '../../api/src/trips/trip-options.ts';
 import { FLIGHT_TEXTS } from '../src/utils/flight-times.ts';
 import {
   backAction,
   cameFromPreviousStep,
   checkDates,
+  chipClosesCard,
+  DISCOVER_CARDS,
+  discoverCards,
   EMPTY_DRAFT,
+  isCardSelected,
+  morePurposes,
+  OTHER_CARD_KEY,
+  selectWho,
+  showsChips,
+  toggleCard,
+  toggleKey,
+  whoOf,
   isStepComplete,
   parseStep,
   advanceTarget,
@@ -186,5 +198,109 @@ describe('wizard: back (the button and the browser do the same)', () => {
 
   it('step 1 leaves the wizard', () => {
     assert.deepEqual(backAction(1, null), { kind: 'exit' });
+  });
+});
+
+describe('wizard: who is traveling (step 3)', () => {
+  it('switching the choice removes only the previous one of the four', () => {
+    const start = ['food', 'culture'];
+    const couple = selectWho(start, 'couples_getaway');
+    assert.deepEqual(couple, ['couples_getaway', 'food', 'culture']);
+    const family = selectWho(couple, 'family');
+    assert.deepEqual(family, ['family', 'food', 'culture']);
+    assert.equal(whoOf(family), 'family');
+    // Picking the same again keeps one copy.
+    assert.deepEqual(selectWho(family, 'family'), ['family', 'food', 'culture']);
+    assert.equal(whoOf(['food']), null);
+  });
+
+  it('"עוד על הטיול" lists every other purpose the server sends, and only those', () => {
+    const more = morePurposes([...TRIP_PURPOSES]);
+    assert.equal(more.length, TRIP_PURPOSES.length - 4);
+    for (const who of ['couples_getaway', 'family', 'friends', 'solo']) {
+      assert.equal(more.includes(who), false);
+    }
+    assert.ok(more.includes('friends_party_trip'));
+    assert.deepEqual(morePurposes(['family', 'business']), ['business']);
+  });
+
+  it('toggling a purpose never duplicates it', () => {
+    assert.deepEqual(toggleKey(['solo'], 'food'), ['solo', 'food']);
+    assert.deepEqual(toggleKey(['solo', 'food'], 'food'), ['solo']);
+  });
+});
+
+describe('wizard: discover cards (step 4)', () => {
+  it('maps all 25 server interests, each exactly once', () => {
+    const mapped = DISCOVER_CARDS.flatMap((card) => card.interests);
+    assert.equal(mapped.length, 25);
+    assert.equal(new Set(mapped).size, mapped.length);
+    assert.deepEqual([...mapped].sort(), [...TRIP_INTERESTS].sort());
+    assert.equal(DISCOVER_CARDS.length, 7);
+    for (const card of DISCOVER_CARDS) {
+      for (const key of card.defaults) assert.ok(card.interests.includes(key), key);
+    }
+    // With the real list there is no "עוד" card.
+    assert.equal(
+      discoverCards([...TRIP_INTERESTS]).some((card) => card.key === OTHER_CARD_KEY),
+      false,
+    );
+  });
+
+  it('picking a card selects its defaults; un-picking removes all of its keys', () => {
+    const [culture] = discoverCards(['museums', 'history_sites', 'architecture']);
+    const picked = toggleCard(culture, ['restaurants']);
+    assert.deepEqual(picked, ['restaurants', 'museums', 'history_sites']);
+    assert.equal(isCardSelected(culture, picked), true);
+    const more = toggleKey(picked, 'architecture');
+    assert.deepEqual(toggleCard(culture, more), ['restaurants']);
+  });
+
+  it('removing the last chip of a card clears the card', () => {
+    const [shopping] = discoverCards(['shopping', 'local_markets']);
+    let interests = toggleCard(shopping, []);
+    assert.deepEqual(interests, ['shopping']);
+    interests = toggleKey(interests, 'shopping');
+    assert.equal(isCardSelected(shopping, interests), false);
+  });
+
+  it('shows only what the server sends; an unknown interest gets an "עוד" card', () => {
+    const cards = discoverCards(['hiking', 'golf', 'museums']);
+    assert.deepEqual(
+      cards.map((card) => [card.key, card.interests, card.defaults]),
+      [
+        ['culture', ['museums'], ['museums']],
+        // Its defaults are missing: the first interest it has instead.
+        ['nature', ['hiking'], ['hiking']],
+        [OTHER_CARD_KEY, ['golf'], ['golf']],
+      ],
+    );
+    assert.deepEqual(discoverCards([]), []);
+  });
+});
+
+describe('wizard: discover card details', () => {
+  it('a one-interest card opens no chips; "עוד" always does', () => {
+    const cards = discoverCards([...TRIP_INTERESTS, 'golf']);
+    const byKey = new Map(cards.map((card) => [card.key, card]));
+    const rest = byKey.get('rest')!;
+    assert.equal(rest.label, 'מנוחה וספא');
+    assert.equal(showsChips(rest), false);
+    assert.equal(showsChips(byKey.get('food')!), true);
+    assert.equal(showsChips(byKey.get(OTHER_CARD_KEY)!), true);
+    assert.equal(byKey.get(OTHER_CARD_KEY)!.interests.length, 1);
+    // The rule is the count after the server's list: a card left with one interest opens none.
+    const [shopping] = discoverCards(['shopping']);
+    assert.equal(showsChips(shopping), false);
+    // Picking a one-interest card picks that interest.
+    assert.deepEqual(toggleCard(rest, []), ['spa_and_wellness']);
+  });
+
+  it('knows when a chip removal closes its card (focus then goes to the card)', () => {
+    const [culture] = discoverCards(['museums', 'history_sites']);
+    assert.equal(chipClosesCard(culture, ['museums', 'history_sites'], 'museums'), false);
+    assert.equal(chipClosesCard(culture, ['museums'], 'museums'), true);
+    // Adding a chip never closes the card.
+    assert.equal(chipClosesCard(culture, ['museums'], 'history_sites'), false);
   });
 });
