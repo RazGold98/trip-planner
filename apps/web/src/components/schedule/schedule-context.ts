@@ -60,7 +60,8 @@ export type ScheduleContextValue = {
   limitText: (error: ScheduleError) => string;
   /** The entry functions take the entry key ("place:<id>" / "block:<itemId>"). */
   remove: (key: string) => void;
-  move: (key: string, dayIndex: number, index?: number) => void;
+  /** False when it could not move (a full day: the toast says why). */
+  move: (key: string, dayIndex: number, index?: number) => boolean;
   setTime: (key: string, time: string | undefined) => void;
   setNote: (key: string, note: string) => void;
   setTitle: (key: string, title: string) => boolean;

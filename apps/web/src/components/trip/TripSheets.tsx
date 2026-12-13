@@ -8,6 +8,7 @@ import { focusDayMapEntry } from '../daymap/day-map-store';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
 import { ActivityActionsSheet } from '../schedule/ActivityActionsSheet';
 import { useSchedule } from '../schedule/schedule-context';
+import { PositionPicker } from './PositionPicker';
 import { type TripSheets, TripSheetsContext } from './trip-sheets';
 
 /** Hosts the phone's shared sheets: a stop's actions and, from there, the place details. */
@@ -23,12 +24,37 @@ export function TripSheetsProvider({
   const { items, days } = useSchedule();
   const [actions, setActions] = useState<{ key: string; trigger: HTMLButtonElement } | null>(null);
   const [opened, setOpened] = useState<{ place: Place; item: ScheduleEntry } | null>(null);
+  const [picker, setPicker] = useState<{
+    key: string;
+    dayIndex: number;
+    returnTo: Element | null;
+  } | null>(null);
 
   const openActions = useCallback((key: string, trigger: HTMLButtonElement) => {
     focusDayMapEntry(key, 'panel');
     setActions({ key, trigger });
   }, []);
-  const value = useMemo<TripSheets>(() => ({ openActions }), [openActions]);
+  const openPicker = useCallback(
+    (key: string, dayIndex?: number) => {
+      const item = items.find((entry) => entryKey(entry) === key);
+      if (!item) return;
+      setPicker({
+        key,
+        dayIndex: dayIndex ?? item.dayIndex,
+        returnTo: document.activeElement,
+      });
+    },
+    [items],
+  );
+  const value = useMemo<TripSheets>(() => ({ openActions, openPicker }), [openActions, openPicker]);
+
+  const pickerReturn = picker?.returnTo;
+  const closePicker = useCallback(() => {
+    setPicker(null);
+    requestAnimationFrame(() => {
+      if (pickerReturn instanceof HTMLElement && pickerReturn.isConnected) pickerReturn.focus();
+    });
+  }, [pickerReturn]);
 
   const actionTrigger = actions?.trigger;
   const closeActions = useCallback(() => {
@@ -57,11 +83,24 @@ export function TripSheetsProvider({
             setActions(null);
             if (item) setOpened({ place, item });
           }}
+          onReposition={(key, dayIndex) => {
+            setActions(null);
+            setPicker({ key, dayIndex, returnTo: actions.trigger });
+          }}
           onShowOnMap={(key) => {
             setActions(null);
             focusDayMapEntry(key, 'panel');
             onTab('map');
           }}
+        />
+      )}
+
+      {picker && (
+        <PositionPicker
+          key={`${picker.key}:${picker.dayIndex}`}
+          entryKeyValue={picker.key}
+          dayIndex={picker.dayIndex}
+          onClose={closePicker}
         />
       )}
 

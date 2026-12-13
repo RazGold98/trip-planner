@@ -129,6 +129,7 @@ export function ScheduleButton({
         onClick={() => {
           if (!schedule.add(place, day, undefined, { quiet: true })) return;
           schedule.notify(`${place.name} נוסף ליום ${day + 1}`, [
+            { label: 'שנה מיקום', onClick: () => sheets.openPicker(placeKey(place.id)) },
             { label: 'בטל', onClick: () => schedule.remove(placeKey(place.id)) },
           ]);
         }}

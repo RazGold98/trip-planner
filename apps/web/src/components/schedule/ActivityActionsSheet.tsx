@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState
 import { createPortal } from 'react-dom';
 import type { Place } from '../../api/trips';
 import { MAX_BLOCK_TITLE_LENGTH } from '../../utils/blocks';
-import { dayCounts, entryKey, entryName, MAX_NOTE_LENGTH } from '../../utils/schedule';
+import { dayCounts, dayItems, entryKey, entryName, MAX_NOTE_LENGTH } from '../../utils/schedule';
 import { REMOVE_CONFIRM_MS, REMOVE_CONFIRM_TEXTS } from '../../utils/schedule-button';
 import { isLatLng } from '../../utils/day-map';
 import {
@@ -11,6 +11,7 @@ import {
   InfoIcon,
   MapPinIcon,
   NavigateIcon,
+  ReorderIcon,
   TrashIcon,
 } from '../icons/Icons';
 import { DayMenu } from './DayMenu';
@@ -35,6 +36,11 @@ type Props = {
   onClose: () => void;
   onDetails: (place: Place) => void;
   onShowOnMap: (key: string) => void;
+  /**
+   * The phone: "שנה מיקום ביום", and "העבר ליום אחר" then asks where in that day (the
+   * position picker). Without it the entry moves to the end of the picked day.
+   */
+  onReposition?: (key: string, dayIndex: number) => void;
 };
 
 /**
@@ -49,6 +55,7 @@ export function ActivityActionsSheet({
   onClose,
   onDetails,
   onShowOnMap,
+  onReposition,
 }: Props) {
   const schedule = useSchedule();
   const titleId = useId();
@@ -145,6 +152,7 @@ export function ActivityActionsSheet({
 
   if (!item) return null;
   const name = entryName(item, place, missing);
+  const dayList = dayItems(schedule.items, item.dayIndex);
 
   function confirmRemove() {
     const result = dispatchRemoveConfirm({ type: 'confirm', owner });
@@ -282,14 +290,32 @@ export function ActivityActionsSheet({
             counts={dayCounts(schedule.items, schedule.days.length)}
             currentDay={item.dayIndex}
             onPick={(dayIndex) => {
-              schedule.move(key, dayIndex);
-              schedule.notify(`${name} הועבר ל${schedule.days[dayIndex]?.label ?? 'יום אחר'}`);
+              if (onReposition) {
+                onReposition(key, dayIndex);
+                return;
+              }
+              if (schedule.move(key, dayIndex)) {
+                schedule.notify(`${name} הועבר ל${schedule.days[dayIndex]?.label ?? 'יום אחר'}`);
+              }
               onClose();
             }}
           >
             <CalendarIcon size={16} />
             העבר ליום אחר
           </DayMenu>
+        )}
+        {onReposition && dayList.length > 1 && (
+          <button
+            type="button"
+            className="tl-sheet-action"
+            onClick={() => onReposition(key, item.dayIndex)}
+          >
+            <ReorderIcon size={16} />
+            שנה מיקום ביום
+            <span className="tl-sheet-meta">
+              תחנה {dayList.findIndex((entry) => entryKey(entry) === key) + 1} מתוך {dayList.length}
+            </span>
+          </button>
         )}
         {place && (
           <button type="button" className="tl-sheet-action" onClick={() => onDetails(place)}>

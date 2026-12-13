@@ -620,9 +620,10 @@ export function ScheduleProvider({
       const result = moveItem(itemsRef.current, key, dayIndex, days.length, index);
       if (result.error) {
         notify(ERROR_TEXT[result.error]);
-        return;
+        return false;
       }
       commit(result.items);
+      return true;
     },
     [commit, days.length, notify],
   );
