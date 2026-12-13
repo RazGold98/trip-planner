@@ -59,7 +59,7 @@
   gap: var(--space-3);
 }
 
-/* Five thin segments; the done ones are ink. The text says the same, so not color alone. */
+/* Five thin segments; the done ones are the brand accent. The text says the same, so not color alone. */
 .wizard-progress-bar {
   display: flex;
   flex: 1;
@@ -78,7 +78,7 @@
 }
 
 .wizard-progress-bar li.is-done {
-  background: var(--color-ink);
+  background: var(--color-brand-accent);
 }
 
 .wizard-progress-text {

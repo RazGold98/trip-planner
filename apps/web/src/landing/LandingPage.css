@@ -5,12 +5,15 @@
  */
 
 .lp {
-  --lp-ink: #0a0a0a;
-  --lp-ink-hover: #2a2a2a;
+  /* The app's tokens (warm ink, sand neutrals, the teal brand accent for primary actions). */
+  --lp-ink: var(--color-ink);
+  --lp-ink-hover: var(--color-ink-hover);
   --lp-white: #ffffff;
-  --lp-body: #52525b;
-  --lp-line: #e4e4e7;
-  --lp-surface: #f4f4f5;
+  --lp-body: var(--color-text-muted);
+  --lp-line: var(--color-border);
+  --lp-surface: var(--color-bg-tint);
+  --lp-brand: var(--color-brand-accent);
+  --lp-brand-hover: var(--color-brand-accent-hover);
 
   /* Flat block colors, their headline tints (>= 3:1) and body tints (>= 4.5:1). */
   --lp-blue: #0b2a8a;
@@ -22,7 +25,7 @@
   --lp-olive: #4a5320;
   --lp-olive-head: #c8d491;
   --lp-olive-body: #f4f6e9;
-  --lp-charcoal: #141414;
+  --lp-charcoal: var(--color-ink);
   --lp-charcoal-head: #b3b3b3;
   --lp-charcoal-body: #f0f0f0;
 
@@ -100,11 +103,11 @@
 
 .lp-btn-primary {
   color: var(--lp-white);
-  background: var(--lp-ink);
+  background: var(--lp-brand);
 }
 
 .lp-btn-primary:hover:not(:disabled) {
-  background: var(--lp-ink-hover);
+  background: var(--lp-brand-hover);
 }
 
 .lp-btn-secondary {
@@ -928,7 +931,7 @@
 
 .lp-tab[aria-pressed='true'] {
   color: var(--lp-white);
-  background: var(--lp-ink);
+  background: var(--lp-brand);
 }
 
 .lp-modal-title {
@@ -964,7 +967,7 @@
   font-size: 16px;
   color: var(--lp-ink);
   background: var(--lp-white);
-  border: 1px solid #a1a1aa;
+  border: 1px solid var(--color-border-strong);
   border-radius: 14px;
 }
 
