@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { navStateFor } from '../src/utils/nav.ts';
+import { avatarInitials, navStateFor } from '../src/utils/nav.ts';
 
 describe('navStateFor', () => {
   it('marks the home page', () => {
@@ -30,5 +30,22 @@ describe('navStateFor: the new-trip wizard', () => {
       const { pathname } = new URL(`https://example.test/trips/new${step}`);
       assert.deepEqual(navStateFor(pathname), { active: 'new' });
     }
+  });
+});
+
+describe('avatarInitials', () => {
+  it('takes the first letters of two words', () => {
+    assert.equal(avatarInitials('raz.gold@example.com'), 'RG');
+    assert.equal(avatarInitials('raz_gold7@example.com'), 'RG');
+  });
+
+  it('takes the first two letters of one word, skipping digits', () => {
+    assert.equal(avatarInitials('gold3523688@example.com'), 'GO');
+    assert.equal(avatarInitials('a@example.com'), 'A');
+  });
+
+  it('never returns an empty string', () => {
+    assert.equal(avatarInitials('123@example.com'), '12');
+    assert.equal(avatarInitials(''), '?');
   });
 });

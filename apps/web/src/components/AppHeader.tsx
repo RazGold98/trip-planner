@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { API_BASE } from '../config';
 import { formatErrorMessage } from '../utils/errors';
-import { navStateFor } from '../utils/nav';
+import { avatarInitials, navStateFor } from '../utils/nav';
 import {
   CloseIcon,
   HomeIcon,
@@ -25,9 +25,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
 const DRAWER_QUERY = '(max-width: 900px)';
 
 /**
- * Navigation for logged-in pages: a fixed sidebar on the right (RTL start side) with
- * the logo, links to the home page, a new trip and the current trip, and the user's
- * email (from /me) with logout. Below 900px it is a drawer opened from a slim top bar.
+ * Navigation for logged-in pages. Desktop: a slim white icon rail on the right (RTL start
+ * side) with the logo, the home page, a new trip and the current trip, and the account
+ * avatar (its menu has the email and logout). Below 900px the same element is a drawer
+ * opened from a slim top bar, with full labels, the email and logout.
  */
 export function AppHeader() {
   const { token, logout } = useAuth();
@@ -153,6 +154,9 @@ export function AppHeader() {
             aria-label="Trip Planner – הטיולים שלי"
             onClick={close}
           >
+            <span className="app-rail-logo" aria-hidden="true">
+              <MapPinIcon size={20} />
+            </span>
             <span className="app-sidebar-title app-wordmark" dir="ltr" translate="no">
               Trip Planner
             </span>
@@ -172,6 +176,7 @@ export function AppHeader() {
             to="/"
             icon={<HomeIcon size={20} />}
             current={nav.active === 'home'}
+            short="הטיולים"
             onClick={close}
           >
             הטיולים שלי
@@ -180,6 +185,7 @@ export function AppHeader() {
             to="/trips/new"
             icon={<PlusIcon size={20} />}
             current={nav.active === 'new'}
+            short="טיול חדש"
             onClick={close}
           >
             טיול חדש
@@ -189,12 +195,16 @@ export function AppHeader() {
               to={`/trips/${encodeURIComponent(nav.tripId)}`}
               icon={<MapPinIcon size={20} />}
               current={nav.active === 'trip'}
+              short="הנוכחי"
               onClick={close}
             >
               הטיול הנוכחי
             </NavItem>
           )}
         </nav>
+
+        {/* Desktop rail: the avatar opens a menu with the email and logout. */}
+        <AccountMenu email={state.status === 'ready' ? state.me.email : null} onLogout={logout} />
 
         <div className="app-sidebar-user">
           {state.status === 'loading' && (
@@ -234,16 +244,19 @@ export function AppHeader() {
   );
 }
 
+/** A link: the full label in the drawer, a short one under the icon on the rail. */
 function NavItem({
   to,
   icon,
   current,
+  short,
   onClick,
   children,
 }: {
   to: string;
   icon: ReactNode;
   current: boolean;
+  short: string;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -255,7 +268,71 @@ function NavItem({
       onClick={onClick}
     >
       <span className="app-sidebar-link-icon">{icon}</span>
-      {children}
+      <span className="app-nav-long">{children}</span>
+      <span className="app-nav-short">{short}</span>
     </Link>
+  );
+}
+
+/** The rail's avatar (initials) and its menu: the signed-in email and "התנתק". */
+function AccountMenu({ email, onLogout }: { email: string | null; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    rootRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open]);
+
+  function closeAndFocus() {
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className="app-rail-account"
+      onKeyDown={(event) => {
+        if (open && (event.key === 'Escape' || event.key === 'Tab')) {
+          if (event.key === 'Escape') event.preventDefault();
+          closeAndFocus();
+        }
+      }}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        className="app-rail-avatar"
+        aria-label={email ? `החשבון: ${email}` : 'החשבון'}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {email ? avatarInitials(email) : <UserIcon size={18} />}
+      </button>
+      {open && (
+        <div id={menuId} className="app-rail-menu" role="menu" aria-label="החשבון">
+          {email && (
+            <p className="app-rail-menu-email" role="none">
+              מחובר כ־
+              <bdi dir="ltr">{email}</bdi>
+            </p>
+          )}
+          <button type="button" role="menuitem" className="app-rail-menu-item" onClick={onLogout}>
+            <LogoutIcon size={18} />
+            התנתק
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

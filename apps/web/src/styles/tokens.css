@@ -105,10 +105,8 @@
   --content-width: 960px;
   --wide-width: 1240px;
   --header-height: 64px;
-  --sidebar-width: 248px;
-  /* Sidebar: near-black charcoal with white text. */
-  --sidebar-bg: #141414;
-  --sidebar-text-muted: rgba(255, 255, 255, 0.74);
+  /* The desktop navigation: a slim white icon rail. */
+  --sidebar-width: 84px;
 
   /* Typography */
   --font-sans: 'Heebo', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;

@@ -17,3 +17,15 @@ export function navStateFor(pathname: string): NavState {
   if (trip) return { active: 'trip', tripId: decodeURIComponent(trip[1]) };
   return { active: null };
 }
+
+/**
+ * Two letters for the account avatar, from the email's name part: the first letters of
+ * its first two words ("raz.gold@" -> "RG"), else its first two letters ("gold35@" -> "GO").
+ */
+export function avatarInitials(email: string): string {
+  const name = email.split('@')[0] ?? '';
+  const words = name.split(/[^\p{L}]+/u).filter(Boolean);
+  const letters =
+    words.length >= 2 ? `${words[0][0]}${words[1][0]}` : (words[0] ?? name).slice(0, 2);
+  return letters.toUpperCase() || '?';
+}

@@ -1,9 +1,9 @@
 /*
- * Sidebar navigation (right side, RTL start). Fixed on desktop with the page content
- * shifted beside it; a drawer opened from a slim top bar below 900px.
+ * Navigation. Desktop: a slim white icon rail on the right (RTL start), fixed, with the
+ * page content beside it. Below 900px: a white drawer opened from a slim top bar.
  */
 
-/* Make room for the sidebar on every page that shows it. */
+/* Make room for the rail on every page that shows it. */
 @media (min-width: 901px) {
   body:has(.app-sidebar) {
     padding-right: var(--sidebar-width);
@@ -27,16 +27,18 @@
   flex-direction: column;
   gap: var(--space-5);
   width: var(--sidebar-width);
-  padding: var(--space-5) var(--space-4);
+  padding: var(--space-4) var(--space-2);
   overflow-y: auto;
-  color: #ffffff;
-  background: var(--sidebar-bg);
+  color: var(--color-text);
+  background: var(--color-surface);
+  /* The inner side (toward the page). */
+  border-left: 1px solid var(--color-border);
 }
 
 .app-sidebar-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--space-2);
 }
 
@@ -45,14 +47,23 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 44px;
-  padding-inline: var(--space-2);
-  margin-inline: calc(-1 * var(--space-2));
-  color: #ffffff;
+  color: var(--color-ink);
   text-decoration: none;
   border-radius: var(--radius-md);
 }
 
-/* The wordmark: text only (Inter 800). */
+/* The rail's logo: a pin on an ink square. */
+.app-rail-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #ffffff;
+  background: var(--color-ink);
+  border-radius: var(--radius-md);
+}
+
+/* The wordmark: text only (Inter 800), in the drawer. */
 .app-wordmark {
   font-family: 'Inter', system-ui, sans-serif;
   font-weight: 800;
@@ -61,6 +72,7 @@
 }
 
 .app-sidebar-title {
+  display: none;
   font-size: 1.3rem;
 }
 
@@ -68,7 +80,7 @@
   display: none;
 }
 
-/* Links */
+/* Links: the icon above a short label. */
 .app-sidebar-nav {
   display: flex;
   flex-direction: column;
@@ -76,16 +88,19 @@
 }
 
 .app-sidebar-link {
-  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 46px;
-  padding: var(--space-2) var(--space-3);
-  font-weight: 500;
-  color: var(--sidebar-text-muted);
+  gap: 2px;
+  min-height: 60px;
+  padding: var(--space-2) 2px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--color-text-muted);
   text-decoration: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   transition:
     background var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
@@ -94,49 +109,128 @@
 .app-sidebar-link-icon {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+}
+
+.app-nav-long {
+  display: none;
 }
 
 .app-sidebar-link:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.07);
+  color: var(--color-ink);
+  background: var(--color-hover);
 }
 
 .app-sidebar-link.is-current {
   font-weight: 700;
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-/* A bar on the outer (right) edge marks the current page. */
-.app-sidebar-link.is-current::before {
-  content: '';
-  position: absolute;
-  inset-block: 10px;
-  inset-inline-start: calc(-1 * var(--space-4));
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: #ffffff;
+  color: var(--color-brand-accent);
+  background: var(--color-brand-accent-soft);
 }
 
 .app-sidebar-brand:focus-visible,
 .app-sidebar-link:focus-visible,
 .app-sidebar-logout:focus-visible,
-.app-sidebar-close:focus-visible {
-  outline: 2px solid #ffffff;
+.app-sidebar-close:focus-visible,
+.app-rail-avatar:focus-visible,
+.app-rail-menu-item:focus-visible {
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 
-/* User and logout at the bottom */
-.app-sidebar-user {
+/* Account: the avatar at the bottom, its menu opens toward the page. */
+.app-rail-account {
+  position: relative;
   display: flex;
+  justify-content: center;
+  margin-top: auto;
+}
+
+.app-rail-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-bg-tint);
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.app-rail-avatar:hover,
+.app-rail-avatar[aria-expanded='true'] {
+  background: var(--color-accent-soft-strong);
+}
+
+.app-rail-menu {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: calc(100% + var(--space-2));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 220px;
+  max-width: 300px;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.app-rail-menu-email {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.app-rail-menu-email bdi {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-rail-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: start;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.app-rail-menu-item:hover {
+  background: var(--color-hover);
+}
+
+/* Email and logout as a block: the drawer only. */
+.app-sidebar-user {
+  display: none;
   flex-direction: column;
   gap: var(--space-2);
   margin-top: auto;
   padding-top: var(--space-4);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid var(--color-border);
 }
 
 .app-sidebar-chip {
@@ -145,7 +239,7 @@
   gap: var(--space-2);
   min-width: 0;
   font-size: var(--font-size-sm);
-  color: var(--sidebar-text-muted);
+  color: var(--color-text-muted);
 }
 
 .app-sidebar-avatar {
@@ -155,8 +249,8 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: var(--color-bg-tint);
+  color: var(--color-ink);
 }
 
 .app-sidebar-chip-text {
@@ -169,19 +263,18 @@
 .app-sidebar-email {
   overflow: hidden;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--color-text);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .app-sidebar-skeleton {
   width: 140px;
-  opacity: 0.4;
 }
 
 .app-sidebar-error {
   font-size: var(--font-size-sm);
-  color: #fecaca;
+  color: var(--color-error);
 }
 
 .app-sidebar-logout {
@@ -189,19 +282,19 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 42px;
+  min-height: 44px;
   font: inherit;
   font-weight: 600;
-  color: #ffffff;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-out);
 }
 
 .app-sidebar-logout:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--color-hover);
 }
 
 /* Mobile top bar (hidden on desktop) */
@@ -223,7 +316,7 @@
     gap: var(--space-2);
     height: var(--header-height);
     padding-inline: var(--space-3);
-    background: #ffffff;
+    background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
   }
 
@@ -256,9 +349,11 @@
     border-radius: var(--radius-sm);
   }
 
-  /* Drawer: off screen (and not focusable) until opened. */
+  /* Drawer: off screen (and not focusable) until opened; full labels in rows. */
   .app-sidebar {
     width: min(300px, 85vw);
+    padding: var(--space-5) var(--space-4);
+    border-left: 1px solid var(--color-border);
     visibility: hidden;
     transform: translateX(100%);
     transition:
@@ -274,14 +369,44 @@
       visibility 0s;
   }
 
+  .app-sidebar-top {
+    justify-content: space-between;
+  }
+
+  .app-rail-logo,
+  .app-nav-short,
+  .app-rail-account {
+    display: none;
+  }
+
+  .app-sidebar-title,
+  .app-nav-long {
+    display: inline;
+  }
+
+  .app-sidebar-user {
+    display: flex;
+  }
+
+  .app-sidebar-link {
+    flex-direction: row;
+    gap: var(--space-3);
+    min-height: 46px;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-md);
+    font-weight: 500;
+    text-align: start;
+    border-radius: var(--radius-pill);
+  }
+
   .app-sidebar-close {
     display: inline-grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.1);
+    color: var(--color-ink);
+    background: var(--color-hover);
     border: none;
     border-radius: 50%;
     cursor: pointer;
