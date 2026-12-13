@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { API_BASE } from '../config';
+import { clearWizard } from '../utils/wizard-draft';
 import { AuthContext } from './auth-context';
 
 const TOKEN_KEY = 'token';
@@ -43,6 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function logout() {
     localStorage.removeItem(TOKEN_KEY);
+    // The new-trip wizard's unsaved choices belong to this user only.
+    clearWizard();
     setToken(null);
   }
 

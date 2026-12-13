@@ -32,6 +32,12 @@ type Props = {
   initiallySelected?: boolean;
   /** The destination center: suggestions only around it. Null: from anywhere (no coordinates). */
   near?: LatLng | null;
+  placeholder?: string;
+  /**
+   * True while a picked hotel's details load (its place id and coordinates are not known
+   * yet). Back to false when they arrive, fail, the text changes, or the field goes away.
+   */
+  onDetailsLoadingChange?: (loading: boolean) => void;
 };
 
 /**
@@ -47,6 +53,8 @@ export function HotelAutocomplete({
   disabled,
   initiallySelected = false,
   near = null,
+  placeholder,
+  onDetailsLoadingChange,
 }: Props) {
   const { token, logout } = useAuth();
   const listboxId = useId();
@@ -76,6 +84,17 @@ export function HotelAutocomplete({
     },
     [],
   );
+
+  // Report the details loading (the latest callback, read in effects only).
+  const detailsLoadingRef = useRef(onDetailsLoadingChange);
+  useEffect(() => {
+    detailsLoadingRef.current = onDetailsLoadingChange;
+  });
+  useEffect(() => {
+    detailsLoadingRef.current?.(loadingDetails);
+  }, [loadingDetails]);
+  // Gone mid-load (e.g. another step): its request is aborted, so nothing is loading.
+  useEffect(() => () => detailsLoadingRef.current?.(false), []);
 
   function cancelSearch() {
     window.clearTimeout(timerRef.current);
@@ -204,6 +223,7 @@ export function HotelAutocomplete({
         autoComplete="off"
         required={required}
         disabled={disabled}
+        placeholder={placeholder}
         value={value}
         onChange={(e) => handleInputChange(e.target.value)}
         onKeyDown={handleKeyDown}

@@ -19,7 +19,8 @@
 }
 
 /* Single inputs (the city search, the typed country): 52px, one 1px line. */
-.wizard-field input {
+.wizard-field input,
+.wizard-field textarea {
   min-height: 52px;
   padding: var(--space-3) var(--space-4);
   font: inherit;
@@ -34,11 +35,13 @@
     box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.wizard-field input:hover {
+.wizard-field input:hover:not(:disabled),
+.wizard-field textarea:hover:not(:disabled) {
   border-color: var(--color-text-muted);
 }
 
-.wizard-field input:focus-visible {
+.wizard-field input:focus-visible,
+.wizard-field textarea:focus-visible {
   outline: none;
   border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
@@ -76,6 +79,12 @@
   padding-inline-start: calc(var(--space-4) + 20px + var(--space-2));
 }
 
+.wizard-field input:disabled,
+.wizard-field textarea:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
 .wizard-field input::placeholder {
   color: var(--color-text-muted);
   opacity: 1;
@@ -104,8 +113,146 @@
   color: var(--color-text-muted);
 }
 
-.wizard-placeholder {
+/* Notes: a low field (two lines), taller only if the user drags it. */
+.wizard-field textarea {
+  min-height: 0;
+  resize: vertical;
+  line-height: var(--line-height-body);
+}
+
+/* Shown only close to the limit. */
+.wizard-counter {
   margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-align: end;
+}
+
+/* After a refresh: the choices are back, the city has to be picked again. */
+.wizard-restored {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.wizard-restored p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+.wizard-restart {
+  min-height: 44px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* "ביטול" / "התחלה מחדש" confirm, inline. */
+.wizard-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.wizard-confirm p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.wizard-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.wizard-confirm-actions .btn {
+  min-height: 44px;
+}
+
+/* Step 5's summary: each line opens its step. */
+.wizard-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.wizard-summary h2 {
+  margin: 0;
+}
+
+.wizard-summary-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.wizard-summary-list li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.wizard-summary-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  text-align: start;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.wizard-summary-row:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.wizard-summary-row:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
+}
+
+.wizard-summary-row:disabled {
+  cursor: default;
+}
+
+.wizard-summary-label {
+  flex-shrink: 0;
+  width: 4.5rem;
+  color: var(--color-text-muted);
+}
+
+.wizard-summary-value {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.wizard-summary-edit {
+  flex-shrink: 0;
+  align-self: center;
   color: var(--color-text-muted);
 }
 

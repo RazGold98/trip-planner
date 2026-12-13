@@ -38,8 +38,13 @@
   cursor: pointer;
 }
 
-.wizard-back:hover {
+.wizard-back:hover:not(:disabled) {
   background: var(--color-hover);
+}
+
+.wizard-back:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
 
 .wizard-back:focus-visible {
@@ -137,12 +142,17 @@
   bottom: 0;
   z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   margin-top: auto;
   padding: var(--space-3) 0 max(var(--space-4), env(safe-area-inset-bottom));
   background: var(--color-bg);
   border-top: 1px solid var(--color-border);
+}
+
+.wizard-bar-status {
+  flex-basis: 100%;
 }
 
 .wizard-next {

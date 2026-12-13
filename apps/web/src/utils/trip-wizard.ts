@@ -2,6 +2,8 @@
  * The new-trip wizard's pure logic (no React, no network): the steps, what each step
  * needs, which step a ?step= address may open, the dates check and the trip length.
  */
+import type { CreateTripBody } from '../api/trips';
+import type { DestinationBody } from './destination-form';
 import { checkFlightTimes, FLIGHT_TIME_PATTERN } from './flight-times.ts';
 import { tripDays } from './trip-days.ts';
 
@@ -38,7 +40,6 @@ export const WIZARD_TEXTS = {
   arrival: 'נחיתה',
   departure: 'טיסה חזרה',
   cityPlaceholder: 'לדוגמה: רומא',
-  placeholder: 'השלב הזה עוד בבנייה.',
   whoLegend: 'עם מי נוסעים',
   whoRequired: 'בחרו עם מי נוסעים',
   more: 'עוד על הטיול',
@@ -49,9 +50,31 @@ export const WIZARD_TEXTS = {
   optionsLoading: 'טוען אפשרויות…',
   optionsFailed: 'לא הצלחנו לטעון את האפשרויות',
   retry: 'נסו שוב',
+  hotelLabel: 'שם המלון',
+  hotelPlaceholder: 'חפשו מלון או הקלידו את שמו',
+  hotelRequired: 'הקלידו את שם המלון או בחרו אותו מהרשימה',
+  hotelAddress: 'כתובת המלון',
+  notes: 'הערות',
+  summaryLegend: 'הטיול שלכם',
+  summaryDestination: 'יעד',
+  summaryDates: 'תאריכים',
+  summaryWho: 'עם מי',
+  summaryInterests: 'תחומים',
+  summaryNoInterests: 'לא נבחרו',
+  edit: 'עריכה',
+  build: 'בנה לי מסלול',
+  saving: 'שומר…',
+  saveFailed: 'לא הצלחנו לשמור את הטיול. הבחירות שלכם נשארו, אפשר לנסות שוב.',
+  restored: 'שמרנו את הבחירות שלכם. בחרו שוב את העיר כדי להמשיך',
+  restart: 'התחלה מחדש',
+  confirmCancel: 'לצאת מהאשף? הבחירות שלכם יימחקו.',
+  confirmCancelYes: 'כן, לצאת',
+  confirmRestart: 'להתחיל מחדש? הבחירות שלכם יימחקו.',
+  confirmRestartYes: 'כן, להתחיל מחדש',
+  confirmNo: 'להישאר',
 } as const;
 
-/** What the steps check. Serializable (stage 4 keeps it in sessionStorage, without Google data). */
+/** What the steps check. Serializable: kept in sessionStorage (see wizard-draft.ts), no Google data. */
 export type WizardDraft = {
   startDate: string;
   endDate: string;
@@ -364,4 +387,84 @@ export function toggleCard(card: DiscoverCard, interests: readonly string[]): st
     return interests.filter((key) => !card.interests.includes(key));
   }
   return [...interests, ...card.defaults.filter((key) => !interests.includes(key))];
+}
+
+// ---------- Step 5: the hotel, the summary and the request body ----------
+
+/** The notes limit (as in the trip form and the server). */
+export const NOTES_MAX_LENGTH = 500;
+/** The notes counter shows only from here on, close to the limit. */
+export const NOTES_COUNTER_FROM = 400;
+
+/** The hotel picked from the list (the fields the body needs). */
+export type PickedHotel = { placeId: string; address: string; lat: number; lng: number };
+
+/**
+ * POST /trips body, the same as the trip form builds it: trimmed hotel name; the address of
+ * the picked hotel, or the one typed with a free hotel name; optional fields only when set;
+ * the picked hotel's place id and coordinates.
+ */
+export function buildTripBody(input: {
+  destination: DestinationBody;
+  hotelName: string;
+  /** Null for a hotel name typed without picking from the list. */
+  pickedHotel: PickedHotel | null;
+  /** The typed address (used only without a picked hotel). */
+  hotelAddress: string;
+  draft: WizardDraft;
+}): CreateTripBody {
+  const { draft, pickedHotel } = input;
+  const body: CreateTripBody = {
+    ...input.destination,
+    hotelName: input.hotelName.trim(),
+    startDate: draft.startDate,
+    endDate: draft.endDate,
+    purposes: [...draft.purposes],
+    interests: [...draft.interests],
+  };
+  const address = (pickedHotel ? pickedHotel.address : input.hotelAddress).trim();
+  if (address) body.hotelAddress = address;
+  const notes = draft.notes.trim();
+  if (notes) body.notes = notes;
+  if (draft.arrivalTime.trim()) body.arrivalTime = draft.arrivalTime.trim();
+  if (draft.departureTime.trim()) body.departureTime = draft.departureTime.trim();
+  if (pickedHotel) {
+    body.googlePlaceId = pickedHotel.placeId;
+    body.lat = pickedHotel.lat;
+    body.lng = pickedHotel.lng;
+  }
+  return body;
+}
+
+/**
+ * Which city a hotel belongs to: the place id of a picked city, or the typed city and
+ * country (search unavailable) without case or extra spaces. Undefined without a city.
+ * Compared with isDestinationChange, so a typed city counts as a change too.
+ */
+export function destinationKey(destination: DestinationBody | null): string | undefined {
+  if (!destination) return undefined;
+  if (destination.destinationPlaceId) return `place:${destination.destinationPlaceId}`;
+  const plain = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+  return `text:${plain(destination.destinationCity)}|${plain(destination.destinationCountry)}`;
+}
+
+/** A summary line: up to `shown` labels, then "ועוד N" ("מסעדות, מוזיאונים ועוד 3"). */
+export function shortList(labels: readonly string[], shown = 2): string {
+  // "ועוד 1" says less than the label itself: one extra is shown in full.
+  if (labels.length <= shown + 1) return labels.join(', ');
+  return `${labels.slice(0, shown).join(', ')} ועוד ${labels.length - shown}`;
+}
+
+const summaryDate = new Intl.DateTimeFormat('he-IL', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+/** "12 במרץ – 18 במרץ · 7 ימים" (the dates are calendar days, so formatted in UTC). */
+export function summaryDates(startDate: string, endDate: string): string {
+  const days = tripLength(startDate, endDate);
+  if (days === null) return '';
+  const format = (iso: string) => summaryDate.format(new Date(`${iso}T00:00:00Z`));
+  return `${format(startDate)} – ${format(endDate)} · ${tripLengthText(days)}`;
 }

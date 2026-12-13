@@ -17,6 +17,8 @@ type Props = {
   next?: { label: string; onClick: () => void; busy?: boolean; disabled?: boolean };
   /** A quiet "דלג" for optional steps. */
   onSkip?: () => void;
+  /** A message right above the main button (e.g. a failed save). */
+  status?: ReactNode;
   children: ReactNode;
 };
 
@@ -34,6 +36,7 @@ export function WizardShell({
   backLabel,
   next,
   onSkip,
+  status,
   children,
 }: Props) {
   const headingId = useId();
@@ -64,7 +67,14 @@ export function WizardShell({
       aria-describedby={hint ? hintId : undefined}
     >
       <div className="wizard-top">
-        <button type="button" className="wizard-back" onClick={onBack} aria-label={backLabel}>
+        <button
+          type="button"
+          className="wizard-back"
+          onClick={onBack}
+          aria-label={backLabel}
+          // While the step is busy (saving), it cannot be left from inside the wizard.
+          disabled={next?.busy}
+        >
           <ChevronRightIcon size={22} />
         </button>
         <div className="wizard-progress">
@@ -96,6 +106,7 @@ export function WizardShell({
 
       {(next || onSkip) && (
         <div className="wizard-bar">
+          {status && <div className="wizard-bar-status">{status}</div>}
           {next && (
             <button
               type="submit"

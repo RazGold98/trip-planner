@@ -2,10 +2,11 @@ import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 're
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CanonicalDestination } from '../api/destinations';
 import { ApiError } from '../api/request';
-import { getTripOptions, type TripOptions } from '../api/trips';
+import { createTrip, getTripOptions, type TripOptions } from '../api/trips';
 import { useAuth } from '../auth/useAuth';
 import { AppHeader } from '../components/AppHeader';
 import { DestinationAutocomplete } from '../components/DestinationAutocomplete';
+import { HotelAutocomplete, type SelectedHotel } from '../components/HotelAutocomplete';
 import {
   CalendarIcon,
   CheckIcon,
@@ -15,6 +16,7 @@ import {
   LandmarkIcon,
   MoonIcon,
   MountainIcon,
+  PencilIcon,
   PlusIcon,
   SearchIcon,
   SofaIcon,
@@ -28,12 +30,20 @@ import { Chip, ChoiceCard } from '../components/wizard/Choice';
 import { WizardDestination } from '../components/wizard/WizardDestination';
 import { WizardShell } from '../components/wizard/WizardShell';
 import { interestLabel, purposeLabel } from '../i18n/trip-labels';
-import { checkDestination, DESTINATION_TEXTS } from '../utils/destination-form';
+import { JUST_CREATED_STATE } from '../utils/build-schedule';
+import {
+  checkDestination,
+  DESTINATION_TEXTS,
+  hotelSearchCenter,
+  isDestinationChange,
+} from '../utils/destination-form';
 import type { TripForImage } from '../utils/destination-image';
 import {
   advanceTarget,
   backAction,
+  buildTripBody,
   checkDates,
+  destinationKey,
   chipClosesCard,
   type DiscoverCard,
   discoverCards,
@@ -41,9 +51,13 @@ import {
   isCardSelected,
   isWho,
   morePurposes,
+  NOTES_COUNTER_FROM,
+  NOTES_MAX_LENGTH,
   parseStep,
   resolveStep,
   selectWho,
+  shortList,
+  summaryDates,
   showsChips,
   toggleCard,
   toggleKey,
@@ -60,12 +74,21 @@ import {
   type WizardStep,
   WIZARD_TEXTS,
 } from '../utils/trip-wizard';
+import {
+  clearWizard,
+  filterDraft,
+  hasChoices,
+  loadWizard,
+  saveWizard,
+} from '../utils/wizard-draft';
 import './TripWizardPage.css';
 
 type FieldError = Extract<DatesCheck, { ok: false }>;
 
 type OptionsState =
   { status: 'loading' } | { status: 'ready'; options: TripOptions } | { status: 'error' };
+
+type SummaryRow = { step: WizardStep; label: string; value: string };
 
 const WHO_ICONS: Record<WhoPurpose, ReactNode> = {
   couples_getaway: <HeartIcon size={24} />,
@@ -95,7 +118,13 @@ export function TripWizardPage() {
   const [searchParams] = useSearchParams();
   const requested = parseStep(searchParams.get('step'));
 
-  const [draft, setDraft] = useState<WizardDraft>(EMPTY_DRAFT);
+  // The choices kept in this tab's sessionStorage (no city or hotel), read once.
+  const [saved] = useState(() => loadWizard());
+  const [draft, setDraft] = useState<WizardDraft>(saved?.draft ?? EMPTY_DRAFT);
+  // Restored after a refresh: step 1 asks for the city again (it is never stored).
+  const [restored, setRestored] = useState(() => saved !== null);
+  const [confirming, setConfirming] = useState<'cancel' | 'restart' | null>(null);
+  const confirmTriggerRef = useRef<HTMLElement | null>(null);
   // The city picked from the list (Google data: kept in memory only, never saved locally).
   const [destination, setDestination] = useState<CanonicalDestination | null>(null);
   const [cityText, setCityText] = useState('');
@@ -106,6 +135,24 @@ export function TripWizardPage() {
   const [whoError, setWhoError] = useState<string | null>(null);
   const firstWhoRef = useRef<HTMLInputElement>(null);
 
+  // The hotel (Google data: memory only). `pickedHotel` is null for a typed name.
+  const [hotelName, setHotelName] = useState('');
+  const [pickedHotel, setPickedHotel] = useState<SelectedHotel | null>(null);
+  const [hotelAddress, setHotelAddress] = useState('');
+  const [hotelError, setHotelError] = useState<string | null>(null);
+  const [hotelCleared, setHotelCleared] = useState(false);
+  // A picked hotel's details are loading: no place id or coordinates yet, so no saving.
+  const [hotelLoading, setHotelLoading] = useState(false);
+  // The city the hotel was entered for (destinationKey): another city clears it.
+  const hotelCityRef = useRef<string | undefined>(undefined);
+
+  // Saving: the ref blocks a second request before the next render (double click, Enter).
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Saved or left: the draft is gone and must not be written again.
+  const doneRef = useRef(false);
+
   // The purposes and interests: one request for the whole wizard (again only on "נסו שוב").
   const { token, logout } = useAuth();
   const [optionsState, setOptionsState] = useState<OptionsState>({ status: 'loading' });
@@ -114,7 +161,11 @@ export function TripWizardPage() {
     if (!token) return;
     const controller = new AbortController();
     getTripOptions(token, { signal: controller.signal })
-      .then((options) => setOptionsState({ status: 'ready', options }))
+      .then((options) => {
+        setOptionsState({ status: 'ready', options });
+        // A restored draft keeps only what the server still offers.
+        setDraft((current) => filterDraft(current, options));
+      })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -132,7 +183,10 @@ export function TripWizardPage() {
     setOptionsAttempt((n) => n + 1);
   }
   // The step the user was on before a redirect to a step with missing data (read in handlers).
-  const resumeRef = useRef<{ step: WizardStep; state: unknown } | null>(null);
+  // After a refresh it starts as the saved step: picking the city again goes back there.
+  const resumeRef = useRef<{ step: WizardStep; state: unknown } | null>(
+    saved && saved.step > 1 ? { step: saved.step, state: null } : null,
+  );
 
   const cityCheck = checkDestination({
     text: cityText,
@@ -140,17 +194,35 @@ export function TripWizardPage() {
     picked: destination,
     fallback: searchUnavailable,
   });
-  const progress: WizardProgress = { draft, hasDestination: cityCheck.ok, hasHotel: false };
+  const progress: WizardProgress = {
+    draft,
+    hasDestination: cityCheck.ok,
+    hasHotel: hotelName.trim() !== '',
+  };
   const step = resolveStep(requested, progress);
+
+  // A confirm belongs to the step it was opened on: any step change closes it.
+  const [confirmStep, setConfirmStep] = useState(step);
+  if (confirmStep !== step) {
+    setConfirmStep(step);
+    setConfirming(null);
+  }
 
   // The address always names the step shown. A step that was skipped over is remembered.
   useEffect(() => {
     if (requested === step) return;
-    if (requested && requested > step && (resumeRef.current?.step ?? 0) < requested) {
+    if (requested && requested > step && (resumeRef.current?.step ?? 0) <= requested) {
       resumeRef.current = { step: requested, state: location.state };
     }
     navigate({ search: `?step=${step}` }, { replace: true, state: null });
   }, [requested, step, navigate, location.state]);
+
+  // Every change is kept for a refresh, with the step the user was really on. Not cleared on
+  // unmount (StrictMode unmounts once on load): only on save, cancel, restart and logout.
+  useEffect(() => {
+    if (doneRef.current) return;
+    saveWizard({ step: resumeRef.current?.step ?? step, draft });
+  }, [draft, step]);
 
   // Step 1 moves on by itself after a pick only when it opened without a city.
   const autoAdvanceRef = useRef(true);
@@ -178,9 +250,63 @@ export function TripWizardPage() {
 
   function handleBack() {
     const action = backAction(step, location.state);
-    if (action.kind === 'exit') navigate('/');
+    if (action.kind === 'exit') askToConfirm('cancel');
     else if (action.kind === 'pop') navigate(-1);
     else navigate({ search: `?step=${action.step}` }, { replace: true, state: null });
+  }
+
+  /** "ביטול" and "התחלה מחדש": a short confirm first, if anything was chosen. */
+  function askToConfirm(kind: 'cancel' | 'restart') {
+    const chosen =
+      hasChoices(draft) ||
+      destination !== null ||
+      cityText.trim() !== '' ||
+      hotelName.trim() !== '';
+    if (!chosen) {
+      if (kind === 'cancel') leave();
+      else restart();
+      return;
+    }
+    confirmTriggerRef.current = document.activeElement as HTMLElement | null;
+    setConfirming(kind);
+  }
+
+  function dismissConfirm() {
+    setConfirming(null);
+    confirmTriggerRef.current?.focus();
+  }
+
+  function leave() {
+    doneRef.current = true;
+    clearWizard();
+    navigate('/');
+  }
+
+  function restart() {
+    clearWizard();
+    setConfirming(null);
+    setRestored(false);
+    setDraft(EMPTY_DRAFT);
+    setDestination(null);
+    setCityText('');
+    setCountryText('');
+    setCityError(null);
+    setDatesError(null);
+    setWhoError(null);
+    clearHotel();
+    setHotelCleared(false);
+    setSaveError(null);
+    hotelCityRef.current = undefined;
+    resumeRef.current = null;
+    autoAdvanceRef.current = true;
+    document.getElementById('wizard-city')?.focus();
+  }
+
+  function clearHotel() {
+    setHotelName('');
+    setPickedHotel(null);
+    setHotelAddress('');
+    setHotelError(null);
   }
 
   function update(patch: Partial<WizardDraft>) {
@@ -193,6 +319,14 @@ export function TripWizardPage() {
     if (!picked) return;
     setCountryText(picked.countryHe);
     setCityError(null);
+    setRestored(false);
+    clearHotelOfOtherCity(
+      destinationKey({
+        destinationCity: picked.cityHe,
+        destinationCountry: picked.countryHe,
+        destinationPlaceId: picked.placeId,
+      }),
+    );
     if (autoAdvanceRef.current) {
       autoAdvanceRef.current = false;
       advance({ hasDestination: true });
@@ -205,7 +339,27 @@ export function TripWizardPage() {
       document.getElementById(countryMissing() ? 'wizard-country' : 'wizard-city')?.focus();
       return;
     }
+    setRestored(false);
+    // A typed city (search unavailable) is never "picked": it is compared on leaving step 1.
+    if (cityCheck.mode !== 'unchanged') clearHotelOfOtherCity(destinationKey(cityCheck.body));
     advance();
+  }
+
+  /** The hotel was entered for another city: clear it, and say so on step 5. */
+  function clearHotelOfOtherCity(cityKey: string | undefined) {
+    if (!cityKey || !hotelName.trim() || !isDestinationChange(hotelCityRef.current, cityKey)) {
+      return;
+    }
+    clearHotel();
+    hotelCityRef.current = undefined;
+    setHotelCleared(true);
+  }
+
+  /** The city the hotel is entered for (step 5 always has one). */
+  function currentCityKey() {
+    return cityCheck.ok && cityCheck.mode !== 'unchanged'
+      ? destinationKey(cityCheck.body)
+      : undefined;
   }
 
   function countryMissing() {
@@ -231,7 +385,58 @@ export function TripWizardPage() {
     advance();
   }
 
+  /** From the summary: edit one step; "המשך" there comes straight back here. */
+  function editStep(target: WizardStep) {
+    resumeRef.current = { step: 5, state: location.state };
+    navigate({ search: `?step=${target}` }, { replace: true, state: null });
+  }
+
+  async function save() {
+    // Also blocks Enter while a picked hotel's details load.
+    if (savingRef.current || hotelLoading || !token) return;
+    // Every step again: a step missing data opens (and "המשך" there returns here).
+    const missing = resolveStep(5, progress);
+    if (missing < 5) {
+      resumeRef.current = { step: 5, state: location.state };
+      navigate({ search: `?step=${missing}` }, { replace: true, state: null });
+      return;
+    }
+    if (!hotelName.trim()) {
+      setHotelError(WIZARD_TEXTS.hotelRequired);
+      document.getElementById('wizard-hotel')?.focus();
+      return;
+    }
+    if (!cityCheck.ok || cityCheck.mode === 'unchanged') return;
+
+    const body = buildTripBody({
+      destination: cityCheck.body,
+      hotelName,
+      pickedHotel,
+      hotelAddress,
+      draft,
+    });
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const trip = await createTrip(token, body);
+      doneRef.current = true;
+      clearWizard();
+      // Replace: "back" from the trip does not land on a filled step 5 that could save it again.
+      navigate(`/trips/${trip._id}`, { replace: true, state: JUST_CREATED_STATE });
+    } catch (err) {
+      savingRef.current = false;
+      setSaving(false);
+      if (err instanceof ApiError && err.status === 401) {
+        logout();
+        return;
+      }
+      setSaveError(WIZARD_TEXTS.saveFailed);
+    }
+  }
+
   const city = destination?.cityHe ?? cityText.trim();
+  const country = destination?.countryHe ?? countryText.trim();
   const imageTrip: TripForImage | null = destination
     ? {
         destinationCity: destination.cityHe,
@@ -250,8 +455,9 @@ export function TripWizardPage() {
   let view: {
     question: string;
     hint?: string;
-    next?: { label: string; onClick: () => void; disabled?: boolean };
+    next?: { label: string; onClick: () => void; disabled?: boolean; busy?: boolean };
     onSkip?: () => void;
+    status?: ReactNode;
     content: ReactNode;
   };
   if (step === 1) {
@@ -260,24 +466,52 @@ export function TripWizardPage() {
       hint: WIZARD_TEXTS.destinationHint,
       next: { label: WIZARD_TEXTS.next, onClick: nextFromCity },
       content: (
-        <CityStep
-          cityText={cityText}
-          countryText={countryText}
-          picked={destination}
-          showCountry={searchUnavailable && !destination}
-          error={cityError}
-          countryMissing={countryMissing()}
-          onCityText={(text) => {
-            setCityText(text);
-            setCityError(null);
-          }}
-          onCountryText={(text) => {
-            setCountryText(text);
-            setCityError(null);
-          }}
-          onPick={handleDestinationPick}
-          onUnavailable={setSearchUnavailable}
-        />
+        <>
+          {restored && (
+            <div className="wizard-restored">
+              <p>{WIZARD_TEXTS.restored}</p>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm wizard-restart"
+                onClick={() => askToConfirm('restart')}
+              >
+                {WIZARD_TEXTS.restart}
+              </button>
+            </div>
+          )}
+          {confirming && (
+            <InlineConfirm
+              text={
+                confirming === 'cancel' ? WIZARD_TEXTS.confirmCancel : WIZARD_TEXTS.confirmRestart
+              }
+              yes={
+                confirming === 'cancel'
+                  ? WIZARD_TEXTS.confirmCancelYes
+                  : WIZARD_TEXTS.confirmRestartYes
+              }
+              onYes={confirming === 'cancel' ? leave : restart}
+              onNo={dismissConfirm}
+            />
+          )}
+          <CityStep
+            cityText={cityText}
+            countryText={countryText}
+            picked={destination}
+            showCountry={searchUnavailable && !destination}
+            error={cityError}
+            countryMissing={countryMissing()}
+            onCityText={(text) => {
+              setCityText(text);
+              setCityError(null);
+            }}
+            onCountryText={(text) => {
+              setCountryText(text);
+              setCityError(null);
+            }}
+            onPick={handleDestinationPick}
+            onUnavailable={setSearchUnavailable}
+          />
+        </>
       ),
     };
   } else if (step === 2) {
@@ -332,9 +566,78 @@ export function TripWizardPage() {
       ),
     };
   } else {
+    const who = whoOf(draft.purposes);
+    const summary: SummaryRow[] = [
+      {
+        step: 1,
+        label: WIZARD_TEXTS.summaryDestination,
+        value: [city, country].filter(Boolean).join(', '),
+      },
+      {
+        step: 2,
+        label: WIZARD_TEXTS.summaryDates,
+        value: summaryDates(draft.startDate, draft.endDate),
+      },
+      {
+        step: 3,
+        label: WIZARD_TEXTS.summaryWho,
+        value: shortList([
+          ...(who ? [WHO_LABELS[who]] : []),
+          ...draft.purposes.filter((key) => !isWho(key)).map(purposeLabel),
+        ]),
+      },
+      {
+        step: 4,
+        label: WIZARD_TEXTS.summaryInterests,
+        value:
+          draft.interests.length > 0
+            ? shortList(draft.interests.map(interestLabel))
+            : WIZARD_TEXTS.summaryNoInterests,
+      },
+    ];
     view = {
       question: WIZARD_TEXTS.questions[5],
-      content: <p className="wizard-placeholder">{WIZARD_TEXTS.placeholder}</p>,
+      next: {
+        label: saving ? WIZARD_TEXTS.saving : WIZARD_TEXTS.build,
+        onClick: () => void save(),
+        busy: saving,
+        disabled: hotelLoading,
+      },
+      status: saveError && (
+        <p className="wizard-error" role="alert">
+          {saveError}
+        </p>
+      ),
+      content: (
+        <HotelStep
+          hotelName={hotelName}
+          picked={pickedHotel}
+          address={hotelAddress}
+          error={hotelError}
+          cleared={hotelCleared}
+          loading={hotelLoading}
+          near={hotelSearchCenter({ picked: destination, unchanged: false })}
+          notes={draft.notes}
+          summary={summary}
+          disabled={saving}
+          onHotelName={(text) => {
+            setHotelName(text);
+            hotelCityRef.current = currentCityKey();
+            setHotelError(null);
+            setHotelCleared(false);
+          }}
+          onPick={(hotel) => {
+            setPickedHotel(hotel);
+            hotelCityRef.current = currentCityKey();
+            // The picked hotel's own address is used; a typed one is for a typed name only.
+            if (hotel) setHotelAddress('');
+          }}
+          onAddress={setHotelAddress}
+          onLoadingChange={setHotelLoading}
+          onNotes={(notes) => update({ notes })}
+          onEdit={editStep}
+        />
+      ),
     };
   }
 
@@ -350,6 +653,7 @@ export function TripWizardPage() {
           context={step > 1 && imageTrip ? <WizardDestination trip={imageTrip} /> : undefined}
           next={view.next}
           onSkip={view.onSkip}
+          status={view.status}
           onBack={handleBack}
           backLabel={step === 1 ? WIZARD_TEXTS.cancel : WIZARD_TEXTS.back}
         >
@@ -745,5 +1049,153 @@ function DiscoverStep(props: {
         );
       })}
     </fieldset>
+  );
+}
+
+/** A short inline confirm (as in "מחק טיול"): the safe choice takes the focus. */
+function InlineConfirm(props: { text: string; yes: string; onYes: () => void; onNo: () => void }) {
+  const textId = useId();
+  return (
+    <div className="wizard-confirm" role="group" aria-labelledby={textId}>
+      <p id={textId}>{props.text}</p>
+      <div className="wizard-confirm-actions">
+        <button type="button" className="btn btn-danger btn-sm" onClick={props.onYes}>
+          {props.yes}
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" autoFocus onClick={props.onNo}>
+          {WIZARD_TEXTS.confirmNo}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Step 5: the hotel (required), its address, notes, and the trip summary. */
+function HotelStep(props: {
+  hotelName: string;
+  picked: SelectedHotel | null;
+  address: string;
+  error: string | null;
+  cleared: boolean;
+  /** A picked hotel's details are loading. */
+  loading: boolean;
+  near: { lat: number; lng: number } | null;
+  notes: string;
+  summary: SummaryRow[];
+  disabled: boolean;
+  onHotelName: (text: string) => void;
+  onPick: (hotel: SelectedHotel | null) => void;
+  onAddress: (address: string) => void;
+  onLoadingChange: (loading: boolean) => void;
+  onNotes: (notes: string) => void;
+  onEdit: (step: WizardStep) => void;
+}) {
+  const errorId = useId();
+  const counterId = useId();
+  const summaryId = useId();
+  // Not while a picked hotel loads (it is not a typed one; no flicker of the field).
+  const typedHotel = !props.picked && !props.loading && props.hotelName.trim() !== '';
+  const showCounter = props.notes.length >= NOTES_COUNTER_FROM;
+
+  return (
+    <>
+      <div className={`wizard-field${props.error ? ' is-invalid' : ''}`}>
+        <label htmlFor="wizard-hotel" className="sr-only">
+          {WIZARD_TEXTS.hotelLabel}
+        </label>
+        <div className="wizard-search">
+          <SearchIcon size={20} className="wizard-search-icon" />
+          <HotelAutocomplete
+            id="wizard-hotel"
+            value={props.hotelName}
+            onChange={props.onHotelName}
+            onSelect={props.onPick}
+            // Back on this step with a picked hotel: it is still picked.
+            initiallySelected={props.picked !== null}
+            near={props.near}
+            disabled={props.disabled}
+            placeholder={WIZARD_TEXTS.hotelPlaceholder}
+            onDetailsLoadingChange={props.onLoadingChange}
+          />
+        </div>
+        {props.picked && (
+          <p className="wizard-picked">
+            <CheckIcon size={16} />
+            <span className="sr-only">{DESTINATION_TEXTS.picked} </span>
+            <bdi>{props.picked.address || props.picked.name}</bdi>
+          </p>
+        )}
+        {props.cleared && (
+          <p className="wizard-note" role="status">
+            {DESTINATION_TEXTS.hotelCleared}
+          </p>
+        )}
+        {props.error && (
+          <p id={errorId} className="wizard-error" role="alert">
+            {props.error}
+          </p>
+        )}
+      </div>
+
+      {typedHotel && (
+        <div className="wizard-field">
+          <label htmlFor="wizard-hotel-address" className="wizard-label">
+            {WIZARD_TEXTS.hotelAddress}{' '}
+            <span className="wizard-optional">{WIZARD_TEXTS.optional}</span>
+          </label>
+          <input
+            id="wizard-hotel-address"
+            type="text"
+            autoComplete="off"
+            value={props.address}
+            onChange={(e) => props.onAddress(e.target.value)}
+            disabled={props.disabled}
+          />
+        </div>
+      )}
+
+      <div className="wizard-field">
+        <label htmlFor="wizard-notes" className="wizard-label">
+          {WIZARD_TEXTS.notes} <span className="wizard-optional">{WIZARD_TEXTS.optional}</span>
+        </label>
+        <textarea
+          id="wizard-notes"
+          rows={2}
+          maxLength={NOTES_MAX_LENGTH}
+          value={props.notes}
+          onChange={(e) => props.onNotes(e.target.value)}
+          disabled={props.disabled}
+          aria-describedby={showCounter ? counterId : undefined}
+        />
+        {showCounter && (
+          <p id={counterId} className="wizard-counter">
+            {props.notes.length}/{NOTES_MAX_LENGTH}
+          </p>
+        )}
+      </div>
+
+      <section className="wizard-summary" aria-labelledby={summaryId}>
+        <h2 id={summaryId} className="wizard-label">
+          {WIZARD_TEXTS.summaryLegend}
+        </h2>
+        <ul className="wizard-summary-list">
+          {props.summary.map((row) => (
+            <li key={row.step}>
+              <button
+                type="button"
+                className="wizard-summary-row"
+                onClick={() => props.onEdit(row.step)}
+                disabled={props.disabled}
+              >
+                <span className="wizard-summary-label">{row.label}</span>
+                <bdi className="wizard-summary-value">{row.value}</bdi>
+                <span className="sr-only">, {WIZARD_TEXTS.edit}</span>
+                <PencilIcon size={16} className="wizard-summary-edit" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }
