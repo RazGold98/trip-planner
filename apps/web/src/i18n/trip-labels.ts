@@ -12,6 +12,8 @@ const PURPOSE_LABELS: Record<string, string> = {
   friends_party_trip: 'טיול חברים למסיבות',
   couples_getaway: 'חופשה זוגית',
   business: 'עסקים',
+  friends: 'חברים',
+  solo: 'לבד',
 };
 
 const INTEREST_LABELS: Record<string, string> = {

@@ -14,6 +14,9 @@ export const TRIP_PURPOSES = [
   'friends_party_trip',
   'couples_getaway',
   'business',
+  // Who is traveling (the new-trip wizard's "עם מי נוסעים?").
+  'friends',
+  'solo',
 ] as const;
 
 export type TripPurpose = (typeof TRIP_PURPOSES)[number];

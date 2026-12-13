@@ -95,6 +95,7 @@ describe('Trips (e2e)', () => {
     it('returns the purposes and interests lists', async () => {
       const res = await http().get('/trips/options').set('Authorization', userA.auth).expect(200);
       expect(res.body).toEqual({ purposes: [...TRIP_PURPOSES], interests: [...TRIP_INTERESTS] });
+      expect(res.body.purposes).toEqual(expect.arrayContaining(['friends', 'solo']));
     });
   });
 
@@ -125,6 +126,22 @@ describe('Trips (e2e)', () => {
     it('rejects a body that tries to set userId with 400, and saves nothing', async () => {
       await createTrip(userA, { userId: userB.id }).expect(400);
       expect(await connection.collection('trips').countDocuments()).toBe(0);
+    });
+
+    it.each([['solo'], ['friends']])(
+      'accepts the purpose %s, alone or with others',
+      async (who) => {
+        const alone = await createTrip(userA, { purposes: [who] }).expect(201);
+        expect(alone.body.purposes).toEqual([who]);
+        const mixed = await createTrip(userA, { purposes: [who, 'friends_party_trip'] }).expect(
+          201,
+        );
+        expect(mixed.body.purposes).toEqual([who, 'friends_party_trip']);
+      },
+    );
+
+    it('rejects solo twice (no duplicate purposes)', async () => {
+      await createTrip(userA, { purposes: ['solo', 'solo'] }).expect(400);
     });
 
     it('allows empty interests', async () => {
@@ -346,6 +363,15 @@ describe('Trips (e2e)', () => {
         .collection('trips')
         .findOne({ _id: new Types.ObjectId(created.body._id as string) });
       expect(stored).toMatchObject({ notes: 'New notes', hotelName: 'Hotel Artemide' });
+    });
+
+    it('changes the purposes to the new solo / friends values', async () => {
+      const created = await createTrip(userA).expect(201);
+      const res = await patch(userA, created.body._id, { purposes: ['friends', 'food'] }).expect(
+        200,
+      );
+      expect(res.body.purposes).toEqual(['friends', 'food']);
+      await patch(userA, created.body._id, { purposes: ['solo', 'skydiving'] }).expect(400);
     });
 
     it('clears hotelAddress and notes when sent as an empty string', async () => {
