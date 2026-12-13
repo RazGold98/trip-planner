@@ -101,7 +101,6 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 110px;
   padding: var(--space-3) 14px;
   overflow: hidden;
   color: var(--color-accent-contrast);
@@ -112,6 +111,12 @@
 .sp-overview p,
 .sp-overview h3 {
   margin: 0;
+}
+
+.sp-overview-date,
+.sp-overview-title,
+.sp-overview-text {
+  flex-shrink: 0;
 }
 
 .sp-overview-date {
@@ -139,8 +144,10 @@
 
 .sp-overview-stats {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.78);
@@ -149,6 +156,19 @@
 
 .sp-overview .sp-overview-stats {
   margin-top: 4px;
+}
+
+.sp-overview-stats > span {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* The last stat (the category mix) gives way first, with "…". */
+.sp-overview-stats > span:last-child {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sp-overview-stats > span + span::before {
@@ -175,7 +195,6 @@
 
 @media (max-width: 1100px) {
   .sp-overview {
-    max-height: 96px;
     padding: 10px var(--space-3);
   }
 }

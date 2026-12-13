@@ -30,11 +30,10 @@ export function DailyOverview({ day, summary, compact = false }: Props) {
       </h3>
       {!compact && <p className="sp-overview-text">{summary.description}</p>}
       {!compact && stats.length > 0 && (
-        <p className="sp-overview-stats">
+        <p className="sp-overview-stats" title={stats.join(' · ')}>
           {stats.map((part, index) => (
-            <span key={index} dir={part === summary.span ? 'ltr' : undefined}>
-              {part}
-            </span>
+            // The time span reads left to right; the separator stays on the RTL side.
+            <span key={index}>{part === summary.span ? <bdi dir="ltr">{part}</bdi> : part}</span>
           ))}
         </p>
       )}
