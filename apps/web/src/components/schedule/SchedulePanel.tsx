@@ -330,13 +330,20 @@ function EmptyDay({ onDiscover }: { onDiscover: () => void }) {
       <p className="sp-empty-day-text">
         {tripEmpty
           ? 'נבנה לך לוז לכל הימים מתוך המקומות שמצאנו ליד המלון. אחר כך משנים מה שרוצים.'
-          : 'אפשר לבנות לוז לכל הטיול, או לבחור מקומות ליום הזה.'}
+          : 'אפשר לבחור מקומות ליום הזה, או לבנות לוז חדש לכל הטיול.'}
       </p>
-      <BuildSchedule />
-      <button type="button" className="btn btn-secondary sp-empty-day-pick" onClick={onDiscover}>
+      {/* A trip with stops on other days: picking for this day comes first; building
+          replaces the whole schedule (after the usual question). */}
+      {tripEmpty && <BuildSchedule />}
+      <button
+        type="button"
+        className={`btn ${tripEmpty ? 'btn-secondary' : 'btn-primary'} sp-empty-day-pick`}
+        onClick={onDiscover}
+      >
         <CompassIcon size={18} />
         אבחר בעצמי
       </button>
+      {!tripEmpty && <BuildSchedule secondary />}
       <p className="sp-empty-day-blocks">
         או הוסף בלוק:{' '}
         {FIXED_BLOCKS.map((type, index) => (

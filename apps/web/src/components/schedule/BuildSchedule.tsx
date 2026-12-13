@@ -15,7 +15,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * messages and the question stay. The state and the steps live in ScheduleProvider (they go on while the panel is closed);
  * this shows them. The bar's 15 seconds count only while it is on screen.
  */
-export function BuildSchedule({ showButton = true }: { showButton?: boolean }) {
+export function BuildSchedule({
+  showButton = true,
+  secondary = false,
+}: {
+  showButton?: boolean;
+  /** A quieter "בנה לוז לכל הטיול" (the phone's empty day in a trip that has stops). */
+  secondary?: boolean;
+}) {
   const schedule = useSchedule();
   const { build: state, buildDispatch: dispatch, buildButtonRef, registerBuildView } = schedule;
   const barRef = useRef<HTMLDivElement>(null);
@@ -49,7 +56,7 @@ export function BuildSchedule({ showButton = true }: { showButton?: boolean }) {
         <button
           ref={buildButtonRef}
           type="button"
-          className="btn btn-primary sp-build-btn"
+          className={`btn ${secondary ? 'btn-secondary' : 'btn-primary'} sp-build-btn`}
           disabled={!ready || busy}
           aria-busy={state.phase === 'building'}
           onClick={() => dispatch({ type: 'CLICK', hasItems: schedule.items.length > 0 })}
@@ -59,7 +66,7 @@ export function BuildSchedule({ showButton = true }: { showButton?: boolean }) {
           ) : (
             <SparklesIcon size={17} />
           )}
-          {buildButtonLabel(state)}
+          {secondary && state.phase !== 'building' ? 'בנה לוז לכל הטיול' : buildButtonLabel(state)}
         </button>
       )}
 
