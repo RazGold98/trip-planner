@@ -4,6 +4,7 @@ import { pickerSlots } from '../../utils/position-picker';
 import { dayItems, entryKey, entryName, type ScheduleEntry } from '../../utils/schedule';
 import { CheckIcon, CloseIcon, PlusIcon } from '../icons/Icons';
 import { useSchedule } from '../schedule/schedule-context';
+import { useBackToClose } from './useBackToClose';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -49,6 +50,8 @@ export function PositionPicker({ entryKeyValue: key, dayIndex, onClose }: Props)
   });
   const [slot, setSlot] = useState(initial.index);
   const [time, setTime] = useState(initial.time);
+  // Back closes the picker first.
+  useBackToClose(true, onClose);
 
   // The entry left the schedule (removed elsewhere): nothing to place.
   const gone = !item;

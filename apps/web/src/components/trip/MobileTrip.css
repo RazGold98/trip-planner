@@ -921,3 +921,28 @@
   justify-content: center;
   min-height: 52px;
 }
+
+/* ---------- Touch targets: at least 44px on the phone trip page ---------- */
+
+.mt .sp-text-btn,
+.mt .sp-block-btn,
+.mt .bank-chip,
+.mt .bank-place-remove,
+.tl-sheet.is-bottom .tl-sheet-link {
+  min-height: 44px;
+}
+
+@media (max-width: 1100px) {
+  .day-menu-item {
+    min-height: 44px;
+  }
+}
+
+.tl-sheet.is-bottom .sp-icon-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.tl-sheet.is-bottom .field-input {
+  min-height: 44px;
+}

@@ -18,6 +18,7 @@ import {
 import { DayMenu } from './DayMenu';
 import { dispatchRemoveConfirm, useRemoveConfirm } from './remove-confirm-store';
 import { useSchedule } from './schedule-context';
+import { useBackToClose } from '../trip/useBackToClose';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -67,6 +68,8 @@ export function ActivityActionsSheet({
   const place = item?.kind === 'place' ? schedule.places.get(item.placeId) : undefined;
   const missing = item?.kind === 'place' ? schedule.missing.get(item.placeId) : undefined;
   const [title, setTitle] = useState(item?.kind === 'block' ? (item.title ?? '') : '');
+  // The phone: back closes the sheet first.
+  useBackToClose(narrow, onClose);
 
   // The entry left the schedule (removed here or elsewhere): nothing to act on.
   const gone = !item;
