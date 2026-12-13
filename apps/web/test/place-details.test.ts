@@ -29,6 +29,19 @@ describe('todayRowIndex (Monday = 0 ... Sunday = 6)', () => {
     assert.equal(todayRowIndex(at('2026-11-29T23:30:00Z'), 60), 0);
   });
 
+  it("without an offset, the trip's zone decides the day", () => {
+    // Monday 22:30 UTC: already Tuesday in Tokyo, still Monday in New York.
+    assert.equal(todayRowIndex(at('2026-11-30T22:30:00Z'), undefined, 'Asia/Tokyo'), 1);
+    assert.equal(todayRowIndex(at('2026-11-30T22:30:00Z'), undefined, 'America/New_York'), 0);
+    // The place's own offset still wins over the zone.
+    assert.equal(todayRowIndex(at('2026-11-30T22:30:00Z'), 0, 'Asia/Tokyo'), 0);
+  });
+
+  it('an unknown zone falls back to the browser day', () => {
+    const now = Date.now();
+    assert.equal(todayRowIndex(now, undefined, 'Mars/Base'), (new Date(now).getDay() + 6) % 7);
+  });
+
   it('falls back to the browser day without an offset', () => {
     const now = Date.now();
     assert.equal(todayRowIndex(now), (new Date(now).getDay() + 6) % 7);

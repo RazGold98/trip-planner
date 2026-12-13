@@ -21,6 +21,7 @@ import {
   StarIcon,
 } from './icons/Icons';
 import { ScheduleButton } from './schedule/ScheduleButton';
+import { useSchedule } from './schedule/schedule-context';
 import './PlaceDetailsDialog.css';
 
 const FOCUSABLE =
@@ -265,8 +266,9 @@ export function PlaceDetailsDialog({ tripId, place, mapUrl, onClose, scheduled }
 function HoursList({ lines, utcOffsetMinutes }: { lines: string[]; utcOffsetMinutes?: number }) {
   // The time when the window opened (kept stable across re-renders).
   const [openedAt] = useState(() => Date.now());
+  const { timeZone } = useSchedule();
   // Google lists Monday to Sunday; highlight "today" only for a full week.
-  const today = lines.length === 7 ? todayRowIndex(openedAt, utcOffsetMinutes) : -1;
+  const today = lines.length === 7 ? todayRowIndex(openedAt, utcOffsetMinutes, timeZone) : -1;
   return (
     <section className="pd-section">
       <span className="pd-label">שעות פתיחה</span>

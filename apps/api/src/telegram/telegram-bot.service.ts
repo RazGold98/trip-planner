@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { tripTimeZone } from '../common/time-zone';
 import { toAgentTrip } from '../telegram-agent/agent-data';
 import { sanitizeMemoryText } from '../telegram-agent/agent-memory';
 import { ProposalService } from '../telegram-agent/proposal.service';
@@ -402,7 +403,10 @@ export class TelegramBotService {
     );
   }
 
-  /** "היום" and "מחר" (the date in TELEGRAM_DEFAULT_TIMEZONE) on the selected trip. */
+  /**
+   * "היום" and "מחר" on the selected trip: the date in the trip's own zone (old trips
+   * without one: TELEGRAM_DEFAULT_TIMEZONE). The trip itself was chosen with the default.
+   */
   private async sendDayOf(
     chatId: number,
     which: 'today' | 'tomorrow',
@@ -410,7 +414,8 @@ export class TelegramBotService {
     label: string,
   ): Promise<void> {
     const offset = which === 'today' ? 0 : 1;
-    const date = addDays(dateInZone(this.now(), this.telegram.config.timezone), offset);
+    const zone = tripTimeZone(trip, this.telegram.config.timezone);
+    const date = addDays(dateInZone(this.now(), zone), offset);
     const index = tripDayIndex(trip, date);
     const messages = index === null ? null : await this.telegram.oneDay(trip, index, label);
     if (!messages) {

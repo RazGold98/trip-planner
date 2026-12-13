@@ -33,6 +33,8 @@ export type AgentTrip = {
   interests: TripInterest[];
   /** Places the user added to the bank with its search box (ids only). */
   customPlaceIds?: string[];
+  /** The destination's IANA zone (missing on old trips). */
+  timeZone?: string;
 };
 
 export type AgentScheduleItem = {
@@ -129,6 +131,7 @@ export function toAgentTrip(trip: TripDocument): AgentTrip {
     dayCount: tripDayCount(trip.startDate, trip.endDate),
     interests: [...(trip.interests ?? [])],
     customPlaceIds: (trip.customPlaces ?? []).map((entry) => entry.placeId),
+    ...(trip.destinationTimeZone ? { timeZone: trip.destinationTimeZone } : {}),
   };
 }
 

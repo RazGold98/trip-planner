@@ -5,7 +5,14 @@ import {
   mapsScriptUrl,
   type MapsApi,
 } from '../src/components/daymap/google-maps.ts';
-import { boundsOf, dayMarkers, isDayMapShown, isSinglePoint } from '../src/utils/day-map.ts';
+import {
+  boundsOf,
+  dayMarkers,
+  isDayMapShown,
+  isSinglePoint,
+  markerCardTarget,
+  scheduledOf,
+} from '../src/utils/day-map.ts';
 import type { ScheduleEntry } from '../src/utils/schedule.ts';
 
 const place = (placeId: string, dayIndex: number, order: number, time?: string): ScheduleEntry => ({
@@ -162,5 +169,41 @@ describe('maps script loader (mocked, no network)', () => {
     assert.equal(url.searchParams.get('key'), 'a b&c');
     assert.equal(url.searchParams.get('loading'), 'async');
     assert.equal(url.searchParams.get('callback'), '__tripDayMapReady');
+  });
+});
+
+describe('day map: a click on a pin', () => {
+  const days = [{ iso: '2026-12-06' }, { iso: '2026-12-07' }];
+  const items = [place('a', 0, 0, '09:00'), place('b', 1, 0), block('r', 1, 1)];
+
+  it("a scheduled place's pin opens its card with the item's day and time", () => {
+    const [marker] = dayMarkers(items, 0, places);
+    assert.deepEqual(markerCardTarget(marker.key, items, days, places), {
+      place: places.get('a'),
+      scheduled: { isoDate: '2026-12-06', time: '09:00' },
+    });
+    // An item without a time: the day only (the hours line then says nothing).
+    assert.deepEqual(markerCardTarget('place:b', items, days, places)?.scheduled, {
+      isoDate: '2026-12-07',
+      time: undefined,
+    });
+  });
+
+  it('the hotel pin, a block and a gone item or place open nothing', () => {
+    assert.equal(markerCardTarget('hotel', items, days, places), null);
+    assert.equal(markerCardTarget('block:r', items, days, places), null);
+    assert.equal(markerCardTarget('place:zzz', items, days, places), null);
+    const withoutPlace = [place('ghost', 0, 0, '10:00')];
+    assert.equal(markerCardTarget('place:ghost', withoutPlace, days, places), null);
+  });
+
+  it('opens the card the same way as the schedule panel (same day and time)', () => {
+    const item = items[0];
+    assert.deepEqual(
+      markerCardTarget('place:a', items, days, places)?.scheduled,
+      scheduledOf(item, days),
+    );
+    // A day that left the trip: no day and time (as in the panel).
+    assert.equal(scheduledOf({ dayIndex: 5, time: '10:00' }, days), undefined);
   });
 });

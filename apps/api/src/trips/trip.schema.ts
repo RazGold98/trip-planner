@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
+import { isIanaTimeZone } from '../common/time-zone';
 import { User } from '../users/user.schema';
 import {
   TRIP_INTERESTS,
@@ -108,6 +109,18 @@ export class Trip {
 
   @Prop()
   destinationLocationExpiresAt?: Date;
+
+  /**
+   * The destination's IANA zone ("Europe/Amsterdam"), computed by us offline from the
+   * coordinates (not Google content: kept permanently). Missing on old trips: the bot
+   * uses TELEGRAM_DEFAULT_TIMEZONE then.
+   */
+  @Prop({
+    type: String,
+    maxlength: 64,
+    validate: { validator: isIanaTimeZone, message: 'Not an IANA time zone' },
+  })
+  destinationTimeZone?: string;
 
   /** Optional: landing time on the first day ("HH:mm", local). Missing = 12:00 for the schedule builder. */
   @Prop({ type: String, match: TRIP_TIME_PATTERN })

@@ -33,6 +33,8 @@ export type Trip = {
   arrivalTime?: string;
   /** Optional flight-home time on the last day ("HH:mm"). */
   departureTime?: string;
+  /** The destination's IANA zone, computed by the server (missing on old trips). */
+  destinationTimeZone?: string;
   createdAt: string;
 };
 

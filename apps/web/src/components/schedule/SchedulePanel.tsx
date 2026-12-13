@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { knownPlacePeriods, subscribeKnownPeriods } from '../../api/place-details';
 import type { Place } from '../../api/trips';
+import { scheduledOf } from '../../utils/day-map';
 import { formatDistance } from '../../utils/format';
 import { isClosedAtItem } from '../../utils/opening-hours';
 import { mapsUrl } from '../../utils/places';
@@ -163,11 +164,7 @@ export function SchedulePanel({ tripId, onHide, hideLabel, titleId }: Props) {
           tripId={tripId}
           place={opened.place}
           mapUrl={mapsUrl(opened.place)}
-          scheduled={
-            days[opened.item.dayIndex]
-              ? { isoDate: days[opened.item.dayIndex].iso, time: opened.item.time }
-              : undefined
-          }
+          scheduled={scheduledOf(opened.item, days)}
           onClose={() => setOpened(null)}
         />
       )}

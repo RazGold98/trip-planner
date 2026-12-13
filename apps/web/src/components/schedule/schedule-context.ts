@@ -32,6 +32,8 @@ export type ScheduleContextValue = {
   status: 'loading' | 'ready' | 'error';
   reload: () => void;
   days: TripDay[];
+  /** The trip's IANA zone from the server (missing on old trips). */
+  timeZone?: string;
   items: ScheduleEntry[];
   /** Card data for scheduled (and bank) places, by place id. */
   places: ReadonlyMap<string, Place>;

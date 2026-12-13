@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { Place } from '../../api/trips';
 import {
   boundsOf,
   type DayMarker,
@@ -7,8 +8,11 @@ import {
   isDayMapShown,
   isSinglePoint,
   type LatLng,
+  markerCardTarget,
 } from '../../utils/day-map';
+import { mapsUrl } from '../../utils/places';
 import { BedIcon, ChevronLeftIcon } from '../icons/Icons';
+import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
 import { useSchedule } from '../schedule/schedule-context';
 import { focusDayMapEntry, useDayMapArea, useDayMapFocus } from './day-map-store';
 import { type GoogleMap, type MapsApi, type OverlayViewBase, useGoogleMaps } from './google-maps';
@@ -47,7 +51,13 @@ type Pin = LatLng & { key: string; name: string; number?: number };
  * Not on the page at all without a browser key or when Google fails.
  */
 export function DayMap({ tripId, hotelName }: { tripId: string; hotelName: string }) {
-  const { items, places, activeDay } = useSchedule();
+  const { items, places, activeDay, days } = useSchedule();
+  // The place card opened from a pin (the same card, day and time as in the panel).
+  const [opened, setOpened] = useState<ReturnType<typeof markerCardTarget<Place>>>(null);
+  const openPin = useCallback(
+    (key: string) => setOpened(markerCardTarget(key, items, days, places)),
+    [items, days, places],
+  );
   const area = useDayMapArea(tripId);
   const hotel = area?.hotel ?? null;
   const markers = useMemo(() => dayMarkers(items, activeDay, places), [items, activeDay, places]);
@@ -117,12 +127,23 @@ export function DayMap({ tripId, hotelName }: { tripId: string; hotelName: strin
               radiusKm={area?.radiusKm}
               dayIndex={activeDay}
               collapsed={collapsed}
+              onOpen={openPin}
             />
           ) : (
             <div className="day-map-placeholder" aria-hidden="true" />
           )}
         </div>
       </div>
+
+      {opened && (
+        <PlaceDetailsDialog
+          tripId={tripId}
+          place={opened.place}
+          mapUrl={mapsUrl(opened.place)}
+          scheduled={opened.scheduled}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </section>
   );
 }
@@ -135,8 +156,9 @@ function MapCanvas(props: {
   radiusKm: number | undefined;
   dayIndex: number;
   collapsed: boolean;
+  onOpen: (key: string) => void;
 }) {
-  const { api, hotel, hotelName, markers, radiusKm, dayIndex, collapsed } = props;
+  const { api, hotel, hotelName, markers, radiusKm, dayIndex, collapsed, onOpen } = props;
   const [map, setMap] = useState<GoogleMap | null>(null);
   const focus = useDayMapFocus();
   const firstPoint = hotel ?? markers[0];
@@ -236,13 +258,25 @@ function MapCanvas(props: {
     <>
       <div ref={containerRef} className="day-map-canvas" />
       {hosts.map(({ pin, element }) =>
-        createPortal(<PinButton pin={pin} selected={focus?.key === pin.key} />, element, pin.key),
+        createPortal(
+          <PinButton pin={pin} selected={focus?.key === pin.key} onOpen={onOpen} />,
+          element,
+          pin.key,
+        ),
       )}
     </>
   );
 }
 
-function PinButton({ pin, selected }: { pin: Pin; selected: boolean }) {
+function PinButton({
+  pin,
+  selected,
+  onOpen,
+}: {
+  pin: Pin;
+  selected: boolean;
+  onOpen: (key: string) => void;
+}) {
   if (pin.number === undefined) {
     return (
       <span className="day-map-pin day-map-hotel" role="img" aria-label={`המלון: ${pin.name}`}>
@@ -258,7 +292,12 @@ function PinButton({ pin, selected }: { pin: Pin; selected: boolean }) {
         aria-label={`${pin.number}. ${pin.name}`}
         aria-pressed={selected}
         title={pin.name}
-        onClick={() => focusDayMapEntry(pin.key, 'map')}
+        aria-haspopup="dialog"
+        onClick={() => {
+          // The row in the panel is highlighted, and the place card opens.
+          focusDayMapEntry(pin.key, 'map');
+          onOpen(pin.key);
+        }}
       >
         {pin.number}
       </button>

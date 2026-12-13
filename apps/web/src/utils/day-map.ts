@@ -92,3 +92,29 @@ export function isDayMapShown(input: {
 }): boolean {
   return Boolean(input.apiKey?.trim()) && input.status !== 'failed' && input.hasPoints;
 }
+
+/** The place card's day ("YYYY-MM-DD") and time for a schedule item (as the panel opens it). */
+export function scheduledOf(
+  item: Pick<ScheduleEntry, 'dayIndex' | 'time'>,
+  days: readonly { iso: string }[],
+): { isoDate: string; time?: string } | undefined {
+  const day = days[item.dayIndex];
+  return day ? { isoDate: day.iso, time: item.time } : undefined;
+}
+
+/**
+ * A click on a map pin: the place card to open, with the item's day and time, or null
+ * (the hotel pin, or a pin whose item or place is no longer there).
+ */
+export function markerCardTarget<P>(
+  pinKey: string,
+  items: readonly ScheduleEntry[],
+  days: readonly { iso: string }[],
+  places: ReadonlyMap<string, P>,
+): { place: P; scheduled: { isoDate: string; time?: string } | undefined } | null {
+  const item = items.find((entry) => entry.kind === 'place' && entryKey(entry) === pinKey);
+  if (!item || item.kind !== 'place') return null;
+  const place = places.get(item.placeId);
+  if (!place) return null;
+  return { place, scheduled: scheduledOf(item, days) };
+}

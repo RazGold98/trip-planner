@@ -448,8 +448,52 @@ describe('Telegram bot (e2e)', () => {
       expect(tomorrow).toBe(TRIP_LINE + '<b>יום חמישי 3.12</b>\n\nאין פעילויות ביום הזה');
     });
 
-    it('uses the date in Jerusalem near midnight', async () => {
-      const { chatId } = await setup();
+    /** Sets (or, with null, removes as on an old trip) the trip's stored zone. */
+    const setZone = (tripId: string, zone: string | null) =>
+      connection
+        .collection('trips')
+        .updateOne(
+          { _id: new Types.ObjectId(tripId) },
+          zone ? { $set: { destinationTimeZone: zone } } : { $unset: { destinationTimeZone: '' } },
+        );
+    const dayAt = async (chatId: number, command: string, iso: string) => {
+      bot.now = () => new Date(iso);
+      try {
+        await webhook(message(chatId, command));
+      } finally {
+        bot.now = () => new Date('2026-12-02T10:00:00Z');
+      }
+      return texts(chatId).at(-1) as string;
+    };
+
+    it("/today and /tomorrow use the trip's own zone around midnight", async () => {
+      // 11:30 UTC on Dec 1: already 00:30 on Dec 2 in Auckland, still 03:30 on Dec 1 in
+      // Los Angeles (and 13:30 on Dec 1 in Jerusalem, the default).
+      const instant = '2026-12-01T11:30:00Z';
+      const east = await setup();
+      await setZone(east.tripId, 'Pacific/Auckland');
+      expect((await dayAt(east.chatId, '/today', instant)).split('\n')[1]).toBe(
+        '<b>יום רביעי 2.12</b>',
+      );
+      expect((await dayAt(east.chatId, '/tomorrow', instant)).split('\n')[1]).toBe(
+        '<b>יום חמישי 3.12</b>',
+      );
+
+      const west = await setup();
+      await setZone(west.tripId, 'America/Los_Angeles');
+      const today = await dayAt(west.chatId, '/today', instant);
+      expect(today.split('\n')[1]).toBe('<b>יום שלישי 1.12</b>');
+      // The schedule's own times are unchanged (local times at the destination).
+      expect(today).toContain('<b>08:00</b> · ✈️ הגעה מהשדה');
+      expect(today).toContain('<b>10:00</b>');
+      expect((await dayAt(west.chatId, '/tomorrow', instant)).split('\n')[1]).toBe(
+        '<b>יום רביעי 2.12</b>',
+      );
+    });
+
+    it('an old trip without a zone uses TELEGRAM_DEFAULT_TIMEZONE (Jerusalem) near midnight', async () => {
+      const { chatId, tripId } = await setup();
+      await setZone(tripId, null);
       // 23:30 UTC on Dec 1 is 01:30 on Dec 2 in Jerusalem.
       bot.now = () => new Date('2026-12-01T23:30:00Z');
       try {

@@ -493,4 +493,102 @@ describe('Trips (e2e)', () => {
       expect(list.body[0].interests).toEqual(['restaurants', 'museums']);
     });
   });
+
+  describe('destination time zone (offline, from coordinates)', () => {
+    const amsterdam = {
+      destinationPlaceId: 'ChIJVXealLU_xkcRja_At0z9AGY',
+      destinationCityHe: 'אמסטרדם',
+      destinationCountryHe: 'הולנד',
+      destinationLat: 52.3676,
+      destinationLng: 4.9041,
+      lat: 52.37,
+      lng: 4.89,
+    };
+    const tokyo = {
+      destinationPlaceId: 'ChIJ51cu8IcbXWARiRtXIothAS4',
+      destinationCityHe: 'טוקיו',
+      destinationCountryHe: 'יפן',
+      destinationLat: 35.6762,
+      destinationLng: 139.6503,
+    };
+    const stored = async (id: string) =>
+      connection.collection('trips').findOne({ _id: new Types.ObjectId(id) });
+
+    it('stores the zone of the picked city on create', async () => {
+      const res = await createTrip(userA, amsterdam).expect(201);
+      expect(res.body.destinationTimeZone).toBe('Europe/Amsterdam');
+      expect((await stored(res.body._id))?.destinationTimeZone).toBe('Europe/Amsterdam');
+    });
+
+    it("a typed city without a pick: the zone from the hotel's coordinates", async () => {
+      const res = await createTrip(userA).expect(201);
+      expect(res.body.destinationTimeZone).toBe('Europe/Rome');
+    });
+
+    it('no coordinates at all: no zone (the bot uses the default)', async () => {
+      t.geocoding.returnNull();
+      const res = await createTrip(userA, { lat: undefined, lng: undefined }).expect(201);
+      expect(res.body.destinationTimeZone).toBeUndefined();
+    });
+
+    it('a new city changes the zone; clearing the city removes it', async () => {
+      const created = await createTrip(userA, amsterdam).expect(201);
+      const id = created.body._id as string;
+      const moved = await http()
+        .patch(`/trips/${id}`)
+        .set('Authorization', userA.auth)
+        .send({ destinationCity: 'Tokyo', ...tokyo })
+        .expect(200);
+      expect(moved.body.destinationTimeZone).toBe('Asia/Tokyo');
+      const cleared = await http()
+        .patch(`/trips/${id}`)
+        .set('Authorization', userA.auth)
+        .send({ destinationCity: 'Somewhere', destinationPlaceId: null })
+        .expect(200);
+      expect(cleared.body.destinationTimeZone).toBeUndefined();
+      expect(await stored(id)).not.toHaveProperty('destinationTimeZone');
+    });
+
+    it('the client cannot set the zone itself (400)', async () => {
+      await createTrip(userA, { destinationTimeZone: 'Asia/Tokyo' }).expect(400);
+    });
+
+    it('the schema refuses a zone that is not a real IANA zone', async () => {
+      const created = await createTrip(userA, amsterdam).expect(201);
+      const Trip = connection.model('Trip');
+      await expect(
+        Trip.updateOne(
+          { _id: created.body._id },
+          { $set: { destinationTimeZone: 'Mars/Olympus_Mons' } },
+          { runValidators: true },
+        ),
+      ).rejects.toThrow(/IANA/);
+    });
+
+    it('an old trip without a zone gets it on the next load while its city coordinates are kept', async () => {
+      const created = await createTrip(userA, amsterdam).expect(201);
+      const id = created.body._id as string;
+      await connection
+        .collection('trips')
+        .updateOne({ _id: new Types.ObjectId(id) }, { $unset: { destinationTimeZone: '' } });
+      const one = await http().get(`/trips/${id}`).set('Authorization', userA.auth).expect(200);
+      expect(one.body.destinationTimeZone).toBe('Europe/Amsterdam');
+      expect((await stored(id))?.destinationTimeZone).toBe('Europe/Amsterdam');
+    });
+
+    it('an old trip whose coordinates expired stays without a zone', async () => {
+      const created = await createTrip(userA, amsterdam).expect(201);
+      const id = created.body._id as string;
+      await connection.collection('trips').updateOne(
+        { _id: new Types.ObjectId(id) },
+        {
+          $unset: { destinationTimeZone: '' },
+          $set: { destinationLocationExpiresAt: new Date(Date.now() - 1000) },
+        },
+      );
+      const list = await http().get('/trips').set('Authorization', userA.auth).expect(200);
+      expect(list.body[0].destinationTimeZone).toBeUndefined();
+      expect(await stored(id)).not.toHaveProperty('destinationTimeZone');
+    });
+  });
 });

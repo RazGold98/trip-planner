@@ -2,17 +2,37 @@
  * Pure helpers for the place details window (tested with the Node test runner).
  */
 
+const WEEKDAY_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+/** 0 = Sunday on the wall clock of an IANA zone; null for a zone this browser does not know. */
+function weekdayInZone(nowMs: number, timeZone: string): number | null {
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(nowMs);
+    return WEEKDAY_INDEX[name] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Which row of Google's weekly hours is "today" at the place: Google lists the week
  * from Monday (row 0) to Sunday (row 6). The place's own UTC offset decides the date,
  * so a place in Tokyo is already on Tuesday while the browser in Israel is on Monday.
- * Without an offset, the browser's own day is used.
+ * Without an offset, the trip's zone (when known), else the browser's own day.
  */
-export function todayRowIndex(nowMs: number, utcOffsetMinutes?: number): number {
+export function todayRowIndex(nowMs: number, utcOffsetMinutes?: number, timeZone?: string): number {
   const day =
     typeof utcOffsetMinutes === 'number' && Number.isFinite(utcOffsetMinutes)
       ? new Date(nowMs + utcOffsetMinutes * 60_000).getUTCDay()
-      : new Date(nowMs).getDay();
+      : ((timeZone ? weekdayInZone(nowMs, timeZone) : null) ?? new Date(nowMs).getDay());
   // getUTCDay: 0 = Sunday; Monday-first rows: Monday = 0 ... Sunday = 6.
   return (day + 6) % 7;
 }

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { zoneAt } from '../common/time-zone';
 import { GeocodingService } from '../places/geocoding.service';
 import { ScheduleService } from '../schedule/schedule.service';
 import { SearchPlanService } from '../search-plan/search-plan.service';
@@ -68,7 +69,16 @@ export class TripsService {
       }
     }
 
-    const trip = await this.tripModel.create({ ...tripFields, userId, startDate, endDate });
+    // The zone from the picked city; without one, from the hotel's coordinates.
+    const destinationTimeZone =
+      (tripFields as { destinationTimeZone?: string }).destinationTimeZone ?? zoneAt(lat, lng);
+    const trip = await this.tripModel.create({
+      ...tripFields,
+      ...(destinationTimeZone ? { destinationTimeZone } : {}),
+      userId,
+      startDate,
+      endDate,
+    });
 
     if (lat !== undefined && lng !== undefined) {
       try {
@@ -84,7 +94,29 @@ export class TripsService {
 
   async findAllForUser(userId: string): Promise<TripDocument[]> {
     const trips = await this.tripModel.find({ userId }).sort({ createdAt: -1, id: -1 }).exec();
-    return trips.map(withCurrentInterests);
+    return Promise.all(trips.map((trip) => this.withTimeZone(withCurrentInterests(trip))));
+  }
+
+  /**
+   * An old trip without a zone whose city coordinates are still kept (25 days): the zone
+   * is filled in now (offline, no Google), once. Without coordinates it stays missing.
+   */
+  private async withTimeZone(trip: TripDocument): Promise<TripDocument> {
+    if (trip.destinationTimeZone) return trip;
+    const zone = zoneAt(trip.destinationLat, trip.destinationLng);
+    if (!zone) return trip;
+    try {
+      await this.tripModel
+        .updateOne(
+          { _id: trip._id, destinationTimeZone: { $exists: false } },
+          { $set: { destinationTimeZone: zone } },
+        )
+        .exec();
+      trip.destinationTimeZone = zone;
+    } catch {
+      this.logger.warn('Could not store the trip time zone');
+    }
+    return trip;
   }
 
   async findOneForUser(userId: string, id: string): Promise<TripDocument> {
@@ -94,7 +126,7 @@ export class TripsService {
       throw new NotFoundException('Trip not found');
     }
 
-    return withCurrentInterests(trip);
+    return this.withTimeZone(withCurrentInterests(trip));
   }
 
   /**
@@ -129,6 +161,20 @@ export class TripsService {
     }
     if (dto.startDate) set.startDate = startDate;
     if (dto.endDate) set.endDate = endDate;
+    if (!dto.destinationPlaceId && lat !== undefined && lng !== undefined) {
+      // A new hotel on a trip without a picked city: the zone from the hotel instead.
+      const cityKept = existing.destinationPlaceId && !('destinationPlaceId' in unset);
+      const zone = cityKept ? null : zoneAt(lat, lng);
+      if (zone) {
+        set.destinationTimeZone = zone;
+        delete unset.destinationTimeZone;
+      }
+    }
+    if (set.destinationTimeZone === undefined && 'destinationTimeZone' in set) {
+      // A picked city whose zone could not be computed: the old zone no longer applies.
+      delete set.destinationTimeZone;
+      unset.destinationTimeZone = '';
+    }
 
     // Changed = sent, and different from what is stored (a cleared field counts as '').
     const hotelChanged = LOCATION_FIELDS.some((key) => {
@@ -187,6 +233,7 @@ const CANONICAL_FIELDS = [
   'destinationLat',
   'destinationLng',
   'destinationLocationExpiresAt',
+  'destinationTimeZone',
 ] as const;
 
 /** Destination coordinates are kept 25 days (Google allows caching them for 30). */
@@ -227,6 +274,8 @@ function canonicalDestination(dto: CreateTripDto | UpdateTripDto): Record<string
     destinationLat,
     destinationLng,
     destinationLocationExpiresAt: new Date(Date.now() + DESTINATION_LOCATION_TTL_MS),
+    // Ours (offline), so kept after the coordinates expire. undefined: none computed.
+    destinationTimeZone: zoneAt(destinationLat, destinationLng) ?? undefined,
     destinationCity: destinationCityHe,
     destinationCountry: destinationCountryHe,
   };

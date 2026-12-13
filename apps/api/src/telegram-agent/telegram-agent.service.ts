@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { tripTimeZone } from '../common/time-zone';
 import { LLM_QUOTA_REACHED_MESSAGE } from '../llm/llm-quota.service';
 import { LlmService } from '../llm/llm.service';
 import type { LlmChatMessage, LlmToolRequest, LlmToolResult } from '../llm/llm.types';
@@ -109,16 +110,20 @@ export class TelegramAgentService {
 
     try {
       const now = this.now();
-      const day = dateInZone(now, this.timeZone);
-      if (!(await this.usage.consume(question.userId, day, USER_DAILY_MESSAGES))) {
+      // The per-user count keeps its day in TELEGRAM_DEFAULT_TIMEZONE.
+      const quotaDay = dateInZone(now, this.timeZone);
+      if (!(await this.usage.consume(question.userId, quotaDay, USER_DAILY_MESSAGES))) {
         return reply(TEXTS.agentUserLimit, 'user_limit');
       }
 
       const { chatId, userId, trip } = question;
+      // "Now" for the agent: the trip's own zone (old trips: the default zone).
+      const zone = tripTimeZone({ destinationTimeZone: trip.timeZone }, this.timeZone);
+      const day = dateInZone(now, zone);
       const memory = await this.memory.load(chatId, userId, trip.id);
       const system = buildSystemPrompt(
         trip,
-        { date: day, time: timeInZone(now, this.timeZone), timeZone: this.timeZone },
+        { date: day, time: timeInZone(now, zone), timeZone: zone },
         this.tools.rememberedPlaces(trip, memory.placeIds),
       );
       const messages: LlmChatMessage[] = [

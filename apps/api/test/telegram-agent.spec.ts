@@ -656,6 +656,48 @@ describe('limits', () => {
   });
 });
 
+describe("the trip's time zone", () => {
+  it("the agent's today and time are in the trip's zone; the per-user count stays in the default zone", async () => {
+    const t = setup();
+    const consume = jest.spyOn(t.usage, 'consume');
+    // 11:30 UTC on Dec 10: 12:30 in Rome (default), already 00:30 on Dec 11 in Auckland.
+    t.agent.now = () => new Date('2026-12-10T11:30:00Z');
+    t.script(text('ok'));
+    await t.ask('?', FIXTURE_USER_ID, { ...FIXTURE_TRIP, timeZone: 'Pacific/Auckland' });
+    expect(t.fake.toolRequests[0].system).toContain(
+      'Today is יום שישי 11.12 (2026-12-11), time 00:30 (Pacific/Auckland). Today is dayIndex 1 of the trip.',
+    );
+    expect(consume.mock.calls[0][1]).toBe('2026-12-10');
+  });
+
+  it('an old trip without a zone uses the default zone', async () => {
+    const t = setup();
+    t.agent.now = () => new Date('2026-12-10T11:30:00Z');
+    t.script(text('ok'));
+    await t.ask('?');
+    expect(t.fake.toolRequests[0].system).toContain(
+      'Today is יום חמישי 10.12 (2026-12-10), time 12:30 (Europe/Rome). Today is dayIndex 0 of the trip.',
+    );
+  });
+
+  it('toAgentTrip passes the stored zone (and none for an old trip)', () => {
+    const doc = {
+      _id: 'x',
+      destinationCity: 'Tokyo',
+      destinationCountry: 'Japan',
+      hotelName: 'H',
+      startDate: new Date('2026-12-10T00:00:00Z'),
+      endDate: new Date('2026-12-11T00:00:00Z'),
+      interests: [],
+      customPlaces: [],
+    };
+    expect(toAgentTrip({ ...doc, destinationTimeZone: 'Asia/Tokyo' } as never).timeZone).toBe(
+      'Asia/Tokyo',
+    );
+    expect(toAgentTrip(doc as never)).not.toHaveProperty('timeZone');
+  });
+});
+
 describe('maps links', () => {
   const cafeUrl = buildMapsUrl({ placeId: 'fx-cafe', name: 'Caffè Sempre Aperto' });
 

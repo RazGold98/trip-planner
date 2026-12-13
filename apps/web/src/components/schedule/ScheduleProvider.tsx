@@ -723,6 +723,7 @@ export function ScheduleProvider({ token, trip, autoBuild = false, children }: P
       setLoadKey((key) => key + 1);
     },
     days,
+    timeZone: trip.destinationTimeZone,
     items,
     places,
     missing,
