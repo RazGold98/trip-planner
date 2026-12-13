@@ -122,8 +122,8 @@
 
 .intro-title {
   margin: 0;
-  font-size: 2rem;
-  font-weight: 900;
+  font-size: var(--font-size-section);
+  font-weight: 800;
   line-height: 1.05;
   letter-spacing: var(--letter-spacing-display);
   color: var(--color-ink);

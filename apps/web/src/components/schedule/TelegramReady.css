@@ -18,7 +18,7 @@
 .tg-title {
   margin: 0;
   padding-inline-end: 52px;
-  font-size: clamp(1.625rem, 4vw, 2rem);
+  font-size: var(--font-size-section);
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.02em;

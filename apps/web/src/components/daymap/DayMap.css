@@ -17,7 +17,7 @@
 
 .day-map-title {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--font-size-section);
   font-weight: 800;
   color: var(--color-ink);
 }

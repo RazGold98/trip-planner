@@ -7,9 +7,9 @@
 
 .trip-page-title {
   margin: 0;
-  font-size: var(--font-size-2xl);
-  font-weight: 900;
-  letter-spacing: -0.03em;
+  font-size: var(--font-size-page);
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }
@@ -109,10 +109,10 @@
 }
 
 .trip-hero-title {
-  font-size: clamp(2.5rem, 6vw, 4.75rem);
-  font-weight: 900;
-  line-height: 0.98;
-  letter-spacing: -0.03em;
+  font-size: clamp(var(--font-size-xl), 4vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
   color: #ffffff;
   /* At most two lines of similar length. */
   text-wrap: balance;
@@ -120,11 +120,11 @@
 
 /* Longer names (set by character count in TripPage.tsx): smaller, still fluid. */
 .trip-hero-title.is-long {
-  font-size: clamp(2rem, 4.6vw, 3.75rem);
+  font-size: clamp(1.625rem, 3.4vw, 2.25rem);
 }
 
 .trip-hero-title.is-xlong {
-  font-size: clamp(1.625rem, 3.6vw, 3rem);
+  font-size: clamp(1.5rem, 3vw, 2rem);
 }
 
 /* A small crisp flag with a thin light outline. */

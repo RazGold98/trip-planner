@@ -8,10 +8,10 @@
 
 .trip-form-title {
   margin: 0 0 var(--space-6);
-  font-size: clamp(2.25rem, 5vw, 3.25rem);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  font-size: var(--font-size-page);
+  font-weight: 800;
+  line-height: var(--line-height-heading);
+  letter-spacing: -0.02em;
   color: var(--color-ink);
 }
 

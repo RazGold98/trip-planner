@@ -221,7 +221,7 @@
 
 .sp-title {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-section);
   color: var(--color-brand);
 }
 
@@ -840,7 +840,7 @@
 
 .sp-build-dialog-title {
   margin: 0;
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-section);
   font-weight: 800;
   line-height: 1.15;
   color: var(--color-ink);
