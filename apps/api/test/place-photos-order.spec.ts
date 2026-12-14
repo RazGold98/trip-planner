@@ -8,7 +8,12 @@ import {
   type PlacePhotoQuery,
   type WikimediaPlacePhoto,
 } from '../src/place-photos/place-photo.types';
-import { LOOKUP_TIMEOUT_MS, PlacePhotosService } from '../src/place-photos/place-photos.service';
+import {
+  DEFAULT_WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY,
+  LOOKUP_TIMEOUT_MS,
+  MAX_CONCURRENT_LOOKUPS,
+  PlacePhotosService,
+} from '../src/place-photos/place-photos.service';
 
 const PHOTO: WikimediaPlacePhoto = {
   fileTitle: 'Colosseo 2020.jpg',
@@ -228,5 +233,59 @@ describe('timeline thumbnail order: Wikimedia first, Google as fallback', () => 
     const { service, lookup } = setup();
     await Promise.all([service.getThumbnail(place()), service.getThumbnail(place())]);
     expect(lookup.calls).toHaveLength(1);
+  });
+
+  it('daily cap (WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY): then Google, nothing stored', async () => {
+    const { service, lookup, googleCalls, stored } = setup({
+      env: {
+        DESTINATION_IMAGES: 'wikimedia',
+        PLACES_PROVIDER: 'google',
+        WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY: '1',
+      },
+      answer: () => Promise.resolve(null),
+    });
+    await service.getThumbnail(place({ id: 'ChIJa' }));
+    await expect(service.getThumbnail(place({ id: 'ChIJb' }))).resolves.toEqual(GOOGLE_ANSWER);
+    expect(lookup.calls).toHaveLength(1);
+    expect(googleCalls).toEqual(['ChIJa', 'ChIJb']);
+    expect([...stored.keys()]).toEqual(['ChIJa']);
+  });
+
+  it('the daily cap defaults to 300', () => {
+    expect(setup().service.lookupsCap.limit).toBe(DEFAULT_WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY);
+    expect(DEFAULT_WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY).toBe(300);
+  });
+
+  it('runs at most 2 lookups at the same time; the others wait their turn', async () => {
+    let active = 0;
+    let most = 0;
+    const releases: (() => void)[] = [];
+    const { service, lookup } = setup({
+      answer: () => {
+        active += 1;
+        most = Math.max(most, active);
+        return new Promise((resolve) =>
+          releases.push(() => {
+            active -= 1;
+            resolve(PHOTO);
+          }),
+        );
+      },
+    });
+    const results = ['ChIJ1', 'ChIJ2', 'ChIJ3', 'ChIJ4'].map((id) =>
+      service.getThumbnail(place({ id })),
+    );
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+    await flush();
+    expect(lookup.calls).toHaveLength(MAX_CONCURRENT_LOOKUPS);
+    while (releases.length) {
+      releases.shift()!();
+      await flush();
+      await flush();
+    }
+    const answers = await Promise.all(results);
+    expect(answers.every((answer) => answer.available && answer.source === 'wikimedia')).toBe(true);
+    expect(lookup.calls).toHaveLength(4);
+    expect(most).toBe(MAX_CONCURRENT_LOOKUPS);
   });
 });

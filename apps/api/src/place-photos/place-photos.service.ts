@@ -3,17 +3,54 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { readDestinationImagesConfig } from '../destinations/destination-images.config';
-import { PlaceDetailsService, type ThumbnailResult } from '../places/place-details.service';
+import {
+  DailyCap,
+  PlaceDetailsService,
+  type ThumbnailResult,
+} from '../places/place-details.service';
 import type { Place } from '../places/place.types';
 import { readPlacesConfig } from '../places/places.config';
 import { isWikimediaPhotoCategory } from './place-photo-categories';
 import { NONE_TTL_MS, PlacePhoto, WIKIMEDIA_REVALIDATE_MS } from './place-photo.schema';
-import { PlacePhotoLookup, type WikimediaPlacePhoto } from './place-photo.types';
+import {
+  PlacePhotoLookup,
+  type PlacePhotoQuery,
+  type WikimediaPlacePhoto,
+} from './place-photo.types';
 
 /** The whole Wikimedia lookup (both requests) must answer within this. */
 export const LOOKUP_TIMEOUT_MS = 3_000;
 /** After a failed lookup, the place is not tried again for this long (Google meanwhile). */
 export const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
+/** At most this many Wikimedia lookups at the same time (the others wait their turn). */
+export const MAX_CONCURRENT_LOOKUPS = 2;
+/** WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY: new lookups a day; then Google until tomorrow. */
+export const DEFAULT_WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY = 300;
+
+/** The daily cap on new Wikimedia lookups (a positive whole number, else the default). */
+export function readPlaceLookupsCap(config: ConfigService | undefined): number {
+  const value = Number(String(config?.get('WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY') ?? '').trim());
+  return Number.isInteger(value) && value > 0 ? value : DEFAULT_WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY;
+}
+
+/** Runs tasks with at most `max` at once; the others wait in order. */
+class Slots {
+  private active = 0;
+  private readonly waiting: (() => void)[] = [];
+  constructor(private readonly max: number) {}
+
+  async run<T>(task: () => Promise<T>): Promise<T> {
+    while (this.active >= this.max)
+      await new Promise<void>((resolve) => this.waiting.push(resolve));
+    this.active += 1;
+    try {
+      return await task();
+    } finally {
+      this.active -= 1;
+      this.waiting.shift()?.();
+    }
+  }
+}
 
 /** A Wikimedia photo, with the credit the page shows next to it. */
 export type WikimediaThumbnail = {
@@ -45,6 +82,8 @@ export class PlacePhotosService {
   private readonly logger = new Logger(PlacePhotosService.name);
   private readonly inFlight = new Map<string, Promise<LookupOutcome>>();
   private readonly retryAfter = new Map<string, number>();
+  private readonly slots = new Slots(MAX_CONCURRENT_LOOKUPS);
+  readonly lookupsCap: DailyCap;
   readonly wikimediaOn: boolean;
 
   constructor(
@@ -57,6 +96,10 @@ export class PlacePhotosService {
       ? readDestinationImagesConfig(config).provider === 'wikimedia' &&
         readPlacesConfig(config).provider === 'google'
       : false;
+    this.lookupsCap = new DailyCap(
+      readPlaceLookupsCap(config),
+      'WIKIMEDIA_PLACE_LOOKUPS_MAX_PER_DAY',
+    );
   }
 
   /** A place's thumbnail; `place` is what the server sent for the trip (never stored). */
@@ -106,15 +149,20 @@ export class PlacePhotosService {
     }
   }
 
-  /** One lookup per place at a time, at most LOOKUP_TIMEOUT_MS; undefined when it failed. */
+  /**
+   * One lookup per place at a time, at most LOOKUP_TIMEOUT_MS once it starts; undefined
+   * when it failed, or when today's cap is spent (not counted as a failure).
+   */
   private lookupOnce(place: Place): Promise<LookupOutcome> {
     if ((this.retryAfter.get(place.id) ?? 0) > Date.now()) return Promise.resolve(undefined);
     const running = this.inFlight.get(place.id);
     if (running) return running;
-    const promise = withTimeout(
-      this.lookup.find({ name: place.name, lat: place.lat, lng: place.lng }),
-      LOOKUP_TIMEOUT_MS,
-    )
+    try {
+      this.lookupsCap.consume();
+    } catch {
+      return Promise.resolve(undefined);
+    }
+    const promise = this.limited({ name: place.name, lat: place.lat, lng: place.lng })
       .then((photo): LookupOutcome => {
         this.retryAfter.delete(place.id);
         return photo;
@@ -129,6 +177,21 @@ export class PlacePhotosService {
       .finally(() => this.inFlight.delete(place.id));
     this.inFlight.set(place.id, promise);
     return promise;
+  }
+
+  /**
+   * The lookup in one of the MAX_CONCURRENT_LOOKUPS slots. The answer comes within
+   * LOOKUP_TIMEOUT_MS of the start; the slot is held until the requests really end (the
+   * client's own timeout bounds them).
+   */
+  private limited(query: PlacePhotoQuery): Promise<WikimediaPlacePhoto | null> {
+    return new Promise((resolve, reject) => {
+      void this.slots.run(async () => {
+        const find = this.lookup.find(query);
+        withTimeout(find, LOOKUP_TIMEOUT_MS).then(resolve, reject);
+        await find.catch(() => undefined);
+      });
+    });
   }
 }
 
