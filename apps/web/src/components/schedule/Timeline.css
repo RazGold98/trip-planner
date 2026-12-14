@@ -74,18 +74,12 @@
   font-weight: 700;
 }
 
-.sp-tab-count {
-  font-weight: 500;
-  color: var(--color-text-muted);
-}
-
 .sp-tab-date {
   font-size: 0.6875rem;
   font-weight: 500;
   color: var(--color-text-muted);
 }
 
-.sp-tab[aria-selected='true'] .sp-tab-count,
 .sp-tab[aria-selected='true'] .sp-tab-date {
   color: rgba(255, 255, 255, 0.72);
 }

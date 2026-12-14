@@ -98,14 +98,9 @@ function DayChip(props: {
       title={props.label}
       onClick={props.onSelect}
     >
-      <span className="sp-tab-label">
-        יום {props.dayIndex + 1}
-        {props.count > 0 && (
-          <span className="sp-tab-count" aria-hidden="true">
-            · {props.count}
-          </span>
-        )}
-      </span>
+      {/* The day's activity count is for screen readers only (the trip length and the
+          day's stops are shown elsewhere; a visible "· 6" also read reversed in RTL). */}
+      <span className="sp-tab-label">יום {props.dayIndex + 1}</span>
       <span className="sp-tab-date">{props.date}</span>
       <span className="sr-only">, {activitiesText(props.count)}</span>
     </button>

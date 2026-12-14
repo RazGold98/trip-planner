@@ -88,7 +88,7 @@ export function MobileTrip({ trip, token }: { trip: Trip; token: string }) {
   return (
     <TripSheetsProvider tripId={trip._id} onTab={selectTab}>
       <div className="mt">
-        <TripHeader trip={trip} />
+        <TripHeader trip={trip} photoOnly={tab === 'schedule'} />
 
         {TRIP_TABS.map((name) => (
           <section
@@ -160,19 +160,26 @@ function TabContent({
   }
 }
 
-/** The compact header: photo, back to "הטיולים שלי", title, dates and hotel, and ⋯. */
-function TripHeader({ trip }: { trip: Trip }) {
+/**
+ * The compact header: photo, back to "הטיולים שלי", title, dates and hotel, and ⋯.
+ * `photoOnly` (the "לוז" tab): just the photo; the day header below says the rest, so
+ * the title stays for screen readers only.
+ */
+function TripHeader({ trip, photoOnly }: { trip: Trip; photoOnly: boolean }) {
   const navigate = useNavigate();
   const photo = useDestinationImage(trip);
   const { city, country } = destinationTitle(trip);
+  const textHidden = photoOnly && Boolean(photo);
 
   return (
-    <header className={`mt-header${photo ? ' has-photo' : ''}`}>
+    <header
+      className={`mt-header${photo ? ' has-photo' : ''}${textHidden ? ' is-photo-only' : ''}`}
+    >
       {photo && <HeroPhoto image={photo} />}
       <Link to="/" className="mt-header-btn mt-back" aria-label="חזרה לטיולים שלי">
         <ArrowRightIcon size={20} />
       </Link>
-      <div className="mt-header-text">
+      <div className={textHidden ? 'sr-only' : 'mt-header-text'}>
         <h1 className="mt-title">
           {city}
           {country && `, ${country}`}
