@@ -746,6 +746,11 @@
   white-space: nowrap;
 }
 
+/* A Wikimedia credit: "צילום: <author> ·" and the license wrap apart (each on one line). */
+.tl-credit.has-license {
+  white-space: normal;
+}
+
 /* "בוקר", "צהריים"...: a short muted label and a thin line, from the thumbnail column. */
 .tl-phase {
   position: relative;

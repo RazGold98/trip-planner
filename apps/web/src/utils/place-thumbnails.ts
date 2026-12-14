@@ -5,11 +5,21 @@
  */
 
 export type PhotoCredit = { displayName: string; uri?: string };
-export type Thumbnail = { url: string; attributions: PhotoCredit[] };
+/** A Wikimedia Commons photo's credit: author and license (with links, kept for later use). */
+export type WikimediaCredit = {
+  author: string;
+  license: string;
+  licenseUrl: string | null;
+  sourceUrl: string;
+};
+export type Thumbnail =
+  | { source: 'google'; url: string; attributions: PhotoCredit[] }
+  | { source: 'wikimedia'; url: string; credit: WikimediaCredit };
 
-/** GET /trips/:id/places/:placeId/thumbnail */
+/** GET /trips/:id/places/:placeId/thumbnail (an older server sends no source: Google). */
 export type ThumbnailResponse =
   | ({ available: true } & Thumbnail)
+  | { available: true; source?: undefined; url: string; attributions: PhotoCredit[] }
   | { available: false; reason: 'OFF' | 'NONE' | 'DAILY_LIMIT' | 'NOT_AVAILABLE' };
 
 /** As long as the server keeps it (its temporary address is reused that long). */
@@ -41,7 +51,10 @@ export function createThumbnailCache(
     const promise = fetchThumbnail(token, tripId, placeId)
       .then((response): Thumbnail | null => {
         if (response.available) {
-          const value = { url: response.url, attributions: response.attributions };
+          const value: Thumbnail =
+            response.source === 'wikimedia'
+              ? { source: 'wikimedia', url: response.url, credit: response.credit }
+              : { source: 'google', url: response.url, attributions: response.attributions };
           done.set(key, { expiresAt: now() + THUMBNAIL_TTL_MS, value });
           return value;
         }
@@ -59,4 +72,15 @@ export function createThumbnailCache(
   }
 
   return { get, peek, isOff: () => off };
+}
+
+/**
+ * The credit shown under a photo, after "צילום:": Google's authors, or the Wikimedia
+ * author and license (as destination photos credit them).
+ */
+export function thumbnailCredit(thumbnail: Thumbnail): { author: string; license?: string } {
+  if (thumbnail.source === 'wikimedia') {
+    return { author: thumbnail.credit.author, license: thumbnail.credit.license };
+  }
+  return { author: thumbnail.attributions.map((author) => author.displayName).join(', ') };
 }

@@ -3,11 +3,13 @@ import { describe, it } from 'node:test';
 import {
   createThumbnailCache,
   THUMBNAIL_TTL_MS,
+  thumbnailCredit,
   type ThumbnailResponse,
 } from '../src/utils/place-thumbnails.ts';
 
 const PHOTO: ThumbnailResponse = {
   available: true,
+  source: 'google',
   url: 'https://lh3.googleusercontent.com/x',
   attributions: [{ displayName: 'A. Author' }],
 };
@@ -70,5 +72,37 @@ describe('timeline thumbnails cache', () => {
     assert.equal(await cache.get('t', 't1', 'p2'), null);
     assert.equal(cache.peek('t1', 'p3'), null);
     assert.deepEqual(calls, ['t1|p1']);
+  });
+
+  it('keeps a Wikimedia photo with its author and license', async () => {
+    const credit = {
+      author: 'Jane Doe',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Colosseo.jpg',
+    };
+    const { cache } = setup([
+      { available: true, source: 'wikimedia', url: 'https://upload.wikimedia.org/c.jpg', credit },
+    ]);
+    const thumbnail = await cache.get('t', 't1', 'p1');
+    assert.deepEqual(thumbnail, {
+      source: 'wikimedia',
+      url: 'https://upload.wikimedia.org/c.jpg',
+      credit,
+    });
+    assert.deepEqual(thumbnailCredit(thumbnail!), { author: 'Jane Doe', license: 'CC BY-SA 4.0' });
+  });
+
+  it('treats an answer without a source (an older server) as Google', async () => {
+    const { cache } = setup([
+      {
+        available: true,
+        url: 'https://lh3.googleusercontent.com/y',
+        attributions: [{ displayName: 'B' }, { displayName: 'C' }],
+      },
+    ]);
+    const thumbnail = await cache.get('t', 't1', 'p1');
+    assert.equal(thumbnail?.source, 'google');
+    assert.deepEqual(thumbnailCredit(thumbnail!), { author: 'B, C' });
   });
 });

@@ -14,6 +14,7 @@ import { GripIcon, MapPinIcon } from '../icons/Icons';
 import { BlockIcon } from './BlockIcon';
 import { PlaceThumb } from './PlaceThumb';
 import { usePlaceThumbnail } from './usePlaceThumbnail';
+import { thumbnailCredit } from '../../utils/place-thumbnails';
 import { type DragData, type DropData, useSchedule } from './schedule-context';
 
 /**
@@ -117,12 +118,9 @@ export function TimelineEntry({
     place && !place.nameUnavailable ? place.id : undefined,
     rowRef,
   );
-  // The photo's authors are shown while the photo is (Google's attribution rule).
+  // The photo's credit is shown while the photo is (Google's and the licenses' rule).
   const [shownPhoto, setShownPhoto] = useState<string>();
-  const credit =
-    thumbnail && shownPhoto === thumbnail.url
-      ? thumbnail.attributions.map((author) => author.displayName).join(', ')
-      : '';
+  const credit = thumbnail && shownPhoto === thumbnail.url ? thumbnailCredit(thumbnail) : null;
 
   const variant =
     item.kind === 'place'
@@ -220,9 +218,22 @@ export function TimelineEntry({
                     {item.note}
                   </span>
                 )}
-                {credit && (
-                  <span className="tl-credit">
-                    צילום: <bdi>{credit}</bdi>
+                {credit?.author && (
+                  // Plain text: the row is a button, so the license cannot be a link here.
+                  <span className={`tl-credit${credit.license ? ' has-license' : ''}`}>
+                    {credit.license ? (
+                      // Wraps only between the parts: the license always stays visible.
+                      <>
+                        <span className="tl-nowrap">
+                          צילום: <bdi>{credit.author}</bdi> ·
+                        </span>{' '}
+                        <bdi className="tl-nowrap">{credit.license}</bdi>
+                      </>
+                    ) : (
+                      <>
+                        צילום: <bdi>{credit.author}</bdi>
+                      </>
+                    )}
                   </span>
                 )}
               </span>
