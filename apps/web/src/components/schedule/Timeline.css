@@ -709,8 +709,14 @@
   line-height: var(--line-height-tight);
 }
 
+/* One part of the meta line: never split; cut with "…" only if it alone is too wide. */
 .tl-nowrap {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: top;
 }
 
 .tl-note {

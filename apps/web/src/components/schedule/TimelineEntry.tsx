@@ -40,13 +40,18 @@ type Props = {
   onOpen: (key: string, trigger: HTMLButtonElement) => void;
 };
 
-/** "מסעדה איטלקית · 833 מ' מהמלון": what the place is and how far from the hotel (straight line). */
+/**
+ * "מסעדה איטלקית · 833 מ' מהמלון": what the place is and how far from the hotel (straight
+ * line). Each part stays on one line with the dot at the end of the first, so a wrapped
+ * line never starts with "·".
+ */
 function PlaceContext({ place }: { place: Place }) {
   const kind = placeKindLabel(place.category, place.subcategory);
-  if (place.nameUnavailable) return kind;
+  if (place.nameUnavailable) return <span className="tl-nowrap">{kind}</span>;
   return (
     <>
-      {kind} <span className="tl-nowrap">· {formatDistance(place.distanceMeters)} מהמלון</span>
+      <span className="tl-nowrap">{kind} ·</span>{' '}
+      <span className="tl-nowrap">{formatDistance(place.distanceMeters)} מהמלון</span>
     </>
   );
 }
