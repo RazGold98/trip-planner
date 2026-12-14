@@ -272,7 +272,22 @@
   z-index: 3;
   margin-inline: calc(-1 * var(--space-4));
   padding: var(--space-3) var(--space-4) var(--space-2);
-  background: var(--color-bg);
+  /* Opaque over its whole box (padding too): nothing shows through while scrolling. */
+  background-color: var(--color-bg);
+  background-clip: border-box;
+  border-bottom: 1px solid transparent;
+  isolation: isolate;
+}
+
+/* Stuck at the top: a 1px line under it. */
+.sp.is-tab .sp-tabs.is-stuck {
+  border-bottom-color: var(--color-border);
+}
+
+/* The empty marker before the tiles (tells when they are stuck); takes no space. */
+.sp-stuck-sentinel {
+  display: block;
+  height: 0;
 }
 
 /* Day tiles: about three on a 390px screen (the next one peeks), 64px tall. */

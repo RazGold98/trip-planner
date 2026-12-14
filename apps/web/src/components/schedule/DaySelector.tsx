@@ -11,10 +11,13 @@ export function DaySelector({
   counts,
   listId,
   droppable = true,
+  stuck = false,
 }: {
   counts: number[];
   listId: string;
   droppable?: boolean;
+  /** A sticky row that is stuck at the top (it then shows a bottom line). */
+  stuck?: boolean;
 }) {
   const { days, activeDay, setActiveDay } = useSchedule();
   const rowRef = useRef<HTMLDivElement>(null);
@@ -44,7 +47,7 @@ export function DaySelector({
   return (
     <div
       ref={rowRef}
-      className="sp-tabs"
+      className={`sp-tabs${stuck ? ' is-stuck' : ''}`}
       role="tablist"
       aria-label="ימי הטיול"
       onKeyDown={handleKeyDown}

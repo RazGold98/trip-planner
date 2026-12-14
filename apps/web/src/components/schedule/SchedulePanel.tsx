@@ -33,6 +33,7 @@ import { ItineraryTimeline } from './ItineraryTimeline';
 import { TelegramReadyButton } from './TelegramReady';
 import { activitiesText } from './labels';
 import { useSchedule } from './schedule-context';
+import { useStuck } from './useStuck';
 import type { TripTab } from '../../utils/trip-tabs';
 import { NARROW_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
 
@@ -96,6 +97,8 @@ export function SchedulePanel({
   // Each located stop shows its map pin's number.
   const numbers = useMemo(() => dayNumbers(items, activeDay, places), [items, activeDay, places]);
   const swipe = useDaySwipe(isTab && !editing);
+  // The phone's sticky day tiles get a bottom line only while they are stuck.
+  const { sentinelRef, stuck } = useStuck(isTab && schedule.status === 'ready');
 
   const actionTrigger = actions?.trigger;
   const closeActions = useCallback(() => {
@@ -200,7 +203,8 @@ export function SchedulePanel({
       {schedule.status === 'ready' && day && (
         <div className="sp-body" {...swipe}>
           <div className="sp-day-head">
-            <DaySelector counts={counts} listId={listId} />
+            {isTab && <span ref={sentinelRef} className="sp-stuck-sentinel" aria-hidden="true" />}
+            <DaySelector counts={counts} listId={listId} stuck={stuck} />
             <DailyOverview day={day} summary={summary} light={isTab} />
           </div>
           {showTools && (
