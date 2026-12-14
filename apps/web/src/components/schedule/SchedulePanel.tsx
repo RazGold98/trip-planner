@@ -19,6 +19,7 @@ import {
   CheckIcon,
   CloseIcon,
   CompassIcon,
+  MapIcon,
   PencilIcon,
   ReorderIcon,
   SparklesIcon,
@@ -247,6 +248,25 @@ export function SchedulePanel({
             empty={isTab ? <EmptyDay onDiscover={() => onTab?.('discover')} /> : undefined}
           />
           {!(isTab && list.length === 0) && <BlockButtons />}
+          {isTab && list.length > 0 && (
+            <div className="sp-day-end">
+              {showTools && (
+                <button
+                  type="button"
+                  className="sp-day-end-tile"
+                  aria-pressed={editing}
+                  onClick={() => setEditing((current) => !current)}
+                >
+                  {editing ? <CheckIcon /> : <PencilIcon />}
+                  {editing ? 'סיום עריכה' : 'עריכת היום'}
+                </button>
+              )}
+              <button type="button" className="sp-day-end-tile" onClick={() => onTab?.('map')}>
+                <MapIcon />
+                פתיחה במפה
+              </button>
+            </div>
+          )}
         </div>
       )}
 

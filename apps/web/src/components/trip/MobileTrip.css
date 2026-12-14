@@ -335,13 +335,75 @@
   user-select: none;
 }
 
+/* "הוסף תחנה ליום N": a full-width soft pill after the last stop. */
 .sp.is-tab .tl-add {
-  color: var(--color-brand-accent);
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  margin-top: var(--space-5);
+  padding: 0 var(--space-4);
+  font-size: var(--font-size-body);
   font-weight: 700;
+  color: var(--color-brand-accent);
+  background: var(--color-brand-accent-soft);
+  border-radius: var(--radius-pill);
+}
+
+.sp.is-tab .tl-add:active {
+  background: color-mix(in srgb, var(--color-brand-accent-soft) 70%, var(--color-brand-accent));
 }
 
 .sp.is-tab .tl-add-icon {
-  border: 1.5px solid currentColor;
+  width: auto;
+  height: auto;
+  border: none;
+}
+
+.sp.is-tab .sp-blocks {
+  padding-top: 0;
+}
+
+/* The day's closing actions: two equal soft tiles with teal icons. */
+.sp-day-end {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.sp-day-end-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  background: var(--color-bg-tint);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.sp-day-end-tile svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  color: var(--color-brand-accent);
+}
+
+.sp-day-end-tile:active,
+.sp-day-end-tile[aria-pressed='true'] {
+  background: var(--color-pressed);
+}
+
+.sp-day-end-tile:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
 }
 
 /* ---------- Empty day ---------- */
@@ -1009,7 +1071,6 @@
 
 /* ---------- Touch targets: at least 44px on the phone trip page ---------- */
 
-.mt .sp-block-btn,
 .mt .bank-chip,
 .mt .bank-place-remove,
 .tl-sheet.is-bottom .tl-sheet-link {

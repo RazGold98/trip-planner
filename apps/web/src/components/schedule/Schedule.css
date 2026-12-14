@@ -670,7 +670,7 @@
   height: 22px;
 }
 
-/* The "add a block" pills under the day's list. */
+/* The "add a block" chips under the day's list: small outlines that wrap. */
 .sp-blocks {
   display: flex;
   flex-direction: column;
@@ -688,15 +688,17 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 40px;
-  padding: 4px 14px;
+  position: relative;
+  min-height: 34px;
+  padding: 0 12px;
   font: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
   color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px dashed var(--color-border-strong);
+  background: transparent;
+  border: var(--border-hairline);
+  border-color: var(--color-border-strong);
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition:
@@ -708,6 +710,21 @@
 .sp-block-btn[aria-expanded='true'] {
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
+}
+
+.sp-block-btn svg {
+  color: var(--color-text-muted);
+}
+
+/* A 44px tap area around the 34px chip. */
+.sp-block-btn::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+
+.sp-block-btn:active:not(:disabled) {
+  background: var(--color-pressed);
 }
 
 .sp-block-btn:disabled {
