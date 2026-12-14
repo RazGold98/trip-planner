@@ -562,7 +562,8 @@ export function plainText(html: unknown, max = 200): string {
     .slice(0, max);
 }
 
-function allowedImageUrl(value: unknown): string | null {
+/** An https image URL on a Wikimedia image host, or null. */
+export function allowedImageUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   try {
     const url = new URL(value, 'https://upload.wikimedia.org');
@@ -574,7 +575,8 @@ function allowedImageUrl(value: unknown): string | null {
   }
 }
 
-function httpsUrlOn(value: unknown, host?: string): string | null {
+/** An https URL (on `host` when given), or null. */
+export function httpsUrlOn(value: unknown, host?: string): string | null {
   if (typeof value !== 'string') return null;
   try {
     const url = new URL(value, 'https://commons.wikimedia.org');
