@@ -14,7 +14,15 @@ import { dayCounts, dayItems, entryKey, type ScheduleEntry } from '../../utils/s
 import { focusDayMapEntry } from '../daymap/day-map-store';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
 import { useTripSheets } from '../trip/trip-sheets';
-import { CalendarIcon, CloseIcon, CompassIcon, SparklesIcon } from '../icons/Icons';
+import {
+  CalendarIcon,
+  CheckIcon,
+  CloseIcon,
+  CompassIcon,
+  PencilIcon,
+  ReorderIcon,
+  SparklesIcon,
+} from '../icons/Icons';
 import { ActivityActionsSheet } from './ActivityActionsSheet';
 import { BlockIcon } from './BlockIcon';
 import { BuildSchedule } from './BuildSchedule';
@@ -203,6 +211,7 @@ export function SchedulePanel({
                 title={timedCount === 0 ? 'הוסיפו שעה לפחות לפעילות אחת' : undefined}
                 onClick={() => schedule.sortByTime(activeDay)}
               >
+                <ReorderIcon size={16} />
                 סדר לפי שעה
               </button>
               <button
@@ -211,6 +220,7 @@ export function SchedulePanel({
                 aria-pressed={editing}
                 onClick={() => setEditing((current) => !current)}
               >
+                {editing ? <CheckIcon size={16} /> : <PencilIcon size={16} />}
                 {editing ? 'סיום עריכה' : 'עריכה'}
               </button>
             </div>

@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react';
-import { type DaySummary, fullDayDate, stopsText } from '../../utils/day-summary';
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+  DAY_SUMMARY_TEXTS,
+  type DaySummary,
+  fullDayDate,
+  stopsText,
+} from '../../utils/day-summary';
 import type { TripDay } from '../../utils/trip-days';
 import { PhotoCredit } from '../destinations/DestinationPhoto';
 import { useDestinationImage } from '../destinations/useDestinationImage';
+import { ClockIcon, LayersIcon, MapPinIcon } from '../icons/Icons';
 import { useSchedule } from './schedule-context';
 
 type Props = {
@@ -61,15 +67,44 @@ export function DailyOverview({ day, summary, light = false }: Props) {
       {shown && image && !heroCreditVisible && <PhotoCredit image={image} />}
       <p className="sp-overview-date">{fullDayDate(day.iso)}</p>
       <h3 className="sp-overview-title">{summary.title}</h3>
-      {!light && <p className="sp-overview-text">{summary.description}</p>}
-      {stats.length > 0 && (
-        <p className="sp-overview-stats" title={stats.join(' · ')}>
-          {stats.map((part, index) => (
-            // The time span reads left to right; the separator stays on the RTL side.
-            <span key={index}>{part === summary.span ? <bdi dir="ltr">{part}</bdi> : part}</span>
-          ))}
-        </p>
+      {(!light || summary.description !== DAY_SUMMARY_TEXTS.emptyDescription) && (
+        <p className="sp-overview-text">{summary.description}</p>
+      )}
+      {light ? (
+        <StatPills summary={summary} />
+      ) : (
+        stats.length > 0 && (
+          <p className="sp-overview-stats" title={stats.join(' · ')}>
+            {stats.map((part, index) => (
+              // The time span reads left to right; the separator stays on the RTL side.
+              <span key={index}>{part === summary.span ? <bdi dir="ltr">{part}</bdi> : part}</span>
+            ))}
+          </p>
+        )
       )}
     </section>
+  );
+}
+
+/** The phone: the day's real stats as small pills, each with its icon (only what exists). */
+function StatPills({ summary }: { summary: DaySummary }) {
+  const pills = [
+    summary.stops > 0 && { icon: <MapPinIcon size={14} />, text: stopsText(summary.stops) },
+    summary.span && {
+      icon: <ClockIcon size={14} />,
+      text: <bdi dir="ltr">{summary.span}</bdi>,
+    },
+    summary.mix && { icon: <LayersIcon size={14} />, text: summary.mix },
+  ].filter((pill) => Boolean(pill)) as { icon: ReactNode; text: ReactNode }[];
+  if (pills.length === 0) return null;
+  return (
+    <ul className="sp-stat-pills">
+      {pills.map((pill, index) => (
+        <li key={index} className="sp-stat-pill">
+          <span aria-hidden="true">{pill.icon}</span>
+          {pill.text}
+        </li>
+      ))}
+    </ul>
   );
 }
