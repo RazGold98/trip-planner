@@ -20,13 +20,13 @@
 /* ---------- Compact header ---------- */
 
 :root {
-  --mt-hero-height: 190px;
+  --mt-hero-height: 220px;
   --mt-hero-btn: 40px;
 }
 
 @media (max-width: 359px) {
   :root {
-    --mt-hero-height: 165px;
+    --mt-hero-height: 190px;
   }
 }
 
