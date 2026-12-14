@@ -257,6 +257,7 @@ describe('PlaceDetailsService with Google (unit, mocked fetch)', () => {
       );
       await expect(withThumbnails().getThumbnail('ChIJ1')).resolves.toEqual({
         available: true,
+        source: 'google',
         url: PHOTO_URI,
         attributions: [{ displayName: 'Author 0', uri: 'https://maps.google.com/contrib/0' }],
       });

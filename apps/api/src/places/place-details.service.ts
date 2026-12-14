@@ -410,7 +410,7 @@ function fresh<T>(cache: Map<string, Cached<T>>, key: string): Cached<T> | undef
 
 /** OFF: TIMELINE_PLACE_PHOTOS is not on (the page stops asking). NONE: no photo. */
 export type ThumbnailResult =
-  | ({ available: true } & PlaceThumbnail)
+  | ({ available: true; source: 'google' } & PlaceThumbnail)
   | { available: false; reason: 'OFF' | 'NONE' | 'DAILY_LIMIT' | 'NOT_AVAILABLE' };
 
 export type PhotoUrlResult =
@@ -518,7 +518,9 @@ export class PlaceDetailsService {
 }
 
 function thumbnailResult(thumbnail: PlaceThumbnail | null): ThumbnailResult {
-  return thumbnail ? { available: true, ...thumbnail } : { available: false, reason: 'NONE' };
+  return thumbnail
+    ? { available: true, source: 'google', ...thumbnail }
+    : { available: false, reason: 'NONE' };
 }
 
 function toResponse(record: PlaceDetailsRecord | null): PlaceDetailsResponse {

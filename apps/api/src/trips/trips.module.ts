@@ -12,6 +12,7 @@ import {
 } from '../places/place-search.source';
 import { readPlacesConfig } from '../places/places.config';
 import { PlacesModule } from '../places/places.module';
+import { PlacePhotosModule } from '../place-photos/place-photos.module';
 import { DescriptionModule } from '../descriptions/description.module';
 import { ScheduleController } from '../schedule/schedule.controller';
 import { ScheduleModule } from '../schedule/schedule.module';
@@ -31,6 +32,7 @@ import { TripsService } from './trips.service';
       { name: TripLocation.name, schema: TripLocationSchema },
     ]),
     PlacesModule,
+    PlacePhotosModule,
     SearchPlanModule,
     DescriptionModule,
     ScheduleModule,

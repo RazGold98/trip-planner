@@ -24,8 +24,11 @@ import {
   NO_DETAILS_MESSAGE,
   PlaceDetailsService,
   type PlaceDetailsResponse,
-  type ThumbnailResult,
 } from '../places/place-details.service';
+import {
+  PlacePhotosService,
+  type PlaceThumbnailResult,
+} from '../place-photos/place-photos.service';
 import { DescriptionService, type DescriptionsResponse } from '../descriptions/description.service';
 import { DescribePlacesDto } from '../descriptions/dto/describe-places.dto';
 import { templateDescription } from '../descriptions/template-description';
@@ -47,6 +50,7 @@ export class TripsController {
     private readonly tripsService: TripsService,
     private readonly bank: TripBankService,
     private readonly placeDetails: PlaceDetailsService,
+    private readonly placePhotos: PlacePhotosService,
     private readonly descriptions: DescriptionService,
     private readonly tripPlaces: TripPlacesMemory,
   ) {}
@@ -120,11 +124,13 @@ export class TripsController {
   }
 
   /**
-   * The first photo of a scheduled place, small, for the timeline (TIMELINE_PLACE_PHOTOS,
-   * default off: then { available: false, reason: 'OFF' } and no lookup). Only for a place
-   * the server sent for this trip lately; JSON with Google's temporary address and the
-   * photo's authors (shown with it). Owner only, 60 a minute per user (with the details
-   * photos), capped per day (GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY). Never a 5xx.
+   * A small photo of a scheduled place, for the timeline (TIMELINE_PLACE_PHOTOS, default
+   * off: then { available: false, reason: 'OFF' } and no lookup). Only for a place the
+   * server sent for this trip lately. A stored Wikimedia Commons photo when there is one
+   * (source 'wikimedia', with author and license), else Google's first photo (source
+   * 'google', temporary address and authors; capped per day by
+   * GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY). Owner only, 60 a minute per user (with the
+   * details photos). Never a 5xx.
    */
   @Get(':id/places/:placeId/thumbnail')
   @UseGuards(UserThrottlerGuard)
@@ -133,13 +139,12 @@ export class TripsController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
     @Param('placeId', ParsePlaceIdPipe) placeId: string,
-  ): Promise<ThumbnailResult> {
+  ): Promise<PlaceThumbnailResult> {
     if (!this.placeDetails.thumbnailsOn) return { available: false, reason: 'OFF' };
     await this.tripsService.findOneForUser(user.id, id);
-    if (this.tripPlaces.find(id, [placeId]).length === 0) {
-      return { available: false, reason: 'NOT_AVAILABLE' };
-    }
-    return this.placeDetails.getThumbnail(placeId);
+    const [place] = this.tripPlaces.find(id, [placeId]);
+    if (!place) return { available: false, reason: 'NOT_AVAILABLE' };
+    return this.placePhotos.getThumbnail(place);
   }
 
   /** Lists for the website form. Must stay ABOVE @Get(':id'). */
