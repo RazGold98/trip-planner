@@ -20,7 +20,7 @@ type Props = {
   addStopRef?: Ref<HTMLButtonElement>;
   /** "הוסף תחנה ליום 3" on the phone. */
   addLabel?: string;
-  /** The map's numbers by entry key, shown on the rail (the phone). */
+  /** The map's numbers by entry key, shown on the rail markers. */
   numbers?: ReadonlyMap<string, number>;
   /** The phone: long press drags an entry. */
   longPress?: boolean;

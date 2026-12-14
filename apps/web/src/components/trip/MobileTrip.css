@@ -218,34 +218,11 @@
   border-top: none;
 }
 
-/* Names wrap to two lines instead of cutting off. */
-.sp.is-tab .tl-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 /* A long press drags the entry: no text selection or system menu under the finger. */
 .sp.is-tab .tl-main {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-}
-
-/* The stop's number, as on its map pin. */
-.tl-marker.has-number {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1;
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
 }
 
 .sp.is-tab .tl-add {
@@ -621,12 +598,11 @@
   background: var(--color-brand-accent);
 }
 
-/* Pins: brand; the picked one larger and ink. */
+/* Pins: their category color (as on the timeline); the picked one larger and ink. */
 .day-map.is-tab .day-map-place {
   width: 32px;
   height: 32px;
   font-size: 14px;
-  background: var(--color-brand-accent);
 }
 
 .day-map.is-tab .day-map-place.is-selected {
@@ -740,7 +716,6 @@
   font-size: 0.75rem;
   font-weight: 700;
   color: #ffffff;
-  background: var(--color-brand-accent);
   border-radius: 50%;
 }
 

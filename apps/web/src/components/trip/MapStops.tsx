@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { interestLabel } from '../../i18n/trip-labels';
 import type { DayMarker } from '../../utils/day-map';
+import { categoryGroup } from '../../utils/day-summary';
 import { formatDistance } from '../../utils/format';
 import { directionsUrl } from '../../utils/places';
 import { entryKey } from '../../utils/schedule';
@@ -90,7 +91,10 @@ export function MapStops({ markers }: { markers: DayMarker[] }) {
                 });
               }}
             >
-              <span className="mt-stop-number" aria-hidden="true">
+              <span
+                className={`mt-stop-number tl-marker-${categoryGroup(place?.category)}`}
+                aria-hidden="true"
+              >
                 {marker.number}
               </span>
               <span className="mt-stop-icon" aria-hidden="true">

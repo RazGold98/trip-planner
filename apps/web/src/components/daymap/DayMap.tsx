@@ -10,6 +10,7 @@ import {
   type LatLng,
   markerCardTarget,
 } from '../../utils/day-map';
+import { categoryGroup } from '../../utils/day-summary';
 import { mapsUrl } from '../../utils/places';
 import { BedIcon, ChevronLeftIcon, CompassIcon } from '../icons/Icons';
 import { PlaceDetailsDialog } from '../PlaceDetailsDialog';
@@ -46,7 +47,8 @@ const MAP_STYLES = [
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#dadad6' }] },
 ];
 
-type Pin = LatLng & { key: string; name: string; number?: number };
+/** `group`: the place's category group, the same color as its timeline marker. */
+type Pin = LatLng & { key: string; name: string; number?: number; group?: string };
 
 /**
  * "המפה של יום N": the day open in the schedule on a Google map. The hotel, the day's
@@ -232,6 +234,7 @@ function MapCanvas(props: {
   const gestureHandling = greedy ? 'greedy' : 'cooperative';
   const [map, setMap] = useState<GoogleMap | null>(null);
   const focus = useDayMapFocus();
+  const { places } = useSchedule();
   const firstPoint = hotel ?? markers[0];
   const startRef = useRef(firstPoint);
 
@@ -321,9 +324,16 @@ function MapCanvas(props: {
   const pins = useMemo<Pin[]>(
     () => [
       ...(hotel ? [{ key: 'hotel', name: hotelName, ...hotel }] : []),
-      ...markers.map(({ key, name, number, lat, lng }) => ({ key, name, number, lat, lng })),
+      ...markers.map(({ key, placeId, name, number, lat, lng }) => ({
+        key,
+        name,
+        number,
+        lat,
+        lng,
+        group: categoryGroup(places.get(placeId)?.category),
+      })),
     ],
-    [hotel, hotelName, markers],
+    [hotel, hotelName, markers, places],
   );
   const hosts = usePinHosts(api, map, pins);
 
@@ -361,7 +371,7 @@ function PinButton({
     <>
       <button
         type="button"
-        className={`day-map-pin day-map-place${selected ? ' is-selected' : ''}`}
+        className={`day-map-pin day-map-place day-map-place-${pin.group ?? 'other'}${selected ? ' is-selected' : ''}`}
         aria-label={`${pin.number}. ${pin.name}`}
         aria-pressed={selected}
         title={pin.name}

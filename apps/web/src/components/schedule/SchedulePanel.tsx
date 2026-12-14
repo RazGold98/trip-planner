@@ -84,11 +84,8 @@ export function SchedulePanel({
     );
     return daySummary({ entries, dayIndex: activeDay, dayCount: days.length });
   }, [list, places, activeDay, days.length]);
-  // The phone: each located stop shows its map pin's number.
-  const numbers = useMemo(
-    () => (isTab ? dayNumbers(items, activeDay, places) : undefined),
-    [isTab, items, activeDay, places],
-  );
+  // Each located stop shows its map pin's number.
+  const numbers = useMemo(() => dayNumbers(items, activeDay, places), [items, activeDay, places]);
   const swipe = useDaySwipe(isTab && !editing);
 
   const actionTrigger = actions?.trigger;

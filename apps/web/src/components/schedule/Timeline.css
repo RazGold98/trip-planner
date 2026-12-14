@@ -311,18 +311,61 @@
 
 /* ---------- The timeline ---------- */
 
-/* Columns: time (44px), the rail (16px), the stop; the rail's center is 60px from the right. */
+/*
+ * One grid for every row (RTL): time · the rail with its marker · thumbnail · text.
+ * The thumbnail size follows the list's own width (container query), so the phone and
+ * the ~388px desktop panel each get a fitting size without any script.
+ */
 .sp {
-  --tl-time: 44px;
-  --tl-rail: 16px;
-  --tl-gap: 8px;
+  --tl-time: 46px;
+  --tl-rail: 24px;
+  --tl-gap: 10px;
+  --tl-thumb-w: 104px;
+  --tl-thumb-h: 70px;
+  --tl-row-gap: var(--space-4);
   --tl-line: calc(var(--tl-time) + var(--tl-gap) + var(--tl-rail) / 2 - 0.5px);
+}
+
+.sp-drop {
+  container: timeline / inline-size;
+}
+
+@container timeline (max-width: 300px) {
+  .tl-list,
+  .tl-add {
+    --tl-time: 42px;
+    --tl-gap: 8px;
+    --tl-thumb-w: 78px;
+    --tl-thumb-h: 52px;
+  }
+}
+
+@container timeline (min-width: 300.02px) and (max-width: 350px) {
+  .tl-list,
+  .tl-add {
+    --tl-thumb-w: 90px;
+    --tl-thumb-h: 60px;
+  }
+}
+
+@container timeline (min-width: 390px) {
+  .tl-list,
+  .tl-add {
+    --tl-thumb-w: 114px;
+    --tl-thumb-h: 76px;
+  }
+}
+
+/* The desktop panel: a little smaller, so the name keeps a readable column. */
+.sp:not(.is-tab) .tl-list {
+  --tl-thumb-w: 96px;
+  --tl-thumb-h: 64px;
 }
 
 .tl-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--tl-row-gap);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -340,14 +383,14 @@
   align-items: center;
 }
 
-/* One continuous line: each row draws its part, through the gap to the next entry. */
+/* One continuous warm line: each row draws its part, through the gap to the next entry. */
 .tl-row::before,
 .tl-entry:not(:first-child) .tl-phase::before {
   content: '';
   position: absolute;
   inset-inline-start: var(--tl-line);
   top: 0;
-  bottom: calc(-1 * var(--space-2));
+  bottom: calc(-1 * var(--tl-row-gap));
   border-inline-start: 1px solid var(--color-border);
 }
 
@@ -370,8 +413,9 @@
 }
 
 .tl-time {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
+  font-size: var(--font-size-time);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--color-text);
@@ -385,12 +429,26 @@
   align-self: stretch;
 }
 
+/* A category dot (no number), or a 24px numbered circle as on the day map. */
 .tl-marker {
-  width: 9px;
-  height: 9px;
+  width: 12px;
+  height: 12px;
   background: var(--color-border-strong);
+  border: 2px solid #ffffff;
   border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--color-surface);
+  box-sizing: content-box;
+}
+
+.tl-marker.has-number {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
 }
 
 .tl-marker-sights {
@@ -413,14 +471,17 @@
   background: var(--color-cat-other);
 }
 
-.is-free .tl-marker,
-.is-logistics .tl-marker {
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-border-strong);
+/* Blocks are not places: a small hollow, dashed marker. */
+.tl-marker-block {
+  width: 8px;
+  height: 8px;
+  background: var(--color-bg);
+  border: 1.5px dashed var(--color-border-strong);
 }
 
-.is-logistics .tl-marker {
-  border-color: var(--color-text);
+.is-logistics .tl-marker-block {
+  border-style: solid;
+  border-color: var(--color-text-muted);
 }
 
 .tl-main {
@@ -429,37 +490,45 @@
   gap: var(--space-3);
   min-width: 0;
   width: 100%;
-  padding: var(--space-2);
+  padding: 0;
   font: inherit;
   text-align: start;
   color: var(--color-text);
   background: transparent;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-thumb);
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-out);
 }
 
-.tl-main:hover {
-  background: var(--color-bg-tint);
+@media (hover: hover) {
+  .tl-main:hover {
+    background: var(--color-hover);
+    box-shadow: 0 0 0 4px var(--color-hover);
+  }
 }
 
+.tl-main:active {
+  background: var(--color-hover);
+  box-shadow: 0 0 0 4px var(--color-hover);
+}
+
+/* The arrival: the only row with a soft background. */
 .is-logistics .tl-main {
-  padding: 6px 10px;
   background: var(--color-bg-tint);
+  box-shadow: 0 0 0 6px var(--color-bg-tint);
 }
 
-.is-logistics .tl-main:hover {
-  background: var(--color-accent-soft-strong);
-}
-
-.is-free .tl-main {
-  padding-block: 4px;
-  color: var(--color-text-muted);
+.is-logistics .tl-main:hover,
+.is-logistics .tl-main:active {
+  background: var(--color-pressed);
+  box-shadow: 0 0 0 6px var(--color-pressed);
 }
 
 .tl-entry.is-map-picked .tl-main {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow:
+    0 0 0 4px var(--color-bg),
+    0 0 0 6px var(--color-accent);
 }
 
 .tl-entry.is-dragging {
@@ -471,102 +540,129 @@
   content: '';
   position: absolute;
   inset-inline: calc(var(--tl-line) - 4px) 0;
-  top: -6px;
+  top: calc(-1 * var(--tl-row-gap) / 2 - 1px);
   height: 3px;
   background: var(--color-accent);
   border-radius: var(--radius-pill);
 }
 
+/* The thumbnail column: a photo, the category fallback, or a block's round icon. */
 .tl-thumb {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
-  width: 56px;
-  height: 56px;
-  color: var(--color-text);
+  width: var(--tl-thumb-w);
+  height: var(--tl-thumb-h);
+  overflow: hidden;
+  color: var(--color-text-muted);
   background: var(--color-bg-tint);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-thumb);
 }
 
-.tl-main:hover .tl-thumb {
-  background: var(--color-surface);
+.tl-block-thumb {
+  background: none;
 }
 
 .tl-block-icon {
   display: grid;
   place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  color: currentColor;
-  border: 1px solid var(--color-border-strong);
+  width: 40px;
+  height: 40px;
+  color: var(--color-text-muted);
+  background: var(--color-bg-tint);
   border-radius: 50%;
 }
 
 .is-logistics .tl-block-icon {
   color: var(--color-text);
   background: var(--color-surface);
-  border-color: transparent;
 }
 
 .tl-text {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .tl-name-line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   min-width: 0;
 }
 
+/* The full name, wrapping as needed (never cut off). */
 .tl-name {
   display: block;
   min-width: 0;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--font-size-place);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
 }
 
 .tl-block-name {
-  font-size: var(--font-size-sm);
-  font-weight: 500;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
 }
 
 .is-logistics .tl-block-name {
-  font-weight: 600;
+  color: var(--color-text);
 }
 
-.tl-meta,
-.tl-note {
-  font-size: var(--font-size-xs);
+.tl-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--font-size-meta);
   color: var(--color-text-muted);
+}
+
+.tl-meta svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  margin-top: 1px;
+}
+
+.tl-meta-text {
+  min-width: 0;
+  line-height: var(--line-height-tight);
+}
+
+.tl-desc,
+.tl-note {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.tl-desc,
+.tl-note {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
 }
 
 .tl-note {
   font-style: italic;
 }
 
-/* "בוקר", "צהריים"...: a short label with a thin divider, aligned with the stops. */
+/* "בוקר", "צהריים"...: a short muted label and a thin line, from the thumbnail column. */
 .tl-phase {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 2px 0 4px;
-  padding-inline-start: calc(var(--tl-time) + var(--tl-rail) + var(--tl-gap) * 2 + 8px);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  margin: 0 0 var(--space-3);
+  padding-inline-start: calc(var(--tl-time) + var(--tl-rail) + var(--tl-gap) * 2);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
   color: var(--color-text-muted);
 }
 
@@ -578,8 +674,8 @@
 }
 
 .tl-entry:not(:first-child) .tl-phase::before {
-  bottom: 0;
-  top: calc(-1 * var(--space-2));
+  bottom: calc(-1 * var(--space-3));
+  top: calc(-1 * var(--tl-row-gap));
 }
 
 /* "הוסף תחנה ליום": the timeline's quiet last row. */

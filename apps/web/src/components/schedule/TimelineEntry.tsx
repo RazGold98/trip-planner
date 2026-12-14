@@ -132,7 +132,9 @@ export function TimelineEntry({
           {item.time ?? ''}
         </span>
         <span className="tl-rail" aria-hidden="true">
-          <span className={`tl-marker tl-marker-${group}${number ? ' has-number' : ''}`}>
+          <span
+            className={`tl-marker tl-marker-${item.kind === 'block' ? 'block' : group}${number ? ' has-number' : ''}`}
+          >
             {number}
           </span>
         </span>
@@ -155,8 +157,10 @@ export function TimelineEntry({
         >
           {item.kind === 'block' ? (
             <>
-              <span className="tl-block-icon">
-                <BlockIcon type={item.blockType} size={16} />
+              <span className="tl-thumb tl-block-thumb">
+                <span className="tl-block-icon">
+                  <BlockIcon type={item.blockType} size={20} />
+                </span>
               </span>
               <span className="tl-text">
                 <span className="tl-name tl-block-name" dir="auto">
@@ -183,7 +187,15 @@ export function TimelineEntry({
                     </span>
                   )}
                 </span>
-                <span className="tl-meta">{placeContext(place)}</span>
+                <span className="tl-meta">
+                  <CategoryIcon category={place.category} size={14} />
+                  <span className="tl-meta-text">{placeContext(place)}</span>
+                </span>
+                {place.description && (
+                  <span className="tl-desc" dir="auto">
+                    {place.description}
+                  </span>
+                )}
                 {item.note && (
                   <span className="tl-note" dir="auto">
                     {item.note}
@@ -194,7 +206,7 @@ export function TimelineEntry({
           ) : missing ? (
             <>
               <span className="tl-thumb">
-                <MapPinIcon size={22} />
+                <MapPinIcon size={24} />
               </span>
               <span className="tl-text">
                 <span className="tl-name sp-missing">{MISSING_PLACE_TEXTS[missing]}</span>

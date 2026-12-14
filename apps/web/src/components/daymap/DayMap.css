@@ -119,6 +119,27 @@
   cursor: pointer;
 }
 
+/* The category color of the stop (the same as its timeline marker). */
+.day-map-place-sights {
+  background: var(--color-cat-sights);
+}
+
+.day-map-place-outdoors {
+  background: var(--color-cat-outdoors);
+}
+
+.day-map-place-food {
+  background: var(--color-cat-food);
+}
+
+.day-map-place-nightlife {
+  background: var(--color-cat-nightlife);
+}
+
+.day-map-place-other {
+  background: var(--color-cat-other);
+}
+
 .day-map-place:hover,
 .day-map-place.is-selected {
   color: var(--color-ink);
