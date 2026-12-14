@@ -30,10 +30,10 @@ import { TripSheetsProvider } from './TripSheets';
 import './MobileTrip.css';
 
 const TAB_ICONS: Record<TripTab, ReactNode> = {
-  schedule: <ListIcon size={22} />,
-  map: <MapIcon size={22} />,
-  discover: <CompassIcon size={22} />,
-  yoni: <SendIcon size={22} />,
+  schedule: <ListIcon size={24} />,
+  map: <MapIcon size={24} />,
+  discover: <CompassIcon size={24} />,
+  yoni: <SendIcon size={24} />,
 };
 
 /** "27.12" for a trip date (its UTC calendar day). */
