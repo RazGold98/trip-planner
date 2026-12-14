@@ -8,43 +8,48 @@
   color-scheme: light;
 
   /* Ink and neutrals */
-  --color-ink: #16140f;
-  --color-ink-hover: #2b2822;
-  --color-hover: #efebe3;
+  --color-ink: #191814;
+  --color-ink-hover: #2e2c26;
+  --color-hover: #ece4d8;
+  /* Pressed state of soft (tint) controls. */
+  --color-pressed: #e4dacb;
 
   /* Surfaces and text */
-  --color-bg: #f6f4ef;
-  --color-bg-tint: #efebe3;
+  --color-bg: #faf6ef;
+  /* The secondary warm surface: day tiles, pills, thumbnail fallbacks. */
+  --color-bg-tint: #f2ebe1;
   --color-surface: #ffffff;
-  --color-surface-raised: #faf8f4;
-  --color-text: #16140f;
-  /* 5.2:1 on --color-bg, 4.8:1 on --color-bg-tint (AA). */
-  --color-text-muted: #6b655b;
-  --color-border: #e8e3d9;
+  --color-surface-raised: #fdfbf7;
+  --color-text: #191814;
+  /* 4.7:1 on --color-bg (AA). Small text on --color-bg-tint uses the -on-tint one. */
+  --color-text-muted: #746d62;
+  /* 5.3:1 on --color-bg-tint (AA). */
+  --color-text-muted-on-tint: #655f55;
+  --color-border: #e4ddd2;
   /* Input and control outlines (>= 3:1 on white). */
   --color-border-strong: #9a948a;
 
   /* Brand: headings and dark accents (warm ink) */
-  --color-brand: #16140f;
+  --color-brand: #191814;
   --color-brand-contrast: #ffffff;
 
   /*
    * Brand accent (deep teal): primary actions and selected states only.
-   * White on it is 6:1; it on the soft variant is 5.1:1 (AA).
+   * White on it is 5.5:1; it on the soft variant is 4.6:1 (AA).
    */
-  --color-brand-accent: #0e6f68;
-  --color-brand-accent-hover: #0b5a54;
+  --color-brand-accent: #08766f;
+  --color-brand-accent-hover: #065e59;
   --color-brand-accent-soft: #e2efed;
   --color-brand-accent-contrast: #ffffff;
 
   /* Accent: ink for dark surfaces, links and quiet emphasis (not primary or selected) */
-  --color-accent: #16140f;
-  --color-accent-hover: #2b2822;
+  --color-accent: #191814;
+  --color-accent-hover: #2e2c26;
   --color-accent-active: #000000;
   --color-accent-contrast: #ffffff;
   /* Soft warm neutral for hover and quiet backgrounds */
-  --color-accent-soft: #efebe3;
-  --color-accent-soft-strong: #e3ddd1;
+  --color-accent-soft: #f2ebe1;
+  --color-accent-soft-strong: #e8dfd2;
   /* Kept names, flat values: no gradients anywhere in the app. Primary = brand accent. */
   --gradient-primary: var(--color-brand-accent);
   --gradient-primary-hover: var(--color-brand-accent-hover);
@@ -52,33 +57,46 @@
 
   /* Highlight (sparingly) */
   --color-highlight: #b8860b;
-  --color-highlight-contrast: #16140f;
+  --color-highlight-contrast: #191814;
+
+  /*
+   * Warm accent (#ce751d) for the timeline's number markers. White numbers on it are
+   * only 3.4:1, so a marker with a number uses the -strong shade (4.7:1, AA).
+   */
+  --color-accent-warm: #ce751d;
+  --color-accent-warm-strong: #b05e1a;
 
   /* Status: quiet text colors; light boxes only where a box is needed */
   --color-success: #166534;
-  --color-success-soft: transparent;
+  --color-success-soft: #dfebe6;
+  --color-success-accent: #399b8d;
   --color-error: #b42318;
   --color-error-soft: #fef3f2;
   --color-warning: #92400e;
   --color-warning-soft: #fef7ec;
 
-  /* Category dots in the attractions bank (one per interest group, desaturated) */
-  --color-cat-sights: #6d5ba8;
-  --color-cat-outdoors: #3f7d4e;
-  --color-cat-food: #b8612f;
-  --color-cat-nightlife: #a34a73;
-  --color-cat-other: #3a7c8c;
+  /*
+   * Category colors (one per interest group, warm and desaturated): bank dots, timeline
+   * markers and map pins. White numbers on each are at least 4.5:1 (AA).
+   */
+  --color-cat-sights: #6b5b9e;
+  --color-cat-outdoors: #46784a;
+  --color-cat-food: var(--color-accent-warm-strong);
+  --color-cat-nightlife: #a04c68;
+  --color-cat-other: #3f7a84;
 
   /* Google Maps attribution text (one of the colors Google's attribution rules allow) */
   --color-google-attribution: #5e5e5e;
   --font-google-attribution: Roboto, Arial, sans-serif;
 
   /* Focus: 2px ink with a 2px white gap */
-  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #16140f;
-  --focus-outline: 2px solid #16140f;
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #191814;
+  --focus-outline: 2px solid #191814;
 
   /* Radius: inputs 14px, cards 20px, big cards 24px, buttons and chips pills */
   --radius-sm: 10px;
+  /* Place thumbnails and their fallback. */
+  --radius-thumb: 12px;
   --radius-md: 14px;
   --radius-lg: 20px;
   --radius-xl: 24px;
@@ -90,12 +108,18 @@
   --shadow-card-hover: 0 4px 16px rgba(10, 10, 10, 0.06);
   --shadow-hero: 0 1px 2px rgba(10, 10, 10, 0.04);
   --shadow-button: none;
+  /* Round buttons over a photo (back, ⋯): a soft lift, no hard edge. */
+  --shadow-float: 0 1px 3px rgba(25, 24, 20, 0.16), 0 2px 8px rgba(25, 24, 20, 0.08);
 
-  /* Spacing (4px scale) */
+  /* Borders */
+  --border-hairline: 1px solid var(--color-border);
+
+  /* Spacing (4px scale; 20px is --space-4-5) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-4-5: 20px;
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
@@ -123,11 +147,33 @@
   /* Body text and meta lines. */
   --font-size-body: 0.9375rem;
   --font-size-meta: 0.8125rem;
+  /* Phone roles (the reference's scale). */
+  --font-size-2xs: 0.6875rem;
+  --font-size-screen-title: 1.875rem;
+  --font-size-day-title: 1.625rem;
+  --font-size-place: 1.0625rem;
+  --font-size-label: 0.8125rem;
+  --font-size-time: 0.9375rem;
+  --font-size-tab: 0.75rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
   --font-weight-heading: 800;
   --font-display: 'Heebo', 'Inter', system-ui, sans-serif;
   --letter-spacing-display: -0.025em;
   --line-height-body: 1.6;
   --line-height-heading: 1.2;
+  --line-height-tight: 1.3;
+
+  /* Icons */
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+
+  /* Touch: the smallest tap area. */
+  --tap-min: 44px;
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
