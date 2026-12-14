@@ -83,6 +83,8 @@
 }
 
 .mt-header-text {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
 }
@@ -284,7 +286,8 @@
 }
 
 .sp.is-tab .sp-tab {
-  flex: 0 0 calc((100% - 2 * var(--mt-tile-gap)) / 3.2);
+  /* Never wider than 140px (tablets keep phone-sized tiles). */
+  flex: 0 0 min(calc((100% - 2 * var(--mt-tile-gap)) / 3.2), 140px);
   min-width: 0;
   height: 64px;
   gap: 2px;
