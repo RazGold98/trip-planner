@@ -574,15 +574,19 @@
 }
 
 /* The arrival: the only row with a soft background. */
-.is-logistics .tl-main {
+/* The arrival: a compact row, the soft background only behind its text. */
+.is-logistics .tl-text {
+  flex: 0 1 auto;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 var(--space-3);
   background: var(--color-bg-tint);
-  box-shadow: 0 0 0 6px var(--color-bg-tint);
+  border-radius: var(--radius-thumb);
 }
 
-.is-logistics .tl-main:hover,
-.is-logistics .tl-main:active {
+.is-logistics .tl-main:hover .tl-text,
+.is-logistics .tl-main:active .tl-text {
   background: var(--color-pressed);
-  box-shadow: 0 0 0 6px var(--color-pressed);
 }
 
 .tl-entry.is-map-picked .tl-main {
@@ -635,7 +639,10 @@
   opacity: 1;
 }
 
+/* Blocks: the 40px circle in the thumbnail column, the row only as tall as it needs. */
 .tl-block-thumb {
+  height: auto;
+  min-height: 40px;
   background: none;
 }
 
@@ -651,7 +658,6 @@
 
 .is-logistics .tl-block-icon {
   color: var(--color-text);
-  background: var(--color-surface);
 }
 
 .tl-text {
