@@ -108,6 +108,77 @@ export function restaurantSubcategoryLabel(key: string): string {
     : key;
 }
 
+/** One place of each interest, in the singular ("מוזיאון", not "מוזיאונים"). */
+const PLACE_KIND_LABELS: Record<string, string> = {
+  museums: 'מוזיאון',
+  history_sites: 'אתר היסטורי',
+  architecture: 'אתר אדריכלי',
+  art_galleries: 'גלריה',
+  local_markets: 'שוק',
+  nature: 'אתר טבע',
+  hiking: 'מסלול הליכה',
+  beaches: 'חוף',
+  water_sports: 'ספורט ימי',
+  scenic_views: 'נקודת תצפית',
+  restaurants: 'מסעדה',
+  street_food: 'אוכל רחוב',
+  coffee_and_cafes: 'בית קפה',
+  wine_tasting: 'טעימות יין',
+  craft_beer_and_pubs: 'פאב',
+  nightlife: 'חיי לילה',
+  clubs: 'מועדון',
+  bars_and_cocktails: 'בר',
+  live_music: 'מוזיקה חיה',
+  casinos: 'קזינו',
+  shopping: 'קניות',
+  spa_and_wellness: 'ספא',
+  theme_parks: 'פארק שעשועים',
+  sports_events: 'ספורט',
+  photography: 'נקודת צילום',
+};
+
+/** A restaurant by its cuisine group ("מסעדה איטלקית"). */
+const RESTAURANT_KIND_LABELS: Record<string, string> = {
+  fine_dining: 'מסעדת שף',
+  italian: 'מסעדה איטלקית',
+  pizza: 'פיצרייה',
+  asian: 'מסעדה אסייתית',
+  japanese: 'מסעדה יפנית',
+  sushi: 'מסעדת סושי',
+  ramen: 'מסעדת ראמן',
+  indian: 'מסעדה הודית',
+  middle_eastern: 'מסעדה מזרח תיכונית',
+  mediterranean: 'מסעדה ים תיכונית',
+  mexican: 'מסעדה מקסיקנית',
+  french: 'מסעדה צרפתית',
+  american: 'מסעדה אמריקאית',
+  steak: 'מסעדת בשרים',
+  seafood: 'מסעדת דגים',
+  burger: 'המבורגרייה',
+  fast_food: 'מזון מהיר',
+  vegetarian: 'מסעדה צמחונית',
+  vegan: 'מסעדה טבעונית',
+  brunch: 'מקום לבראנץ׳',
+};
+
+/**
+ * A short natural label for one place: "מסעדה איטלקית", "בית קפה", "מוזיאון". A
+ * restaurant with an unknown cuisine is "מסעדה"; an unknown category keeps its interest
+ * label (or the raw key).
+ */
+export function placeKindLabel(category: string, subcategory?: string): string {
+  if (
+    category === 'restaurants' &&
+    subcategory &&
+    Object.hasOwn(RESTAURANT_KIND_LABELS, subcategory)
+  ) {
+    return RESTAURANT_KIND_LABELS[subcategory];
+  }
+  return Object.hasOwn(PLACE_KIND_LABELS, category)
+    ? PLACE_KIND_LABELS[category]
+    : interestLabel(category);
+}
+
 export type InterestGroup = { key: string; label: string; interests: string[] };
 
 /** Same grouping as TRIP_INTERESTS on the server. */

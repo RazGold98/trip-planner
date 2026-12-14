@@ -713,22 +713,14 @@
   white-space: nowrap;
 }
 
-.tl-desc,
 .tl-note {
   min-width: 0;
   overflow: hidden;
+  font-size: var(--font-size-meta);
+  font-style: italic;
+  color: var(--color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tl-desc,
-.tl-note {
-  font-size: var(--font-size-meta);
-  color: var(--color-text-muted);
-}
-
-.tl-note {
-  font-style: italic;
 }
 
 /* The photo's authors (Google's attribution rule): small, under the text. */

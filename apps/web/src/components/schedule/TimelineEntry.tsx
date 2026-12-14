@@ -3,7 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { type TouchEventHandler, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { knownPlacePeriods, subscribeKnownPeriods } from '../../api/place-details';
 import type { Place } from '../../api/trips';
-import { interestLabel, restaurantSubcategoryLabel } from '../../i18n/trip-labels';
+import { placeKindLabel } from '../../i18n/trip-labels';
 import { categoryGroup, type DayPhase, PHASE_LABELS } from '../../utils/day-summary';
 import { formatDistance } from '../../utils/format';
 import { isClosedAtItem } from '../../utils/opening-hours';
@@ -40,19 +40,13 @@ type Props = {
   onOpen: (key: string, trigger: HTMLButtonElement) => void;
 };
 
-/**
- * "איטלקי · 833 מ' מהמלון": what the place is and how far from the hotel (straight line).
- * The distance stays on one line (the meta wraps at the dot).
- */
+/** "מסעדה איטלקית · 833 מ' מהמלון": what the place is and how far from the hotel (straight line). */
 function PlaceContext({ place }: { place: Place }) {
-  const what =
-    place.category === 'restaurants' && place.subcategory
-      ? restaurantSubcategoryLabel(place.subcategory)
-      : interestLabel(place.category);
-  if (place.nameUnavailable) return what;
+  const kind = placeKindLabel(place.category, place.subcategory);
+  if (place.nameUnavailable) return kind;
   return (
     <>
-      {what} <span className="tl-nowrap">· {formatDistance(place.distanceMeters)} מהמלון</span>
+      {kind} <span className="tl-nowrap">· {formatDistance(place.distanceMeters)} מהמלון</span>
     </>
   );
 }
@@ -216,11 +210,6 @@ export function TimelineEntry({
                     <PlaceContext place={place} />
                   </span>
                 </span>
-                {place.description && (
-                  <span className="tl-desc" dir="auto">
-                    {place.description}
-                  </span>
-                )}
                 {item.note && (
                   <span className="tl-note" dir="auto">
                     {item.note}
