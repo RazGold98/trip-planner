@@ -13,15 +13,16 @@ import {
   type WikimediaPlacePhoto,
 } from './place-photo.types';
 
-/** Wikidata items with coordinates this close to the place (km). */
-export const SEARCH_RADIUS_KM = 0.2;
+/** Wikidata items with coordinates this close to the place (meters). */
+export const SEARCH_RADIUS_M = 200;
+/** Nearest items whose names are read (one wbgetentities request takes at most 50). */
+export const MAX_NEARBY_ITEMS = 50;
 /** A standard Wikimedia thumbnail width (about the 240px the timeline needs). */
 export const PLACE_THUMB_WIDTH = 250;
 /** Smaller originals are icons or crops, not photos of the place. */
 const MIN_ORIGINAL_WIDTH = 320;
-/** Matched items whose photos are checked (one Commons request). */
+/** Matched items whose image (P18) is read and checked. */
 const MAX_CANDIDATES = 3;
-const MAX_ROWS = 500;
 /** Labels compared with the Google name: English, "mul" and the common local languages. */
 export const LABEL_LANGUAGES = [
   'en',
@@ -52,9 +53,13 @@ export const LABEL_LANGUAGES = [
 const RASTER_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const EXTMETADATA_KEYS = 'Artist|Credit|LicenseShortName|LicenseUrl|License|UsageTerms';
 
-type Binding = { value?: string; 'xml:lang'?: string };
-type SparqlResult = {
-  results?: { bindings?: Record<string, Binding | undefined>[] };
+type GeoSearchResult = { query?: { geosearch?: { title?: string; dist?: number }[] } };
+type Term = { value?: string };
+type EntitiesResult = {
+  entities?: Record<string, { labels?: Record<string, Term>; aliases?: Record<string, Term[]> }>;
+};
+type ClaimsResult = {
+  claims?: { P18?: { mainsnak?: { datavalue?: { value?: unknown } } }[] };
 };
 type ImageInfo = {
   thumburl?: string;
@@ -72,65 +77,59 @@ type ImageInfoResult = {
   };
 };
 
-/** A Wikidata item near the place, with its P18 file, distance and labels. */
-export type NearbyItem = { item: string; file: string; distanceKm: number; labels: string[] };
+/** A Wikidata item near the place: its id, distance and names (labels and aliases). */
+export type NearbyItem = { id: string; distanceM: number; labels: string[] };
 
-/** The SPARQL query: items within SEARCH_RADIUS_KM that have an image (P18), with labels. */
-export function nearbyItemsQuery(lat: number, lng: number): string {
-  const languages = LABEL_LANGUAGES.map((lang) => `"${lang}"`).join(', ');
-  return `SELECT ?item ?image ?dist ?label WHERE {
-  SERVICE wikibase:around {
-    ?item wdt:P625 ?loc .
-    bd:serviceParam wikibase:center "Point(${lng} ${lat})"^^geo:wktLiteral .
-    bd:serviceParam wikibase:radius "${SEARCH_RADIUS_KM}" .
-    bd:serviceParam wikibase:distance ?dist .
-  }
-  ?item wdt:P18 ?image .
-  { ?item rdfs:label ?label } UNION { ?item skos:altLabel ?label }
-  FILTER(LANG(?label) IN (${languages}))
-} LIMIT ${MAX_ROWS}`;
-}
+export type LookupReport = {
+  photo: WikimediaPlacePhoto | null;
+  /** The item whose photo was used, and its P18 file. */
+  item?: NearbyItem & { file: string };
+  /** Every item near the place. */
+  nearby: NearbyItem[];
+};
 
-/** "http://commons.wikimedia.org/wiki/Special:FilePath/Colosseo%202020.jpg" → "Colosseo 2020.jpg". */
-export function fileFromP18(value: string | undefined): string | undefined {
-  const match = value ? /\/Special:FilePath\/([^/?#]+)$/.exec(value) : null;
-  if (!match) return undefined;
-  try {
-    return decodeURIComponent(match[1]).replace(/_/g, ' ');
-  } catch {
-    return undefined;
-  }
-}
-
-/** SPARQL rows grouped per item (one row per label). */
-export function groupItems(result: SparqlResult): NearbyItem[] {
+/** GeoSearch results to items (Wikidata ids only, nearest first). */
+export function nearbyItems(result: GeoSearchResult): NearbyItem[] {
   const items = new Map<string, NearbyItem>();
-  for (const row of result.results?.bindings ?? []) {
-    const item = row.item?.value;
-    const file = fileFromP18(row.image?.value);
-    const label = row.label?.value;
-    const distanceKm = Number(row.dist?.value);
-    if (!item || !file || !label || !Number.isFinite(distanceKm)) continue;
-    const entry = items.get(item) ?? { item, file, distanceKm, labels: [] };
-    if (!entry.labels.includes(label)) entry.labels.push(label);
-    items.set(item, entry);
+  for (const hit of result.query?.geosearch ?? []) {
+    const id = hit.title;
+    if (!id || !/^Q\d+$/.test(id) || typeof hit.dist !== 'number' || items.has(id)) continue;
+    items.set(id, { id, distanceM: hit.dist, labels: [] });
   }
-  return [...items.values()];
+  return [...items.values()].sort((a, b) => a.distanceM - b.distanceM);
 }
 
-/**
- * The items whose label confidently names the place, and whose image is a photo (not a
- * logo, map, flag, SVG or coat of arms): best name match first, then the nearest.
- */
+/** The labels and aliases (LABEL_LANGUAGES) of each item, from wbgetentities. */
+export function addLabels(items: NearbyItem[], result: EntitiesResult): NearbyItem[] {
+  return items.map((item) => {
+    const entity = result.entities?.[item.id];
+    const terms = [
+      ...Object.values(entity?.labels ?? {}),
+      ...Object.values(entity?.aliases ?? {}).flat(),
+    ];
+    const labels = [...new Set(terms.map((term) => term.value).filter((v): v is string => !!v))];
+    return { ...item, labels };
+  });
+}
+
+/** The items whose name confidently is the place: best name match first, then the nearest. */
 export function matchingItems(name: string, items: NearbyItem[]): NearbyItem[] {
   return items
     .map((item) => ({
       item,
       score: Math.max(0, ...item.labels.map((label) => nameMatchScore(name, label))),
     }))
-    .filter(({ item, score }) => score >= NAME_MATCH_THRESHOLD && looksLikePhoto(item.file))
-    .sort((a, b) => b.score - a.score || a.item.distanceKm - b.item.distanceKm)
+    .filter(({ score }) => score >= NAME_MATCH_THRESHOLD)
+    .sort((a, b) => b.score - a.score || a.item.distanceM - b.item.distanceM)
     .map(({ item }) => item);
+}
+
+/** The item's own image (P18), when it looks like a photo (not a logo, map, flag or SVG). */
+export function p18File(result: ClaimsResult): string | undefined {
+  const value = result.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+  if (typeof value !== 'string') return undefined;
+  const file = value.replace(/_/g, ' ');
+  return looksLikePhoto(file) ? file : undefined;
 }
 
 /** The hard checks (format, size, license, hosts) and the stored shape; null when one fails. */
@@ -157,39 +156,85 @@ export function toPlacePhoto(file: string, info: ImageInfo): WikimediaPlacePhoto
 }
 
 /**
- * A place's photo from Wikidata / Commons, in two requests: the Wikidata items near the
- * place with an image (P18) and their labels, then Commons metadata (license, author,
- * a 250px thumbnail) for the best matches. Only the item's own P18 image is used.
+ * A place's photo from Wikidata / Commons, with the regular APIs only (the SPARQL query
+ * service was too slow for dense areas): the Wikidata items within 200 m (GeoSearch),
+ * their labels and aliases, the image (P18) of the best name matches, then Commons
+ * metadata (license, author, a 250px thumbnail). Only the item's own P18 image is used.
  */
 export class WikimediaPlacePhotoLookup extends PlacePhotoLookup {
   constructor(private readonly client: WikimediaClient) {
     super();
   }
 
-  async find({ name, lat, lng }: PlacePhotoQuery): Promise<WikimediaPlacePhoto | null> {
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !name.trim()) return null;
-    const result = await this.client.getJson<SparqlResult>('query.wikidata.org', '/sparql', {
-      query: nearbyItemsQuery(lat, lng),
-      format: 'json',
-    });
-    const candidates = matchingItems(name, groupItems(result)).slice(0, MAX_CANDIDATES);
-    if (candidates.length === 0) return null;
+  async find(query: PlacePhotoQuery): Promise<WikimediaPlacePhoto | null> {
+    return (await this.findWithReport(query)).photo;
+  }
 
-    const files = [...new Set(candidates.map((candidate) => candidate.file))];
-    const infos = await this.imageInfo(files);
-    for (const file of files) {
-      const info = infos.get(file);
-      const photo = info ? toPlacePhoto(file, info) : null;
-      if (photo) return photo;
+  /** find(), plus the nearby items and the one whose photo was used (for the check script). */
+  async findWithReport({ name, lat, lng }: PlacePhotoQuery): Promise<LookupReport> {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !name.trim()) {
+      return { photo: null, nearby: [] };
     }
-    return null;
+    const found = nearbyItems(
+      await this.wikidata<GeoSearchResult>({
+        action: 'query',
+        list: 'geosearch',
+        gscoord: `${lat}|${lng}`,
+        gsradius: String(SEARCH_RADIUS_M),
+        gslimit: String(MAX_NEARBY_ITEMS),
+      }),
+    );
+    if (found.length === 0) return { photo: null, nearby: [] };
+    const nearby = addLabels(
+      found,
+      await this.wikidata<EntitiesResult>({
+        action: 'wbgetentities',
+        ids: found.map((item) => item.id).join('|'),
+        props: 'labels|aliases',
+        languages: LABEL_LANGUAGES.join('|'),
+      }),
+    );
+    const candidates = matchingItems(name, nearby).slice(0, MAX_CANDIDATES);
+    if (candidates.length === 0) return { photo: null, nearby };
+
+    const files = await Promise.all(
+      candidates.map(async (item) =>
+        p18File(
+          await this.wikidata<ClaimsResult>({
+            action: 'wbgetclaims',
+            entity: item.id,
+            property: 'P18',
+          }),
+        ),
+      ),
+    );
+    const withFiles = candidates.flatMap((item, i) =>
+      files[i] ? [{ ...item, file: files[i] }] : [],
+    );
+    if (withFiles.length === 0) return { photo: null, nearby };
+
+    const infos = await this.imageInfo([...new Set(withFiles.map((item) => item.file))]);
+    for (const item of withFiles) {
+      const info = infos.get(item.file);
+      const photo = info ? toPlacePhoto(item.file, info) : null;
+      if (photo) return { photo, item, nearby };
+    }
+    return { photo: null, nearby };
+  }
+
+  private async wikidata<T>(query: Record<string, string>): Promise<T> {
+    return answerOrThrow(
+      await this.client.getJson<T>('www.wikidata.org', '/w/api.php', {
+        format: 'json',
+        formatversion: '2',
+        ...query,
+      }),
+    );
   }
 
   private async imageInfo(files: string[]): Promise<Map<string, ImageInfo>> {
-    const result = await this.client.getJson<ImageInfoResult>(
-      'commons.wikimedia.org',
-      '/w/api.php',
-      {
+    const result = answerOrThrow(
+      await this.client.getJson<ImageInfoResult>('commons.wikimedia.org', '/w/api.php', {
         action: 'query',
         format: 'json',
         formatversion: '2',
@@ -198,7 +243,7 @@ export class WikimediaPlacePhotoLookup extends PlacePhotoLookup {
         iiurlwidth: String(PLACE_THUMB_WIDTH),
         iiextmetadatafilter: EXTMETADATA_KEYS,
         titles: files.map((file) => `File:${file}`).join('|'),
-      },
+      }),
     );
     // Commons normalizes titles (underscores to spaces); map them back to our names.
     const normalized = new Map(
@@ -213,4 +258,21 @@ export class WikimediaPlacePhotoLookup extends PlacePhotoLookup {
     }
     return out;
   }
+}
+
+export class WikimediaApiError extends Error {
+  name = 'WikimediaApiError';
+}
+
+/**
+ * An API error comes back as 200 with { error } (rate limit, lag...): a failure to try
+ * again later, never "no photo".
+ */
+export function answerOrThrow<T>(result: T): T {
+  if (!result || typeof result !== 'object') throw new WikimediaApiError('no answer');
+  if ('error' in result) {
+    const code = (result as { error?: { code?: unknown } }).error?.code;
+    throw new WikimediaApiError(typeof code === 'string' ? code.slice(0, 40) : 'error');
+  }
+  return result;
 }

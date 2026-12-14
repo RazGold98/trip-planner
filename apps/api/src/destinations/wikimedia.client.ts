@@ -5,8 +5,8 @@ export const WIKIMEDIA_API_HOSTS = [
   'he.wikipedia.org',
   'en.wikipedia.org',
   'commons.wikimedia.org',
-  // Wikidata Query Service: places near a point, for timeline photos (place-photos/).
-  'query.wikidata.org',
+  // Wikidata: places near a point, their names and images, for timeline photos (place-photos/).
+  'www.wikidata.org',
 ] as const;
 export type WikimediaApiHost = (typeof WIKIMEDIA_API_HOSTS)[number];
 

@@ -18,7 +18,7 @@ import {
   type WikimediaPlacePhoto,
 } from './place-photo.types';
 
-/** The whole Wikimedia lookup (both requests) must answer within this. */
+/** The whole Wikimedia lookup (all its requests) must answer within this. */
 export const LOOKUP_TIMEOUT_MS = 3_000;
 /** After a failed lookup, the place is not tried again for this long (Google meanwhile). */
 export const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;

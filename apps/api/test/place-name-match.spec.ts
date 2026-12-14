@@ -51,6 +51,15 @@ describe('place name matcher', () => {
     expect(namesMatch('The', 'The')).toBe(false);
   });
 
+  it('matches the label variants seen on Wikidata for real places (check script, Dec 2026)', () => {
+    expect(namesMatch('Pantheon', 'Panthéon')).toBe(true);
+    expect(namesMatch("Campo de' Fiori", 'Campo dei Fiori')).toBe(true);
+    expect(namesMatch('The High Line', 'High Line')).toBe(true);
+    expect(namesMatch("St. Peter's Basilica", "St. Peter's Basilica")).toBe(true);
+    expect(namesMatch('Grand Central Terminal', 'Grand Central Terminal history')).toBe(false);
+    expect(namesMatch('Hotel Abruzzi', 'Pantheon')).toBe(false);
+  });
+
   it('scores between 0 and 1', () => {
     expect(nameMatchScore('Colosseum', 'Colosseum')).toBe(1);
     expect(nameMatchScore('Colosseum', 'Pantheon')).toBe(0);
