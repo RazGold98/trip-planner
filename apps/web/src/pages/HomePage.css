@@ -12,7 +12,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: clamp(24px, 4vw, 48px);
+  margin-bottom: clamp(16px, 2.5vw, 32px);
 }
 
 .trips-heading {
@@ -33,6 +33,20 @@
 
 .trips-plan-button {
   padding-inline: var(--space-6);
+}
+
+/* "איך זה עובד?": a small quiet link next to the title. */
+.trips-intro-link.btn {
+  min-height: var(--tap-min);
+  padding-inline: var(--space-2);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.trips-intro-link.btn:hover:not(:disabled) {
+  color: var(--color-text);
+  background: var(--color-hover);
 }
 
 .home-error {
@@ -148,17 +162,21 @@
   height: 30px;
 }
 
-/* "בעוד 14 יום" / "עכשיו": a white pill on the photo's start corner. */
+/* "בעוד 14 יום" / "עכשיו": a warm-white pill on the photo's start corner. */
 .trip-card-badge {
   position: absolute;
   top: var(--space-3);
   inset-inline-start: var(--space-3);
-  padding: 2px 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
   font-size: var(--font-size-meta);
   font-weight: 700;
   color: var(--color-ink);
-  background: var(--color-surface);
+  background: rgba(250, 246, 239, 0.94);
   border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-float);
 }
 
 .trip-card-body {
@@ -187,7 +205,7 @@
 }
 
 .trip-card-country {
-  font-weight: 500;
+  font-weight: var(--font-weight-regular);
   color: var(--color-text-muted);
 }
 
@@ -238,11 +256,22 @@
   z-index: 2;
 }
 
-/* The ⋯ menu: top corner of the photo (left in RTL). */
+/* The ⋯ menu: top corner of the photo (left in RTL), a 36px warm-white circle. */
 .trip-card-menu {
   position: absolute;
   top: var(--space-3);
   inset-inline-end: var(--space-3);
+}
+
+.trip-card-menu .more-menu-button {
+  background: rgba(250, 246, 239, 0.94);
+  border: none;
+  box-shadow: var(--shadow-float);
+}
+
+.is-row .trip-card-menu .more-menu-button {
+  background: var(--color-bg-tint);
+  box-shadow: none;
 }
 
 .trip-card-menu .more-menu-panel {
@@ -277,21 +306,21 @@
   }
 }
 
-/* Compact rows (phones): a 64px flag tile, the name and the dates, the menu at the end. */
+/* Compact rows (phones): a 56px flag tile, the name and the dates, the menu at the end. */
 .trip-card.is-row {
   flex-direction: row;
   align-items: center;
   gap: var(--space-3);
-  min-height: 80px;
-  padding: var(--space-2);
-  padding-inline-end: 56px;
-  border-radius: var(--radius-md);
+  min-height: 76px;
+  padding: 10px;
+  padding-inline-end: 60px;
+  border-radius: 16px;
 }
 
 .is-row .trip-card-media {
   flex: none;
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   aspect-ratio: auto;
   border-radius: var(--radius-sm);
 }
@@ -328,8 +357,9 @@
 
 /* Phones and tablets: "טיול חדש" is a full-width button fixed at the bottom. */
 @media (max-width: 1100px) {
+  /* The last trip always clears the fixed button (52px + its 12px gap) with room to spare. */
   .home-main:has(.trips-header-actions .trips-plan-button) {
-    padding-bottom: calc(var(--space-8) + 56px + env(safe-area-inset-bottom));
+    padding-bottom: calc(52px + var(--space-3) + var(--space-6) + env(safe-area-inset-bottom));
   }
 
   .trips-header-actions .trips-plan-button {
@@ -339,26 +369,43 @@
     z-index: 30;
     justify-content: center;
     min-height: 52px;
-    box-shadow: var(--shadow-card-hover);
+    box-shadow: var(--shadow-float);
   }
 }
 
 @media (max-width: 600px) {
   .home-main {
-    padding-top: var(--space-5);
+    padding-top: var(--space-4);
   }
 
+  /* The title and "איך זה עובד?" on one row. */
   .trips-section-header {
-    align-items: flex-start;
-    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    margin-bottom: var(--space-4);
+  }
+
+  .trips-heading {
+    font-size: var(--font-size-screen-title);
   }
 
   .trips-list {
     gap: var(--space-3);
   }
 
+  /* The coming trip: a 180px photo, the name 22px/800 with the country in 400. */
   .is-featured .trip-card-media {
-    aspect-ratio: 16 / 9;
+    height: 180px;
+    aspect-ratio: auto;
+  }
+
+  .is-featured .trip-card-title {
+    font-size: 1.375rem;
+  }
+
+  .is-featured .trip-card-body {
+    gap: 6px;
+    padding: var(--space-3) var(--space-4) var(--space-4);
   }
 }
 
