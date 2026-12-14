@@ -207,6 +207,8 @@ export async function createTestApp(
   process.env.LLM_PROVIDER = 'fake';
   // Nor Wikimedia: destination photos are off (tests that need them override the source).
   process.env.DESTINATION_IMAGES = 'off';
+  // Timeline thumbnails are off unless a test turns them on (fake source: no photo).
+  process.env.TIMELINE_PLACE_PHOTOS = 'off';
   // Server settings fixed for tests, whatever the local .env says. The rate limit is
   // high so suites with many logins are not throttled (auth-rate-limit.e2e-spec lowers it).
   process.env.ALLOW_REGISTRATION = 'true';

@@ -218,6 +218,12 @@
   border-top: none;
 }
 
+/* The phone's list takes no bank drops (the bank is another tab): no drop frame. */
+.sp.is-tab .sp-drop {
+  padding-inline: 0;
+  border-inline-width: 0;
+}
+
 /* A long press drags the entry: no text selection or system menu under the finger. */
 .sp.is-tab .tl-main {
   -webkit-touch-callout: none;

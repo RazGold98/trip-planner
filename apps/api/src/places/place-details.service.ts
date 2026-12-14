@@ -1,6 +1,6 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { capReachedWarning, type OncePerDayWarning, utcDay } from '../common/daily-warning';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { GoogleApiClient } from './google-api.client';
 import { PLACE_DETAILS_URL } from './hotel-autocomplete.service';
 import { readPlacesConfig } from './places.config';
@@ -29,6 +29,14 @@ export const DETAILS_FIELD_MASK = [
   'googleMapsUri',
   'photos',
 ].join(',');
+
+/**
+ * Timeline thumbnails: a photos-only details request, so it is billed as Place Details
+ * Essentials (IDs Only), never at DETAILS_FIELD_MASK's Enterprise tier.
+ */
+export const THUMBNAIL_FIELD_MASK = 'photos';
+/** About twice the largest thumbnail (114px wide), for sharp phone screens. */
+export const THUMBNAIL_MAX_WIDTH_PX = 240;
 
 export const DETAILS_LANGUAGE = 'he';
 export const DETAILS_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -64,6 +72,9 @@ export type PlaceDetails = {
   googleMapsUri?: string;
   photos?: PlacePhoto[];
 };
+
+/** A timeline thumbnail: Google's temporary image address and the photo's authors. */
+export type PlaceThumbnail = { url: string; attributions: PhotoAttribution[] };
 
 /** Details plus the Google photo names (server only, used by the photo endpoint). */
 export type PlaceDetailsRecord = { details: PlaceDetails; photoNames: string[] };
@@ -114,6 +125,11 @@ export abstract class PlaceDetailsSource {
   abstract getDetails(placeId: string, languageCode: string): Promise<PlaceDetailsRecord | null>;
   /** A temporary image address for a photo name. Throws on limits and errors. */
   abstract getPhotoUrl(photoName: string): Promise<string>;
+  /**
+   * The place's first photo, small, with its authors (null when it has none). Throws on
+   * limits and errors.
+   */
+  abstract getThumbnail(placeId: string): Promise<PlaceThumbnail | null>;
 }
 
 const FAKE_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -133,6 +149,7 @@ function fakePhotoDataUri(index: number): string {
 export class FakePlaceDetailsSource extends PlaceDetailsSource {
   readonly detailCalls: string[] = [];
   readonly photoCalls: string[] = [];
+  readonly thumbnailCalls: string[] = [];
 
   async getDetails(placeId: string): Promise<PlaceDetailsRecord | null> {
     this.detailCalls.push(placeId);
@@ -171,6 +188,12 @@ export class FakePlaceDetailsSource extends PlaceDetailsSource {
     const index = Number(photoName.split('-').pop());
     return fakePhotoDataUri(Number.isInteger(index) ? index : 0);
   }
+
+  /** No thumbnails in development: the timeline shows its category fallback. */
+  async getThumbnail(placeId: string): Promise<PlaceThumbnail | null> {
+    this.thumbnailCalls.push(placeId);
+    return null;
+  }
 }
 
 type GoogleDetails = {
@@ -202,6 +225,7 @@ const PHOTO_URL_HOST = /(^|\.)googleusercontent\.com$/;
 export class GooglePlaceDetailsSource extends PlaceDetailsSource {
   readonly detailsCap: DailyCap;
   readonly photosCap: DailyCap;
+  readonly thumbnailsCap: DailyCap;
 
   constructor(
     private readonly google: GoogleApiClient,
@@ -216,6 +240,10 @@ export class GooglePlaceDetailsSource extends PlaceDetailsSource {
     this.photosCap = new DailyCap(
       settings.googlePhotosMaxRequestsPerDay,
       'GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY',
+    );
+    this.thumbnailsCap = new DailyCap(
+      settings.googleThumbnailsMaxRequestsPerDay,
+      'GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY',
     );
   }
 
@@ -235,6 +263,29 @@ export class GooglePlaceDetailsSource extends PlaceDetailsSource {
   async getPhotoUrl(photoName: string): Promise<string> {
     if (!PHOTO_NAME.test(photoName)) throw new Error('unexpected photo name');
     this.photosCap.consume();
+    return this.mediaUrl(photoName, PHOTO_MAX_WIDTH_PX);
+  }
+
+  async getThumbnail(placeId: string): Promise<PlaceThumbnail | null> {
+    // One count for the pair (the photos-only details call and the small image).
+    this.thumbnailsCap.consume();
+    const data = await this.google.request<Pick<GoogleDetails, 'photos'>>({
+      label: 'places:thumbnail',
+      url: `${PLACE_DETAILS_URL}/${encodeURIComponent(placeId)}`,
+      method: 'GET',
+      keyIn: 'header',
+      fieldMask: THUMBNAIL_FIELD_MASK,
+    });
+    // The photo name is used right away and never kept (Google: names are not cached).
+    const photo = (data.photos ?? []).find(
+      (p) => typeof p.name === 'string' && PHOTO_NAME.test(p.name),
+    );
+    if (!photo) return null;
+    const url = await this.mediaUrl(photo.name as string, THUMBNAIL_MAX_WIDTH_PX);
+    return { url, attributions: toAttributions(photo.authorAttributions) };
+  }
+
+  private async mediaUrl(photoName: string, maxWidthPx: number): Promise<string> {
     // skipHttpRedirect: Google answers JSON with a temporary photoUri (no image bytes
     // through our server, and the key stays in the request header).
     const data = await this.google.request<{ photoUri?: unknown }>({
@@ -242,7 +293,7 @@ export class GooglePlaceDetailsSource extends PlaceDetailsSource {
       url: `https://places.googleapis.com/v1/${photoName}/media`,
       method: 'GET',
       keyIn: 'header',
-      query: { maxWidthPx: String(PHOTO_MAX_WIDTH_PX), skipHttpRedirect: 'true' },
+      query: { maxWidthPx: String(maxWidthPx), skipHttpRedirect: 'true' },
     });
     const url = httpsUrl(data.photoUri);
     if (!url || !PHOTO_URL_HOST.test(new URL(url).hostname)) {
@@ -260,6 +311,16 @@ function httpsUrl(value: unknown): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function toAttributions(
+  list: { displayName?: unknown; uri?: unknown }[] | undefined,
+): PhotoAttribution[] {
+  return (list ?? []).flatMap((a) => {
+    if (typeof a.displayName !== 'string' || !a.displayName.trim()) return [];
+    const uri = httpsUrl(a.uri);
+    return [{ displayName: a.displayName.trim(), ...(uri ? { uri } : {}) }];
+  });
 }
 
 function toPoint(point: Partial<HoursPoint> | undefined): HoursPoint | null {
@@ -321,11 +382,7 @@ export function toRecord(data: GoogleDetails): PlaceDetailsRecord | null {
       index: photos.length,
       widthPx: Number.isInteger(photo.widthPx) ? (photo.widthPx as number) : 0,
       heightPx: Number.isInteger(photo.heightPx) ? (photo.heightPx as number) : 0,
-      attributions: (photo.authorAttributions ?? []).flatMap((a) => {
-        if (typeof a.displayName !== 'string' || !a.displayName.trim()) return [];
-        const uri = httpsUrl(a.uri);
-        return [{ displayName: a.displayName.trim(), ...(uri ? { uri } : {}) }];
-      }),
+      attributions: toAttributions(photo.authorAttributions),
     });
   }
   if (photos.length > 0) details.photos = photos;
@@ -351,6 +408,11 @@ function fresh<T>(cache: Map<string, Cached<T>>, key: string): Cached<T> | undef
   return entry && entry.expiresAt > Date.now() ? entry : undefined;
 }
 
+/** OFF: TIMELINE_PLACE_PHOTOS is not on (the page stops asking). NONE: no photo. */
+export type ThumbnailResult =
+  | ({ available: true } & PlaceThumbnail)
+  | { available: false; reason: 'OFF' | 'NONE' | 'DAILY_LIMIT' | 'NOT_AVAILABLE' };
+
 export type PhotoUrlResult =
   { ok: true; url: string } | { ok: false; reason: 'NOT_FOUND' | 'DAILY_LIMIT' | 'NOT_AVAILABLE' };
 
@@ -360,8 +422,38 @@ export class PlaceDetailsService {
   private readonly logger = new Logger(PlaceDetailsService.name);
   private readonly details = new Map<string, Cached<PlaceDetailsRecord | null>>();
   private readonly photoUrls = new Map<string, Cached<string>>();
+  private readonly thumbnails = new Map<string, Cached<PlaceThumbnail | null>>();
+  /** TIMELINE_PLACE_PHOTOS=on (off without a config, as in unit tests). */
+  readonly thumbnailsOn: boolean;
 
-  constructor(private readonly source: PlaceDetailsSource) {}
+  constructor(
+    private readonly source: PlaceDetailsSource,
+    @Optional() config?: ConfigService,
+  ) {
+    this.thumbnailsOn = config ? readPlacesConfig(config).timelinePlacePhotos : false;
+  }
+
+  /**
+   * A timeline thumbnail. Off unless TIMELINE_PLACE_PHOTOS=on (then no lookup at all).
+   * The temporary address, or "no photo", is kept in memory for a few minutes only;
+   * photo names are never kept. Limits and failures are not cached.
+   */
+  async getThumbnail(placeId: string): Promise<ThumbnailResult> {
+    if (!this.thumbnailsOn) return { available: false, reason: 'OFF' };
+    const cached = fresh(this.thumbnails, placeId);
+    if (cached) return thumbnailResult(cached.value);
+    try {
+      const thumbnail = await this.source.getThumbnail(placeId);
+      remember(this.thumbnails, placeId, thumbnail, PHOTO_URL_CACHE_TTL_MS);
+      return thumbnailResult(thumbnail);
+    } catch (err) {
+      if (err instanceof DetailsLimitReachedError || err instanceof ServiceUnavailableException) {
+        return { available: false, reason: 'DAILY_LIMIT' };
+      }
+      this.logger.warn(`place thumbnail lookup failed (${(err as Error)?.name ?? 'Error'})`);
+      return { available: false, reason: 'NOT_AVAILABLE' };
+    }
+  }
 
   async getDetails(
     placeId: string,
@@ -423,6 +515,10 @@ export class PlaceDetailsService {
       return { ok: false, reason: 'NOT_AVAILABLE' };
     }
   }
+}
+
+function thumbnailResult(thumbnail: PlaceThumbnail | null): ThumbnailResult {
+  return thumbnail ? { available: true, ...thumbnail } : { available: false, reason: 'NONE' };
 }
 
 function toResponse(record: PlaceDetailsRecord | null): PlaceDetailsResponse {

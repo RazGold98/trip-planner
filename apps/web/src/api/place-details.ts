@@ -1,3 +1,4 @@
+import { createThumbnailCache, type ThumbnailResponse } from '../utils/place-thumbnails';
 import { apiRequest } from './request';
 
 export type HoursPoint = { day: number; hour: number; minute: number };
@@ -94,3 +95,11 @@ export function getPlacePhotoUrl(
   photoCache.set(key, promise);
   return promise;
 }
+
+/** The timeline's thumbnails (a session cache; nothing once the server says it is off). */
+export const placeThumbnails = createThumbnailCache((token, tripId, placeId) =>
+  apiRequest<ThumbnailResponse>(
+    `/trips/${encodeURIComponent(tripId)}/places/${encodeURIComponent(placeId)}/thumbnail`,
+    { token },
+  ),
+);

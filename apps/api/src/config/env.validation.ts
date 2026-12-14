@@ -66,6 +66,7 @@ function validatePlacesEnv(config: Record<string, unknown>): void {
     'GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY',
     'GOOGLE_HOURS_MAX_REQUESTS_PER_DAY',
     'GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY',
+    'GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY',
     'GOOGLE_RESOLVE_MAX_REQUESTS_PER_DAY',
     'GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY',
     'GOOGLE_AUTOCOMPLETE_MAX_REQUESTS_PER_DAY',
@@ -74,6 +75,11 @@ function validatePlacesEnv(config: Record<string, unknown>): void {
     if (!isBlank(cap) && !/^[1-9]\d*$/.test(String(cap).trim())) {
       throw new Error(`${key} must be a positive whole number.`);
     }
+  }
+
+  const thumbnails = config.TIMELINE_PLACE_PHOTOS;
+  if (!isBlank(thumbnails) && !['off', 'on'].includes(String(thumbnails).trim())) {
+    throw new Error('TIMELINE_PLACE_PHOTOS must be "off" or "on".');
   }
 
   const details = config.GOOGLE_PLACES_INCLUDE_RATING_AND_HOURS;

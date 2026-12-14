@@ -7,10 +7,12 @@ import {
   GooglePlaceDetailsSource,
   NO_DETAILS_MESSAGE,
   PlaceDetailsService,
+  THUMBNAIL_FIELD_MASK,
 } from '../src/places/place-details.service';
 import {
   DEFAULT_GOOGLE_DETAILS_MAX_REQUESTS_PER_DAY,
   DEFAULT_GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY,
+  DEFAULT_GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY,
   readPlacesConfig,
 } from '../src/places/places.config';
 import {
@@ -216,6 +218,107 @@ describe('PlaceDetailsService with Google (unit, mocked fetch)', () => {
         ok: false,
         reason: 'NOT_AVAILABLE',
       });
+    });
+  });
+
+  describe('timeline thumbnails', () => {
+    const PHOTO_URI = 'https://lh3.googleusercontent.com/places/thumb=w240';
+    const withThumbnails = (env: Record<string, string> = {}) => {
+      const config = stubConfig({
+        PLACES_PROVIDER: 'google',
+        GOOGLE_MAPS_SERVER_KEY: TEST_GOOGLE_KEY,
+        TIMELINE_PLACE_PHOTOS: 'on',
+        ...env,
+      });
+      const source = new GooglePlaceDetailsSource(
+        new GoogleApiClient(config, new GoogleQuotaService(config)),
+        config,
+      );
+      return new PlaceDetailsService(source, config);
+    };
+
+    it('is off by default: OFF and no Google call, with or without a config', async () => {
+      const spy = mockFetch();
+      expect(readPlacesConfig(stubConfig({})).timelinePlacePhotos).toBe(false);
+      await expect(build().service.getThumbnail('ChIJ1')).resolves.toEqual({
+        available: false,
+        reason: 'OFF',
+      });
+      await expect(
+        withThumbnails({ TIMELINE_PLACE_PHOTOS: 'off' }).getThumbnail('ChIJ1'),
+      ).resolves.toEqual({ available: false, reason: 'OFF' });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('asks for the photos field only (Essentials IDs Only), then a 240px image', async () => {
+      const spy = mockFetch(
+        jsonResponse({ photos: [PHOTO(0), PHOTO(1)] }),
+        jsonResponse({ photoUri: PHOTO_URI }),
+      );
+      await expect(withThumbnails().getThumbnail('ChIJ1')).resolves.toEqual({
+        available: true,
+        url: PHOTO_URI,
+        attributions: [{ displayName: 'Author 0', uri: 'https://maps.google.com/contrib/0' }],
+      });
+      const details = fetchCall(spy, 0);
+      expect(details.url.toString()).toBe('https://places.googleapis.com/v1/places/ChIJ1');
+      expect((details.init.headers as Record<string, string>)['X-Goog-FieldMask']).toBe(
+        THUMBNAIL_FIELD_MASK,
+      );
+      expect(THUMBNAIL_FIELD_MASK).toBe('photos');
+      const media = fetchCall(spy, 1);
+      expect(media.url.pathname).toBe('/v1/places/ChIJ1/photos/ref0/media');
+      expect(media.url.searchParams.get('maxWidthPx')).toBe('240');
+      expect(media.url.searchParams.get('skipHttpRedirect')).toBe('true');
+      expect(media.url.searchParams.has('key')).toBe(false);
+    });
+
+    it('keeps the answer a few minutes (no second call), and NONE for a place without photos', async () => {
+      const spy = mockFetch(
+        jsonResponse({ photos: [PHOTO(0)] }),
+        jsonResponse({ photoUri: PHOTO_URI }),
+        jsonResponse({}),
+      );
+      const service = withThumbnails();
+      await service.getThumbnail('ChIJ1');
+      await expect(service.getThumbnail('ChIJ1')).resolves.toMatchObject({ available: true });
+      await expect(service.getThumbnail('ChIJ2')).resolves.toEqual({
+        available: false,
+        reason: 'NONE',
+      });
+      await expect(service.getThumbnail('ChIJ2')).resolves.toMatchObject({ reason: 'NONE' });
+      expect(spy).toHaveBeenCalledTimes(3);
+    });
+
+    it('stops at its own daily cap and is NOT_AVAILABLE (not cached) on a failure', async () => {
+      const spy = mockFetch(jsonResponse({}, 500), jsonResponse({}));
+      const service = withThumbnails({ GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY: '2' });
+      await expect(service.getThumbnail('ChIJ1')).resolves.toEqual({
+        available: false,
+        reason: 'NOT_AVAILABLE',
+      });
+      await expect(service.getThumbnail('ChIJ1')).resolves.toMatchObject({ reason: 'NONE' });
+      await expect(service.getThumbnail('ChIJ3')).resolves.toEqual({
+        available: false,
+        reason: 'DAILY_LIMIT',
+      });
+      expect(spy).toHaveBeenCalledTimes(2);
+    });
+
+    it('defaults to 30 thumbnails a day', () => {
+      expect(readPlacesConfig(stubConfig({})).googleThumbnailsMaxRequestsPerDay).toBe(
+        DEFAULT_GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY,
+      );
+      expect(DEFAULT_GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY).toBe(30);
+    });
+
+    it('accepts only "off" or "on" for TIMELINE_PLACE_PHOTOS', () => {
+      const base = { MONGODB_URI: 'mongodb://localhost/x', JWT_SECRET: 'x' };
+      expect(() => validateEnv({ ...base, TIMELINE_PLACE_PHOTOS: 'on' })).not.toThrow();
+      expect(() => validateEnv({ ...base, TIMELINE_PLACE_PHOTOS: 'yes' })).toThrow(
+        'TIMELINE_PLACE_PHOTOS must be "off" or "on".',
+      );
+      expect(() => validateEnv({ ...base, GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY: '0' })).toThrow();
     });
   });
 

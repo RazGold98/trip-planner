@@ -317,9 +317,9 @@
  * the ~388px desktop panel each get a fitting size without any script.
  */
 .sp {
-  --tl-time: 46px;
+  --tl-time: 44px;
   --tl-rail: 24px;
-  --tl-gap: 10px;
+  --tl-gap: 8px;
   --tl-thumb-w: 104px;
   --tl-thumb-h: 70px;
   --tl-row-gap: var(--space-4);
@@ -334,7 +334,7 @@
   .tl-list,
   .tl-add {
     --tl-time: 42px;
-    --tl-gap: 8px;
+    --tl-gap: 6px;
     --tl-thumb-w: 78px;
     --tl-thumb-h: 52px;
   }
@@ -378,9 +378,14 @@
 .tl-row {
   position: relative;
   display: grid;
-  grid-template-columns: var(--tl-time) var(--tl-rail) minmax(0, 1fr) auto;
+  grid-template-columns: var(--tl-time) var(--tl-rail) minmax(0, 1fr);
   column-gap: var(--tl-gap);
   align-items: center;
+}
+
+/* Edit mode: a fourth column for the drag handle. */
+.tl-row:has(.sp-handle) {
+  grid-template-columns: var(--tl-time) var(--tl-rail) minmax(0, 1fr) auto;
 }
 
 /* One continuous warm line: each row draws its part, through the gap to the next entry. */
@@ -560,6 +565,21 @@
   border-radius: var(--radius-thumb);
 }
 
+/* The photo covers the fallback once it has loaded. */
+.tl-thumb-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+.tl-thumb-img.is-loaded {
+  opacity: 1;
+}
+
 .tl-block-thumb {
   background: none;
 }
@@ -634,6 +654,10 @@
   line-height: var(--line-height-tight);
 }
 
+.tl-nowrap {
+  white-space: nowrap;
+}
+
 .tl-desc,
 .tl-note {
   min-width: 0;
@@ -650,6 +674,17 @@
 
 .tl-note {
   font-style: italic;
+}
+
+/* The photo's authors (Google's attribution rule): small, under the text. */
+.tl-credit {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-2xs);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* "בוקר", "צהריים"...: a short muted label and a thin line, from the thumbnail column. */

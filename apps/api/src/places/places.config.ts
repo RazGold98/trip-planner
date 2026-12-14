@@ -36,6 +36,14 @@ export const DEFAULT_GOOGLE_AUTOCOMPLETE_MAX_REQUESTS_PER_DAY = 200;
 /** Place photos ("Place Details Photos", $7 per 1000 after 1,000 free a month). */
 export const DEFAULT_GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY = 80;
 
+/**
+ * Timeline thumbnails (TIMELINE_PLACE_PHOTOS=on): one first photo per scheduled place. Each
+ * is a photos-only Place Details call (Essentials IDs Only, no charge) plus one small Place
+ * Details Photos image ($7 per 1000 after 1,000 free a month, shared with the details
+ * window's photos). Counted once per thumbnail.
+ */
+export const DEFAULT_GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY = 30;
+
 /** Places settings read from env, with defaults. env.validation.ts has already checked them. */
 export type PlacesConfig = {
   provider: PlacesProviderName;
@@ -54,6 +62,10 @@ export type PlacesConfig = {
   googleDetailsMaxRequestsPerDay: number;
   /** Daily cap on photo lookups (also counted in googleMaxRequestsPerDay). */
   googlePhotosMaxRequestsPerDay: number;
+  /** TIMELINE_PLACE_PHOTOS=on: timeline thumbnails from Google (default off). */
+  timelinePlacePhotos: boolean;
+  /** GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY: timeline thumbnails (also in the shared cap). */
+  googleThumbnailsMaxRequestsPerDay: number;
   /** Daily cap on schedule place lookups (also counted in googleMaxRequestsPerDay). */
   googleResolveMaxRequestsPerDay: number;
   /** GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY: the bank search box (also in the shared cap). */
@@ -99,6 +111,11 @@ export function readPlacesConfig(config: ConfigService): PlacesConfig {
     googlePhotosMaxRequestsPerDay: positive(
       config.get('GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY'),
       DEFAULT_GOOGLE_PHOTOS_MAX_REQUESTS_PER_DAY,
+    ),
+    timelinePlacePhotos: String(config.get('TIMELINE_PLACE_PHOTOS') ?? '').trim() === 'on',
+    googleThumbnailsMaxRequestsPerDay: positive(
+      config.get('GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY'),
+      DEFAULT_GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY,
     ),
     googlePlaceSearchMaxRequestsPerDay: positive(
       config.get('GOOGLE_PLACE_SEARCH_MAX_REQUESTS_PER_DAY'),

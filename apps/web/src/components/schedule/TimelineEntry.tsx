@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { type TouchEventHandler, useEffect, useRef, useSyncExternalStore } from 'react';
+import { type TouchEventHandler, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { knownPlacePeriods, subscribeKnownPeriods } from '../../api/place-details';
 import type { Place } from '../../api/trips';
 import { interestLabel, restaurantSubcategoryLabel } from '../../i18n/trip-labels';
@@ -12,6 +12,8 @@ import { useDayMapFocus } from '../daymap/day-map-store';
 import { CategoryIcon } from '../CategoryIcon';
 import { GripIcon, MapPinIcon } from '../icons/Icons';
 import { BlockIcon } from './BlockIcon';
+import { PlaceThumb } from './PlaceThumb';
+import { usePlaceThumbnail } from './usePlaceThumbnail';
 import { type DragData, type DropData, useSchedule } from './schedule-context';
 
 /**
@@ -38,14 +40,21 @@ type Props = {
   onOpen: (key: string, trigger: HTMLButtonElement) => void;
 };
 
-/** "איטלקי · 833 מ' מהמלון": what the place is and how far from the hotel (straight line). */
-function placeContext(place: Place): string {
+/**
+ * "איטלקי · 833 מ' מהמלון": what the place is and how far from the hotel (straight line).
+ * The distance stays on one line (the meta wraps at the dot).
+ */
+function PlaceContext({ place }: { place: Place }) {
   const what =
     place.category === 'restaurants' && place.subcategory
       ? restaurantSubcategoryLabel(place.subcategory)
       : interestLabel(place.category);
   if (place.nameUnavailable) return what;
-  return `${what} · ${formatDistance(place.distanceMeters)} מהמלון`;
+  return (
+    <>
+      {what} <span className="tl-nowrap">· {formatDistance(place.distanceMeters)} מהמלון</span>
+    </>
+  );
 }
 
 /** One stop on the day's timeline: time, a marker on the rail, and the stop itself. */
@@ -103,6 +112,18 @@ export function TimelineEntry({
   useEffect(() => {
     if (mapPicked) rowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [mapPicked, mapFocus?.seq]);
+  // A photo only for a place with its details (not a custom place whose name is gone).
+  const thumbnail = usePlaceThumbnail(
+    tripId,
+    place && !place.nameUnavailable ? place.id : undefined,
+    rowRef,
+  );
+  // The photo's authors are shown while the photo is (Google's attribution rule).
+  const [shownPhoto, setShownPhoto] = useState<string>();
+  const credit =
+    thumbnail && shownPhoto === thumbnail.url
+      ? thumbnail.attributions.map((author) => author.displayName).join(', ')
+      : '';
 
   const variant =
     item.kind === 'place'
@@ -175,9 +196,11 @@ export function TimelineEntry({
             </>
           ) : place ? (
             <>
-              <span className="tl-thumb">
-                <CategoryIcon category={place.category} />
-              </span>
+              <PlaceThumb
+                category={place.category}
+                thumbnail={thumbnail}
+                onLoaded={setShownPhoto}
+              />
               <span className="tl-text">
                 <span className="tl-name-line">
                   <bdi className="tl-name">{place.name}</bdi>
@@ -189,7 +212,9 @@ export function TimelineEntry({
                 </span>
                 <span className="tl-meta">
                   <CategoryIcon category={place.category} size={14} />
-                  <span className="tl-meta-text">{placeContext(place)}</span>
+                  <span className="tl-meta-text">
+                    <PlaceContext place={place} />
+                  </span>
                 </span>
                 {place.description && (
                   <span className="tl-desc" dir="auto">
@@ -199,6 +224,11 @@ export function TimelineEntry({
                 {item.note && (
                   <span className="tl-note" dir="auto">
                     {item.note}
+                  </span>
+                )}
+                {credit && (
+                  <span className="tl-credit">
+                    צילום: <bdi>{credit}</bdi>
                   </span>
                 )}
               </span>

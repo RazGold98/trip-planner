@@ -84,6 +84,16 @@ describe('Place details (e2e)', () => {
     await photo(auth, tripId, placeId, 3).expect(404);
   });
 
+  it('answers OFF for a timeline thumbnail while TIMELINE_PLACE_PHOTOS is off', async () => {
+    const auth = await newUser();
+    const { tripId, placeId } = await tripWithPlaces(auth);
+    const res = await http()
+      .get(`/trips/${tripId}/places/${placeId}/thumbnail`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(res.body).toEqual({ available: false, reason: 'OFF' });
+  });
+
   it("is 404 for someone else's trip and 401 without a token", async () => {
     const owner = await newUser();
     const other = await newUser();

@@ -24,6 +24,7 @@ import {
   NO_DETAILS_MESSAGE,
   PlaceDetailsService,
   type PlaceDetailsResponse,
+  type ThumbnailResult,
 } from '../places/place-details.service';
 import { DescriptionService, type DescriptionsResponse } from '../descriptions/description.service';
 import { DescribePlacesDto } from '../descriptions/dto/describe-places.dto';
@@ -116,6 +117,29 @@ export class TripsController {
       throw new ServiceUnavailableException('Daily photo limit reached');
     }
     throw new NotFoundException('Photo not available');
+  }
+
+  /**
+   * The first photo of a scheduled place, small, for the timeline (TIMELINE_PLACE_PHOTOS,
+   * default off: then { available: false, reason: 'OFF' } and no lookup). Only for a place
+   * the server sent for this trip lately; JSON with Google's temporary address and the
+   * photo's authors (shown with it). Owner only, 60 a minute per user (with the details
+   * photos), capped per day (GOOGLE_THUMBNAILS_MAX_REQUESTS_PER_DAY). Never a 5xx.
+   */
+  @Get(':id/places/:placeId/thumbnail')
+  @UseGuards(UserThrottlerGuard)
+  @OnlyThrottle('photos')
+  async placeThumbnail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('placeId', ParsePlaceIdPipe) placeId: string,
+  ): Promise<ThumbnailResult> {
+    if (!this.placeDetails.thumbnailsOn) return { available: false, reason: 'OFF' };
+    await this.tripsService.findOneForUser(user.id, id);
+    if (this.tripPlaces.find(id, [placeId]).length === 0) {
+      return { available: false, reason: 'NOT_AVAILABLE' };
+    }
+    return this.placeDetails.getThumbnail(placeId);
   }
 
   /** Lists for the website form. Must stay ABOVE @Get(':id'). */
